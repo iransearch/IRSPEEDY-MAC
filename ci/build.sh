@@ -43,12 +43,15 @@ rm "$work/config.json"
 app=build/IRSPEEDY.app
 rm -rf "$app"
 ditto "build/macos/Build/Products/Release/IRSPEEDY.app" "$app"
+bash ci/inspect.sh "$app" --runner
+echo "Building ThroneCore and ProxyLease"
 mkdir -p "$app/Contents/Helpers"
 bash core/build.sh "$app/Contents/Helpers"
 bash native/install-helper.sh "$app"
 cp branding/OFL.txt "$app/Contents/Resources/Vazirmatn-OFL.txt"
-test -s build/ThroneCore-source.tar.gz
+[[ -s build/ThroneCore-source.tar.gz ]] || { echo "::error::Throne source archive missing"; exit 1; }
 bash ci/inspect.sh "$app"
+echo "Checking local connectivity through the assembled core"
 "$app/Contents/Helpers/ThroneCore" --self-test
 if [[ "$configured" != yes ]]; then
     echo "Missing IRSPEEDY_API_CONFIG. Build checks completed. Signing and publication blocked." >&2

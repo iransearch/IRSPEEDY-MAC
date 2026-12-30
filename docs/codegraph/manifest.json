@@ -8,12 +8,12 @@
     },
     {
       "path": "ci/bootstrap.sh",
-      "sha256": "aa15e68debf10f60531fa64451882e36dfd8c3856ff57190233b35baccab2160",
+      "sha256": "9a9c93397c508ac70bc26e3c7bcc931c6ae352ca81e9738bddd5154e2aa0a9e8",
       "symbols": []
     },
     {
       "path": "ci/build.sh",
-      "sha256": "b7e416dc20bfd27f007d66b6e873202b075d92ea13fae3dbb1daece6ca69fe90",
+      "sha256": "e1981b339b78f76f41babcd3f9ca928917c416a3ff7a9fc44693c2778ad553ec",
       "symbols": []
     },
     {
@@ -59,12 +59,22 @@
     },
     {
       "path": "ci/inspect.sh",
-      "sha256": "7b52c374a82f9e176c7ed8ae88f488ec4307ed685bc904600b7da633961ad1a9",
+      "sha256": "02f61b67fea97582d747bf83e7a3e56d35cf9561fcac1a1f7f8f167734f249b4",
       "symbols": [
         {
           "line": 6,
           "kind": "function",
+          "name": "fail"
+        },
+        {
+          "line": 10,
+          "kind": "function",
           "name": "check"
+        },
+        {
+          "line": 16,
+          "kind": "function",
+          "name": "universal"
         }
       ]
     },
@@ -153,12 +163,12 @@
     },
     {
       "path": "core/build.sh",
-      "sha256": "90335741cca9cd8097e1d2f7a8418390f31f30fbaa1f35ab2bb22a9e6a084950",
+      "sha256": "9e1b6970d172168b10397a6507ca103470f584b88f06ddf15ad1f18049236c35",
       "symbols": []
     },
     {
       "path": "core/main.go",
-      "sha256": "34f056ac1e8b95122a953f334ecb7d4dd83d0eabdb82ae77fb20a7d28afe45ae",
+      "sha256": "ff926e0c01a13c89e33fcf4ef63e790b799f20e73f2d6ed62ba232ff045125bd",
       "symbols": [
         {
           "line": 28,
@@ -1297,12 +1307,12 @@
     },
     {
       "path": "native/install-helper.sh",
-      "sha256": "cf89292ef7545b54735179df2435febbe7fd2225c2a14c41e41dcde87f66816c",
+      "sha256": "11a847e75903255122d77fc1ab556de935d1856449bbc81bf07ad24cafba368f",
       "symbols": []
     },
     {
       "path": "pubspec.yaml",
-      "sha256": "6e6ce0cf8989706fa6fb6c01092a4f62ca457baa81d9220cb5108710c277cd15",
+      "sha256": "1100d675354a5801326764ee19ed0e3c2e8bc0e44de5b7f9ecaa62a2d9fd2b67",
       "symbols": []
     },
     {
@@ -1667,25 +1677,25 @@
     },
     {
       "from": "ci/bootstrap.sh",
-      "line": 28,
+      "line": 29,
       "kind": "build",
       "to": "native/AppDelegate.swift"
     },
     {
       "from": "ci/bootstrap.sh",
-      "line": 28,
+      "line": 29,
       "kind": "build",
       "to": "native/MainFlutterWindow.swift"
     },
     {
       "from": "ci/bootstrap.sh",
-      "line": 30,
+      "line": 31,
       "kind": "build",
       "to": "native/Peer.swift"
     },
     {
       "from": "ci/bootstrap.sh",
-      "line": 31,
+      "line": 32,
       "kind": "build",
       "to": "ci/icon.swift"
     },
@@ -1709,25 +1719,37 @@
     },
     {
       "from": "ci/build.sh",
-      "line": 47,
-      "kind": "build",
-      "to": "core/build.sh"
-    },
-    {
-      "from": "ci/build.sh",
-      "line": 48,
-      "kind": "build",
-      "to": "native/install-helper.sh"
-    },
-    {
-      "from": "ci/build.sh",
-      "line": 51,
+      "line": 46,
       "kind": "build",
       "to": "ci/inspect.sh"
     },
     {
       "from": "ci/build.sh",
-      "line": 52,
+      "line": 47,
+      "kind": "executable",
+      "to": "core/proxy.m"
+    },
+    {
+      "from": "ci/build.sh",
+      "line": 49,
+      "kind": "build",
+      "to": "core/build.sh"
+    },
+    {
+      "from": "ci/build.sh",
+      "line": 50,
+      "kind": "build",
+      "to": "native/install-helper.sh"
+    },
+    {
+      "from": "ci/build.sh",
+      "line": 53,
+      "kind": "build",
+      "to": "ci/inspect.sh"
+    },
+    {
+      "from": "ci/build.sh",
+      "line": 55,
       "kind": "executable",
       "to": "core/main.go"
     },
@@ -1817,19 +1839,25 @@
     },
     {
       "from": "core/build.sh",
-      "line": 48,
+      "line": 47,
+      "kind": "executable",
+      "to": "core/main.go"
+    },
+    {
+      "from": "core/build.sh",
+      "line": 49,
       "kind": "build",
       "to": "core/proxy.m"
     },
     {
       "from": "core/build.sh",
-      "line": 48,
+      "line": 49,
       "kind": "executable",
       "to": "core/proxy.m"
     },
     {
       "from": "core/build.sh",
-      "line": 53,
+      "line": 54,
       "kind": "executable",
       "to": "core/proxy.m"
     },

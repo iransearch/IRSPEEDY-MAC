@@ -13,6 +13,7 @@ mac="$work/irspeedy_mac/macos"
 runner="$mac/Runner"
 cat > "$runner/Configs/AppInfo.xcconfig" <<'CONFIG'
 ARCHS = arm64 x86_64
+ONLY_ACTIVE_ARCH = NO
 ENABLE_APP_SANDBOX = NO
 PRODUCT_NAME = IRSPEEDY
 PRODUCT_BUNDLE_IDENTIFIER = com.irspeedy.client.mac

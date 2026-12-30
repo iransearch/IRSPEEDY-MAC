@@ -265,7 +265,10 @@ func run() error {
 }
 
 func main() {
-	if run() != nil {
+	if err := run(); err != nil {
+		if len(os.Args) == 2 && os.Args[1] == "--self-test" {
+			fmt.Fprintln(os.Stderr, "Loopback test:", err)
+		}
 		// Core errors may contain the entire input profile.
 		os.Exit(1)
 	}

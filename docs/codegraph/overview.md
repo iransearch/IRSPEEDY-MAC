@@ -61,17 +61,19 @@ flowchart TD
 | [.github/workflows/macos-release.yml#58](../../.github/workflows/macos-release.yml#L58) | test | [test/views_test.dart](../../test/views_test.dart) |
 | [.github/workflows/macos-release.yml#63](../../.github/workflows/macos-release.yml#L63) | build | [ci/build.sh](../../ci/build.sh) |
 | [.github/workflows/macos-release.yml#75](../../.github/workflows/macos-release.yml#L75) | build | [ci/release.sh](../../ci/release.sh) |
-| [ci/bootstrap.sh#28](../../ci/bootstrap.sh#L28) | build | [native/AppDelegate.swift](../../native/AppDelegate.swift) |
-| [ci/bootstrap.sh#28](../../ci/bootstrap.sh#L28) | build | [native/MainFlutterWindow.swift](../../native/MainFlutterWindow.swift) |
-| [ci/bootstrap.sh#30](../../ci/bootstrap.sh#L30) | build | [native/Peer.swift](../../native/Peer.swift) |
-| [ci/bootstrap.sh#31](../../ci/bootstrap.sh#L31) | build | [ci/icon.swift](../../ci/icon.swift) |
+| [ci/bootstrap.sh#29](../../ci/bootstrap.sh#L29) | build | [native/AppDelegate.swift](../../native/AppDelegate.swift) |
+| [ci/bootstrap.sh#29](../../ci/bootstrap.sh#L29) | build | [native/MainFlutterWindow.swift](../../native/MainFlutterWindow.swift) |
+| [ci/bootstrap.sh#31](../../ci/bootstrap.sh#L31) | build | [native/Peer.swift](../../native/Peer.swift) |
+| [ci/bootstrap.sh#32](../../ci/bootstrap.sh#L32) | build | [ci/icon.swift](../../ci/icon.swift) |
 | [ci/build.sh#7](../../ci/build.sh#L7) | build | [ci/version.py](../../ci/version.py) |
 | [ci/build.sh#40](../../ci/build.sh#L40) | build | [lib/main.dart](../../lib/main.dart) |
 | [ci/build.sh#40](../../ci/build.sh#L40) | build | [pubspec.yaml](../../pubspec.yaml) |
-| [ci/build.sh#47](../../ci/build.sh#L47) | build | [core/build.sh](../../core/build.sh) |
-| [ci/build.sh#48](../../ci/build.sh#L48) | build | [native/install-helper.sh](../../native/install-helper.sh) |
-| [ci/build.sh#51](../../ci/build.sh#L51) | build | [ci/inspect.sh](../../ci/inspect.sh) |
-| [ci/build.sh#52](../../ci/build.sh#L52) | executable | [core/main.go](../../core/main.go) |
+| [ci/build.sh#46](../../ci/build.sh#L46) | build | [ci/inspect.sh](../../ci/inspect.sh) |
+| [ci/build.sh#47](../../ci/build.sh#L47) | executable | [core/proxy.m](../../core/proxy.m) |
+| [ci/build.sh#49](../../ci/build.sh#L49) | build | [core/build.sh](../../core/build.sh) |
+| [ci/build.sh#50](../../ci/build.sh#L50) | build | [native/install-helper.sh](../../native/install-helper.sh) |
+| [ci/build.sh#53](../../ci/build.sh#L53) | build | [ci/inspect.sh](../../ci/inspect.sh) |
+| [ci/build.sh#55](../../ci/build.sh#L55) | executable | [core/main.go](../../core/main.go) |
 | [ci/release.sh#26](../../ci/release.sh#L26) | build | [ci/version.py](../../ci/version.py) |
 | [ci/release.sh#33](../../ci/release.sh#L33) | build | [ci/inspect.sh](../../ci/inspect.sh) |
 | [ci/release.sh#69](../../ci/release.sh#L69) | executable | [core/main.go](../../core/main.go) |
@@ -86,9 +88,10 @@ flowchart TD
 | [core/build.sh#33](../../core/build.sh#L33) | build | [core/profiles.go](../../core/profiles.go) |
 | [core/build.sh#33](../../core/build.sh#L33) | build | [core/profiles_test.go](../../core/profiles_test.go) |
 | [core/build.sh#46](../../core/build.sh#L46) | executable | [core/main.go](../../core/main.go) |
-| [core/build.sh#48](../../core/build.sh#L48) | build | [core/proxy.m](../../core/proxy.m) |
-| [core/build.sh#48](../../core/build.sh#L48) | executable | [core/proxy.m](../../core/proxy.m) |
-| [core/build.sh#53](../../core/build.sh#L53) | executable | [core/proxy.m](../../core/proxy.m) |
+| [core/build.sh#47](../../core/build.sh#L47) | executable | [core/main.go](../../core/main.go) |
+| [core/build.sh#49](../../core/build.sh#L49) | build | [core/proxy.m](../../core/proxy.m) |
+| [core/build.sh#49](../../core/build.sh#L49) | executable | [core/proxy.m](../../core/proxy.m) |
+| [core/build.sh#54](../../core/build.sh#L54) | executable | [core/proxy.m](../../core/proxy.m) |
 | [core/main.go#264](../../core/main.go#L264) | call | [core/profiles.go](../../core/profiles.go) |
 | [core/profiles_test.go#17](../../core/profiles_test.go#L17) | call | [core/profiles.go](../../core/profiles.go) |
 | [core/profiles_test.go#38](../../core/profiles_test.go#L38) | call | [core/profiles.go](../../core/profiles.go) |
@@ -154,7 +157,7 @@ flowchart TD
 | [ci/bootstrap.sh](../../ci/bootstrap.sh) | 0 |
 | [ci/build.sh](../../ci/build.sh) | 0 |
 | [ci/icon.swift](../../ci/icon.swift) | 7 |
-| [ci/inspect.sh](../../ci/inspect.sh) | 1 |
+| [ci/inspect.sh](../../ci/inspect.sh) | 3 |
 | [ci/release.sh](../../ci/release.sh) | 3 |
 | [ci/test_release.py](../../ci/test_release.py) | 6 |
 | [ci/version.py](../../ci/version.py) | 4 |

@@ -44,6 +44,7 @@ for goarch in amd64 arm64; do
         -o "$work/core-$arch" ./cmd/irspeedy
 done
 lipo -create "$work/core-x86_64" "$work/core-arm64" -output "$destination/ThroneCore"
+chmod 755 "$destination/ThroneCore"
 xcrun clang -arch arm64 -arch x86_64 -fobjc-arc -framework Foundation -framework Security \
     -framework SystemConfiguration "$here/proxy.m" -o "$destination/ProxyLease"
 for helper in ThroneCore ProxyLease; do

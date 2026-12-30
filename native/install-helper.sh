@@ -10,3 +10,5 @@ for arch in arm64 x86_64; do
     native/Peer.swift native/Daemon.swift -o "build/daemon-$arch"
 done
 xcrun lipo -create build/daemon-arm64 build/daemon-x86_64 -output "$out/LaunchServices/$name"
+chmod 755 "$out/LaunchServices/$name"
+xcrun lipo -info "$out/LaunchServices/$name"
