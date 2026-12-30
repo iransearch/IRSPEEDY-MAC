@@ -32,9 +32,16 @@ the macOS Keychain is opt-in. The account is rechecked every 30 minutes.
   refuses to replace an active third-party proxy. A network change can end
   the session. When enabled, automatic recovery retries after loss of a
   previously established session. A manual stop or logout cancels retries.
-  Disconnect restores the previous proxy settings. The helper can reuse
-  the current macOS authorization until logout or quit. macOS can prompt
-  again when needed. The helper never receives or stores your Mac password.
+  The installed app uses the same approved background service for both
+  modes. The proxy engine still runs as the signed-in user. Only a verified
+  loopback listener owned by the app's signed child can be selected. The
+  service restores matching settings on disconnect, user switch or client
+  exit. A separate system-owned record supports recovery after a crash.
+  A changed service requires fresh registration. If an enabled service is
+  unreachable, the app attempts a single repair before starting a session.
+  A temporary launch, or an explicitly chosen temporary connection after a
+  failed preflight, uses the user-mode helper. macOS may prompt in that mode.
+  Neither helper receives or stores the Mac password.
 
 ## Desktop controls
 

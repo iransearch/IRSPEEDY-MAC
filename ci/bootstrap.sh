@@ -10,6 +10,14 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cat native/Peer.swift native/TunnelService.swift ci/test_tunnel_service.swift > "$work/service-check.swift"
 MACOSX_DEPLOYMENT_TARGET=13.0 xcrun swift "$work/service-check.swift"
+cat native/Peer.swift > "$work/proxy-check.swift"
+sed -e '/^@main$/,$d' -e '/^private func consoleUser(/,/^}$/d' native/Daemon.swift >> "$work/proxy-check.swift"
+cat ci/test_proxy_daemon.swift >> "$work/proxy-check.swift"
+MACOSX_DEPLOYMENT_TARGET=13.0 xcrun swift -swift-version 5 "$work/proxy-check.swift"
+xcrun clang -fobjc-arc -DIRS_PROXY_OWNER_TEST -framework Foundation -framework Security \
+    native/ProxyOwner.m -o "$work/proxy-owner-check"
+"$work/proxy-owner-check"
+echo "Proxy lease cycles, rollback, owner and service checks passed"
 flutter create --no-pub --platforms=macos --org=com.irspeedy --project-name=irspeedy_mac "$work/irspeedy_mac"
 mac="$work/irspeedy_mac/macos"
 runner="$mac/Runner"

@@ -34,9 +34,13 @@ func testRegistration() async {
     status = .enabled
     issue = await attempt { fatalError("a delayed approval must not cause another registration") }
     precondition(issue == nil && removals == 0)
-    prefs.set(2, forKey: TunnelService.key)
+    prefs.set(3, forKey: TunnelService.key)
     issue = await attempt { status = .enabled }
     precondition(issue == nil && removals == 1)
+    for _ in 0..<3 {
+        issue = await attempt { fatalError("must reuse the upgraded service") }
+        precondition(issue == nil && removals == 1 && prefs.integer(forKey: TunnelService.key) == 4)
+    }
 
     status = .notFound
     issue = await attempt { throw NSError(domain: "other", code: Int(EPERM)) }
@@ -57,6 +61,18 @@ func testRegistration() async {
     }, unregister: { fatalError("must preserve registration") })
     precondition(issue == nil && registrations == 6 && removals == 1)
 
+    let revision = Data([91])
+    precondition(!TunnelService.claimRepair(defaults: prefs, revision: revision, status: .requiresApproval, idle: true))
+    precondition(!TunnelService.claimRepair(defaults: prefs, revision: revision, status: .enabled, idle: false))
+    precondition(TunnelService.claimRepair(defaults: prefs, revision: revision, status: .enabled, idle: true))
+    precondition(!TunnelService.claimRepair(defaults: prefs, revision: revision, status: .enabled, idle: true))
+    for index in 0..<3 {
+        issue = await TunnelService.prepare(defaults: prefs, revision: index == 2 ? Data([99]) : revision,
+            repair: index == 0, status: { status }, register: { registrations += 1; status = .enabled },
+            unregister: { removals += 1; status = .notRegistered })
+        precondition(issue == nil && removals == (index == 2 ? 3 : 2))
+    }
+
     var probes = 0
     issue = await TunnelService.handshake(status: { .enabled }) {
         probes += 1
@@ -67,7 +83,7 @@ func testRegistration() async {
         probes += 1
         return false
     }
-    precondition(issue == .service && probes == 4)
+    precondition(issue == .service && probes == 6)
     issue = await TunnelService.handshake(status: { .requiresApproval }) {
         fatalError("never contact an unapproved service")
     }
@@ -97,3 +113,13 @@ func testRegistration() async {
 }
 
 await testRegistration()
+
+for operation in [ProxyCommand.capability, .status, .start(port: 1024, pid: 2), .start(port: 65535, pid: Int32.max)] {
+    precondition(ProxyCommand.parse(operation.wire) == operation)
+    precondition(SessionRequest.command(operation.wire) == nil)
+}
+for text in ["PROXY 1023 12", "PROXY 65536 12", "PROXY 8000 1", "PROXY 8000 -3",
+             "PROXY 8000 2147483648", "PROXY 8000 03", "PROXY 08000 12", "PROXY +8000 12",
+             "PROXY 8000 12\n", "PROXY 8000 12 0", "PROXY  host 1", "PROXY STATUS ", "PROXY?\0"] {
+    precondition(ProxyCommand.parse(text) == nil)
+}

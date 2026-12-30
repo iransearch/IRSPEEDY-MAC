@@ -3,6 +3,8 @@
 <plist version="1.0"><dict>
   <key>Label</key><string>com.irspeedy.client.mac.tunnel</string>
   <key>BundleProgram</key><string>Contents/Library/LaunchServices/com.irspeedy.client.mac.tunnel</string>
+  <key>AssociatedBundleIdentifiers</key><array><string>com.irspeedy.client.mac</string></array>
+  <key>RunAtLoad</key><true/>
   <key>MachServices</key><dict><key>com.irspeedy.client.mac.tunnel</key><true/></dict>
   <key>ProcessType</key><string>Interactive</string>
 </dict></plist>

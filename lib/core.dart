@@ -2,9 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/services.dart';
+
 import 'policy.dart';
 
 class ProxyUnavailable implements Exception {}
+class ProxyRestoreFailed implements Exception {}
 
 /// Only the lease may be waiting for macOS network approval.
 Future<void> waitForProxyLease(Future<String> leaseReady, Future<int> engineExit) async {
@@ -159,6 +163,9 @@ class _Child {
 class ThroneCore {
   ThroneCore({required this.onUnexpectedExit});
 
+  static const _control = MethodChannel('com.irspeedy.client.mac/control');
+  @visibleForTesting
+  Future<Process> Function(String, List<String>)? testLauncher;
   final void Function() onUnexpectedExit;
   final Set<_Child> _tests = {};
   int _testsEpoch = 0;
@@ -166,6 +173,8 @@ class ThroneCore {
   _Child? _engine;
   _Child? _preferences;
   _Child? _idleLease;
+  bool _serviceLease = false;
+  bool _unexpectedRestoreFailure = false;
   bool _active = false;
   Future<void>? _closing;
 
@@ -188,10 +197,20 @@ class ThroneCore {
   }
 
   bool get connected =>
-      _active && _engine?.exited == false && _preferences?.proxy?.active == true &&
+      _active && _engine?.exited == false && (_serviceLease || _preferences?.proxy?.active == true) &&
       _engine!.heartbeat.elapsed < const Duration(seconds: 25);
 
+  Future<bool> proxyHealthy() async {
+    if (!connected || !_serviceLease) return connected;
+    final epoch = _sessionEpoch;
+    final active = await _control.invokeMethod<bool>('proxyActive').timeout(const Duration(seconds: 8));
+    return active == true && epoch == _sessionEpoch && connected;
+  }
+
   Future<_Child> _spawn(String name, [List<String> args = const []]) async {
+    final session = name == 'ProxyLease' && args.contains('--session');
+    final launcher = testLauncher;
+    if (launcher != null) return _Child(await launcher(name, args), session: session);
     if (!Platform.isMacOS) throw UnsupportedError('macOS required');
     final contents = File(Platform.resolvedExecutable).parent.parent;
     return _Child(await Process.start(
@@ -202,11 +221,19 @@ class ThroneCore {
         'PATH': '/usr/bin:/bin:/usr/sbin:/sbin',
         if (Platform.environment['HOME'] case final String home) 'HOME': home,
       },
-    ), session: name == 'ProxyLease' && args.contains('--session'));
+    ), session: session);
   }
 
   Future<void> recover() async {
     if (_engine != null || _preferences != null) return;
+    // Only the unprivileged helper can recover a legacy, user-owned journal.
+    // A normal installed launch must never start it to request authorization.
+    final home = Platform.environment['HOME'];
+    if (home == null || !home.startsWith('/')) return;
+    final journal = '$home/Library/Application Support/IRSPEEDY/proxy-lease.plist';
+    final type = await FileSystemEntity.type(journal, followLinks: false);
+    if (type == FileSystemEntityType.notFound) return;
+    if (type != FileSystemEntityType.file) throw StateError('Recovery failed');
     final child = await _spawn('ProxyLease', ['--recover']);
     final code = await child.process.exitCode.timeout(
       const Duration(seconds: 90),
@@ -256,10 +283,18 @@ class ThroneCore {
     await Future.wait(pending.map((p) => p.close()));
   }
 
-  Future<void> connect(List<String> links, Map<String, dynamic> policy) async {
+  Future<void> connect(List<String> links, Map<String, dynamic> policy) =>
+      _connect(links, policy, temporary: false);
+
+  Future<void> connectTemporaryProxy(List<String> links, Map<String, dynamic> policy) =>
+      _connect(links, policy, temporary: true);
+
+  Future<void> _connect(List<String> links, Map<String, dynamic> policy, {required bool temporary}) async {
     await disconnect();
     final data = encodePool(links, policy);
     final epoch = ++_sessionEpoch;
+    if (!temporary && _idleLease != null) await closeProxySession();
+    if (epoch != _sessionEpoch) throw StateError('Cancelled');
     final engine = await _spawn('ThroneCore');
     if (epoch != _sessionEpoch) {
       await engine.close();
@@ -269,20 +304,32 @@ class ThroneCore {
     try {
       final (port, _) = await _prepare(engine, data);
       if (epoch != _sessionEpoch) throw StateError('Cancelled');
-      final previous = _idleLease;
-      _idleLease = null;
-      final lease = previous != null && !previous.exited
-          ? previous : await _spawn('ProxyLease', ['--session']);
-      if (epoch != _sessionEpoch) {
-        await lease.close();
-        throw StateError('Cancelled');
+      if (temporary) {
+        final previous = _idleLease;
+        _idleLease = null;
+        final lease = previous != null && !previous.exited
+            ? previous : await _spawn('ProxyLease', ['--session']);
+        if (epoch != _sessionEpoch) {
+          await lease.close();
+          throw StateError('Cancelled');
+        }
+        _preferences = lease;
+        final session = lease.proxy!;
+        await waitForProxyLease(session.acquire(port), engine.process.exitCode);
+        if (lease.exited || !session.active) throw ProxyUnavailable();
+      } else {
+        // Mark ownership before sending so cancellation also stops an
+        // in-flight approval. Never send profiles or credentials over XPC.
+        _serviceLease = true;
+        final started = await Future.any<bool>([
+          _control.invokeMethod<bool>('startProxy', {'port': port, 'pid': engine.process.pid})
+              .timeout(const Duration(seconds: 120), onTimeout: () => throw PlatformException(code: 'service'))
+              .then((ok) => ok == true),
+          engine.process.exitCode.then((_) => false),
+        ]);
+        if (!started) throw ProxyUnavailable();
       }
-      _preferences = lease;
-      final session = lease.proxy!;
-      await waitForProxyLease(session.acquire(port), engine.process.exitCode);
-      if (epoch != _sessionEpoch || engine.exited || lease.exited || !session.active) {
-        throw ProxyUnavailable();
-      }
+      if (epoch != _sessionEpoch || engine.exited) throw ProxyUnavailable();
       engine.heartbeat.start();
       _active = true;
       Future<void> lost() async {
@@ -290,11 +337,12 @@ class ThroneCore {
         try {
           await disconnect();
         } catch (_) {
-          // The journal remains available to recover() on the next launch.
+          // Propagate loss of restoration confirmation to Connection._release.
+          _unexpectedRestoreFailure = true;
         }
         onUnexpectedExit();
       }
-      session.onLost = () => unawaited(lost());
+      _preferences?.proxy?.onLost = () => unawaited(lost());
       unawaited(engine.process.exitCode.then((_) => lost()));
     } catch (_) {
       if (epoch == _sessionEpoch) await disconnect();
@@ -311,13 +359,26 @@ class ThroneCore {
   }
 
   Future<void> _stop() async {
+    if (_unexpectedRestoreFailure) {
+      _unexpectedRestoreFailure = false;
+      throw ProxyRestoreFailed();
+    }
     final engine = _engine;
     final preferences = _preferences;
     _engine = null;
     _preferences = null;
     try {
       // Restore system settings before taking away their current listener.
-      if (preferences != null) {
+      if (_serviceLease) {
+        _serviceLease = false;
+        bool? stopped;
+        try {
+          stopped = await _control.invokeMethod<bool>('stop').timeout(const Duration(seconds: 16));
+        } catch (_) {
+          // A lost channel cannot confirm restoration of the previous settings.
+        }
+        if (stopped != true) throw ProxyRestoreFailed();
+      } else if (preferences != null) {
         final session = preferences.proxy!;
         session.onLost = null;
         if (await session.release() && !preferences.exited) {

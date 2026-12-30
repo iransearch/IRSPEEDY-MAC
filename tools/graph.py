@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = Path("docs/codegraph")
 SCOPES = ("lib", "test", "native", "core", "ci", "tools", ".github/workflows")
 SKIP = {".git", ".dart_tool", "__pycache__", "build", "dist", "vendor", "windows", "generated"}
-LISTED = {".dart", ".swift", ".go", ".m", ".sh", ".py", ".yml", ".yaml", ".plist", ".mod", ".sum"}
+LISTED = {".dart", ".swift", ".go", ".m", ".h", ".sh", ".py", ".yml", ".yaml", ".plist", ".mod", ".sum"}
 DECLARATIONS = {
     ".dart": [
         r"^\s*(?:(?:abstract|base|final|sealed|interface) )*(class|mixin|enum|typedef|extension)\s+(\w+)",
@@ -29,7 +29,7 @@ DECLARATIONS = {
     ".sh": [r"^()(\w+)\(\)\s*\{"],
 }
 CHANNEL = re.compile(r"""\b(?:Flutter)?MethodChannel\s*\(\s*(?:name:\s*)?["']([^"']+)["']""")
-REFERENCE = re.compile(r"(?<![\w/.-])(?:[\w.-]+/)*[\w.*-]+\.(?:dart|sh|py|go|m|swift|plist|ya?ml)\b")
+REFERENCE = re.compile(r"(?<![\w/.-])(?:[\w.-]+/)*[\w.*-]+\.(?:dart|sh|py|go|m|h|swift|plist|ya?ml)\b")
 
 
 def sources(root):
@@ -105,6 +105,10 @@ def resolve(name, target, files, package):
             return "lib/" + target[len(prefix):]
         if ":" not in target:
             return posixpath.normpath(posixpath.join(posixpath.dirname(name), target))
+    if name.endswith(".m") and target.endswith(".h"):
+        path = posixpath.normpath(posixpath.join(posixpath.dirname(name), target))
+        if path in files:
+            return path
     if name.endswith(".py"):
         path = posixpath.join(posixpath.dirname(name), target.replace(".", "/") + ".py")
         if path in files:
@@ -141,6 +145,10 @@ def wiring(name, text, files, channels, go_functions):
                 for case in files:
                     if fnmatch.fnmatchcase(case, m[1] + "/test*.py"):
                         yield number, "test", case
+        if name == "native/Daemon.swift" and re.search(r"\bIRSProxy(Acquire|Active|Restore)\(", line):
+            yield number, "call", "core/proxy.m"
+        if name == "core/proxy.m" and "IRSProxyOwner" in line:
+            yield number, "call", "native/ProxyOwner.m"
         if name.endswith(".swift"):
             for symbol, target in (("TunnelService", "native/TunnelService.swift"),
                                    ("MacInstallation", "native/UpdateKit.swift")):

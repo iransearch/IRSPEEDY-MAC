@@ -4,8 +4,26 @@ import SystemConfiguration
 import Darwin
 
 private let queue = DispatchQueue(label: "com.irspeedy.client.mac.tunnel.lifecycle")
-// Accessed only from queue. Retain a disconnecting session until exit is confirmed.
+// Accessed only from queue. One network owner, either a daemon child (tunnel)
+// or the signed client's local listener (proxy), including during teardown.
 private var owner: Tunnel?
+private var proxyRecoveryPending = true
+
+// A previous daemon may have exited after committing system settings. Never
+// run recovery over a live lease or start another mode over a stale one.
+private func recoverProxyIfNeeded() -> Bool {
+    guard owner == nil else { return false }
+    if proxyRecoveryPending { proxyRecoveryPending = IRSProxyRestore() != 1 }
+    return !proxyRecoveryPending
+}
+
+private func recoverProxyAtLaunch(attempt: Int = 0) {
+    guard owner == nil, !recoverProxyIfNeeded(), attempt < 2 else { return }
+    queue.asyncAfter(deadline: .now() + .milliseconds(500)) {
+        recoverProxyAtLaunch(attempt: attempt + 1)
+    }
+}
+
 // Keep systemsetup outside the tunnel queue. While it waits for macOS the
 // tunnel must still be able to stop, publish status or react to client exit.
 private let clockQueue = DispatchQueue(label: "com.irspeedy.client.mac.clock")
@@ -154,6 +172,7 @@ private func consoleUser(_ uid: uid_t) -> Bool {
 
 private final class Tunnel: NSObject, TunnelPeer {
     private let uid: uid_t
+    private let clientPID: pid_t
     private var child: Process?
     private var input: Pipe?
     private var ready = false
@@ -162,7 +181,10 @@ private final class Tunnel: NSObject, TunnelPeer {
     private var pending: ((Bool) -> Void)?
     private var startFailure: TunnelStartFailure?
     private var stopReplies: [(Bool) -> Void] = []
-    init(uid: uid_t) { self.uid = uid }
+    init(uid: uid_t, clientPID: pid_t) {
+        self.uid = uid
+        self.clientPID = clientPID
+    }
 
     private var stats = "STATS 0 0 0 0"
     private var heartbeat = ProcessInfo.processInfo.systemUptime
@@ -232,9 +254,93 @@ private final class Tunnel: NSObject, TunnelPeer {
         }
     }
 
+    // The client PID is from XPC, never from a command. The native transaction
+    // validates the signed child and its listener before changing preferences.
+    // A generation invalidates timers across stop/start on the same connection.
+    private var proxyRevision = 0
+    private var ownsProxy: Bool { owner === self && child == nil }
+    private var proxyHealthy: Bool {
+        !closed && consoleUser(uid) && ProcessInfo.processInfo.systemUptime - heartbeat <= 25 &&
+            IRSProxyActive() == 1
+    }
+
+    private func proxyCommand(_ command: ProxyCommand, reply: @escaping (Bool) -> Void) {
+        switch command {
+        case .capability:
+            // A read-only probe must not require taking the network lease.
+            reply(!closed && consoleUser(uid))
+        case let .start(port, pid):
+            guard !closed, owner == nil, consoleUser(uid), clientPID > 1,
+                  pid > 1, pid != clientPID, (1024...65535).contains(port),
+                  recoverProxyIfNeeded(), consoleUser(uid) else { return reply(false) }
+            owner = self
+            startFailure = nil
+            pending = reply
+            proxyRevision += 1
+            // Even a failed acquire may have committed before apply failed.
+            guard IRSProxyAcquire(port, pid, clientPID, uid) == 1 else { return shutdown() }
+            verifyProxy(proxyRevision, deadline: .now() + 4)
+        case .status:
+            guard ownsProxy, !stopping, pending == nil else { return reply(false) }
+            guard proxyHealthy else {
+                shutdown()
+                return reply(false)
+            }
+            heartbeat = ProcessInfo.processInfo.systemUptime
+            reply(true)
+        }
+    }
+
+    private func verifyProxy(_ revision: Int, deadline: DispatchTime) {
+        guard ownsProxy, proxyRevision == revision, !stopping, let reply = pending else { return }
+        guard !closed, consoleUser(uid) else { return shutdown() }
+        if IRSProxyActive() == 1 {
+            pending = nil
+            heartbeat = ProcessInfo.processInfo.systemUptime
+            reply(true)
+            monitorProxy(revision)
+        } else if DispatchTime.now() >= deadline {
+            shutdown()
+        } else {
+            queue.asyncAfter(deadline: .now() + .milliseconds(100)) { [weak self] in
+                self?.verifyProxy(revision, deadline: deadline)
+            }
+        }
+    }
+
+    private func monitorProxy(_ revision: Int) {
+        queue.asyncAfter(deadline: .now() + 1) { [weak self] in
+            guard let self, self.ownsProxy, self.proxyRevision == revision, !self.stopping else { return }
+            guard self.proxyHealthy else { return self.shutdown() }
+            self.monitorProxy(revision)
+        }
+    }
+
+    private func restoreProxy(attempt: Int = 0) {
+        let restored = IRSProxyRestore() == 1
+        if !restored && attempt < 2 {
+            // Keep exclusive ownership and all outstanding stop callbacks
+            // until the final attempt. Other requests can still be answered.
+            queue.asyncAfter(deadline: .now() + .milliseconds(500)) { [weak self] in
+                self?.restoreProxy(attempt: attempt + 1)
+            }
+            return
+        }
+        proxyRecoveryPending = !restored
+        owner = nil
+        stopping = false
+        pending?(false)
+        pending = nil
+        stopReplies.forEach { $0(restored) }
+        stopReplies.removeAll()
+    }
+
     private var updates = [String: String]()
     func command(_ request: String, reply: @escaping (Bool) -> Void) {
         queue.async {
+            if let proxy = ProxyCommand.parse(request) {
+                return self.proxyCommand(proxy, reply: reply)
+            }
             guard self.ready, self.child?.isRunning == true, consoleUser(self.uid),
                   let data = SessionRequest.command(request), let pipe = self.input
             else { return reply(false) }
@@ -264,7 +370,7 @@ private final class Tunnel: NSObject, TunnelPeer {
         queue.async {
             self.startFailure = nil
             guard !self.closed, owner == nil, consoleUser(self.uid),
-                  var payload = SessionRequest.canonical(request)
+                  var payload = SessionRequest.canonical(request), recoverProxyIfNeeded()
             else { return reply(false) }
             guard let path = try? privateCore() else {
                 self.startFailure = .incomplete
@@ -361,7 +467,15 @@ private final class Tunnel: NSObject, TunnelPeer {
     }
 
     private func shutdown(_ completion: ((Bool) -> Void)? = nil) {
-        guard let task = child else { completion?(true); return }
+        if ownsProxy {
+            if let completion { stopReplies.append(completion) }
+            guard !stopping else { return }
+            stopping = true
+            return restoreProxy()
+        }
+        // A monitor may already have completed a failed restoration before
+        // the client's stop arrives. Do not report a clean disconnect then.
+        guard let task = child else { completion?(!proxyRecoveryPending); return }
         if let completion { stopReplies.append(completion) }
         guard !stopping else { return }
         stopping = true
@@ -398,11 +512,27 @@ private final class Tunnel: NSObject, TunnelPeer {
 
 @main
 private final class Daemon: NSObject, NSXPCListenerDelegate {
+    // The nonprivileged release check exposes only these two probes, through
+    // the same interface, code-signing requirements and console-user check.
+    private final class ReadOnlyPeer: NSObject, TunnelPeer {
+        let session: Tunnel
+        init(_ session: Tunnel) { self.session = session }
+        func start(_ request: Data, reply: @escaping (Bool) -> Void) { reply(false) }
+        func stop(_ reply: @escaping (Bool) -> Void) { reply(false) }
+        func timeZone(_ zone: String, reply: @escaping (Bool) -> Void) { reply(false) }
+        func traffic(_ reply: @escaping (String) -> Void) { session.traffic(reply) }
+        func command(_ value: String, reply: @escaping (Bool) -> Void) {
+            guard value == ProxyCommand.capability.wire else { return reply(false) }
+            session.command(value, reply: reply)
+        }
+    }
+
     func listener(_ listener: NSXPCListener, shouldAcceptNewConnection connection: NSXPCConnection) -> Bool {
         guard consoleUser(connection.effectiveUserIdentifier) else { return false }
-        let session = Tunnel(uid: connection.effectiveUserIdentifier)
+        let session = Tunnel(uid: connection.effectiveUserIdentifier, clientPID: connection.processIdentifier)
         connection.exportedInterface = NSXPCInterface(with: TunnelPeer.self)
-        connection.exportedObject = session
+        if geteuid() == 0 { connection.exportedObject = session }
+        else { connection.exportedObject = ReadOnlyPeer(session) }
         connection.invalidationHandler = { session.invalidate() }
         connection.interruptionHandler = { session.invalidate() }
         connection.resume()
@@ -412,9 +542,16 @@ private final class Daemon: NSObject, NSXPCListenerDelegate {
     static func main() {
         guard let rule = peerRequirement("com.irspeedy.client.mac") else { exit(EXIT_FAILURE) }
         signal(SIGPIPE, SIG_IGN)
-        clockQueue.async { _ = ZoneLease.recover() }
+        let privileged = geteuid() == 0
+        if privileged {
+            guard CommandLine.arguments.count == 1 else { exit(EXIT_FAILURE) }
+            queue.async { recoverProxyAtLaunch() }
+            clockQueue.async { _ = ZoneLease.recover() }
+        } else {
+            guard Array(CommandLine.arguments.dropFirst()) == ["--verify-service"] else { exit(EXIT_FAILURE) }
+        }
         let daemon = Daemon()
-        let listener = NSXPCListener(machServiceName: tunnelLabel)
+        let listener = NSXPCListener(machServiceName: privileged ? tunnelLabel : signedCheckLabel)
         listener.setConnectionCodeSigningRequirement(rule)
         listener.delegate = daemon
         listener.resume()

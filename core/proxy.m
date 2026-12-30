@@ -11,9 +11,59 @@
 #import <string.h>
 #import <unistd.h>
 #import <errno.h>
+#import <fcntl.h>
+
+#ifdef IRSPEEDY_DAEMON
+#import "../native/ProxyLease.h"
+
+// Never open a mobile user's lease from the privileged service. The parent
+// directory is root-owned. Publish the entire record before the SC commit.
+static NSString *const systemJournal = @"/private/var/db/com.irspeedy.client.mac.proxy-lease.plist";
+static NSString *leasedService;
+static NSNumber *leasedPort;
+
+static BOOL publishRecord(NSDictionary *record, NSString *journal) {
+    NSData *encoded = [NSPropertyListSerialization dataWithPropertyList:record
+        format:NSPropertyListBinaryFormat_v1_0 options:0 error:nil];
+    if (!encoded.length || encoded.length > 65536) return NO;
+    char temp[] = "/private/var/db/com.irspeedy.client.mac.proxy.XXXXXX";
+    int fd = mkstemp(temp);
+    if (fd < 0) return NO;
+    BOOL ok = fchmod(fd, 0600) == 0 &&
+        write(fd, encoded.bytes, encoded.length) == (ssize_t)encoded.length && fsync(fd) == 0;
+    if (close(fd) != 0) ok = NO;
+    if (ok) ok = link(temp, journal.fileSystemRepresentation) == 0;
+    unlink(temp);
+    return ok;
+}
+
+static NSDictionary *loadRecord(NSString *journal) {
+    int fd = open(journal.fileSystemRepresentation, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+    if (fd < 0) return nil;
+    struct stat info;
+    NSMutableData *data = nil;
+    if (!fstat(fd, &info) && S_ISREG(info.st_mode) && info.st_uid == 0 &&
+            !(info.st_mode & 0077) && info.st_size > 0 && info.st_size <= 65536) {
+        data = [NSMutableData dataWithLength:(NSUInteger)info.st_size];
+        if (read(fd, data.mutableBytes, data.length) != info.st_size) data = nil;
+    }
+    close(fd);
+    if (!data) return nil;
+    id record = [NSPropertyListSerialization propertyListWithData:data options:0 format:NULL error:nil];
+    return [record isKindOfClass:NSDictionary.class] ? record : nil;
+}
+#else
 
 static volatile sig_atomic_t stopping = 0;
 static void stopSignal(int sig) { stopping = 1; }
+
+static BOOL publishRecord(NSDictionary *record, NSString *journal) {
+    return [record writeToFile:journal atomically:YES];
+}
+static NSDictionary *loadRecord(NSString *journal) {
+    return [NSDictionary dictionaryWithContentsOfFile:journal];
+}
+#endif
 
 static NSString *primaryService(void) {
     for (NSString *family in @[@"IPv4", @"IPv6"]) {
@@ -67,7 +117,7 @@ static BOOL applyRecord(NSMutableDictionary *settings, NSDictionary *record, BOO
 
 static BOOL savePreferences(SCPreferencesRef prefs, NSString *journal, NSNumber *requested) {
     BOOL restore = requested == nil;
-    NSDictionary *record = restore ? [NSDictionary dictionaryWithContentsOfFile:journal] : nil;
+    NSDictionary *record = restore ? loadRecord(journal) : nil;
     NSString *serviceID = restore ? record[@"service"] : primaryService();
     if (![serviceID isKindOfClass:NSString.class] || !serviceID.length) return NO;
     SCNetworkServiceRef service = SCNetworkServiceCopy(prefs, (__bridge CFStringRef)serviceID);
@@ -88,7 +138,12 @@ static BOOL savePreferences(SCPreferencesRef prefs, NSString *journal, NSNumber 
             record = @{@"port": requested, @"service": serviceID, @"previous": previous};
             // Save before committing any change. An interrupted launch can be
             // recovered without persisting server credentials or a user secret.
-            if (![record writeToFile:journal atomically:YES]) return NO;
+#ifdef IRSPEEDY_DAEMON
+            if (!IRSProxyOwnerAlive() || ![serviceID isEqual:primaryService()]) return NO;
+            leasedService = serviceID;
+            leasedPort = requested;
+#endif
+            if (!publishRecord(record, journal)) return NO;
         }
         if (!applyRecord(next, record, restore)) return NO;
         if (![current isEqual:next] &&
@@ -102,6 +157,50 @@ static BOOL savePreferences(SCPreferencesRef prefs, NSString *journal, NSNumber 
     }
 }
 
+#ifdef IRSPEEDY_DAEMON
+// No AuthorizationRef, interactive UI, arbitrary paths or network settings
+// cross the XPC boundary. The approved daemon is the only writer on this path.
+static BOOL systemUpdate(NSNumber *port) {
+    SCPreferencesRef prefs = SCPreferencesCreate(NULL, CFSTR("IRSPEEDY"), NULL);
+    if (!prefs) return NO;
+    BOOL ok = NO;
+    for (int i = 0; i < 10; ++i) {
+        if (SCPreferencesLock(prefs, FALSE)) {
+            ok = savePreferences(prefs, systemJournal, port);
+            SCPreferencesUnlock(prefs);
+            break;
+        }
+        if (SCError() != kSCStatusPrefsBusy) break;
+        usleep(50000);
+    }
+    CFRelease(prefs);
+    return ok;
+}
+
+int IRSProxyRestore(void) {
+    if (geteuid() != 0) return 0;
+    IRSProxyOwnerForget();
+    leasedService = nil;
+    leasedPort = nil;
+    struct stat meta;
+    if (lstat(systemJournal.fileSystemRepresentation, &meta) != 0) return errno == ENOENT;
+    return systemUpdate(nil);
+}
+
+int IRSProxyAcquire(int port, int enginePID, int clientPID, unsigned int uid) {
+    if (geteuid() != 0 || !uid || leasedPort || port < 1024 || port > 65535 ||
+            !IRSProxyOwnerValid(port, enginePID, clientPID, uid)) return 0;
+    return systemUpdate(@(port));
+}
+
+int IRSProxyActive(void) {
+    if (!leasedPort || ![leasedService isEqual:primaryService()] || !IRSProxyOwnerAlive()) return 0;
+    NSDictionary *effective = CFBridgingRelease(SCDynamicStoreCopyProxies(NULL));
+    if ([effective[@"ProxyAutoConfigEnable"] boolValue] || [effective[@"ProxyAutoDiscoveryEnable"] boolValue]) return 0;
+    for (NSArray *keys in groups()) if (!matches(effective, keys, leasedPort)) return 0;
+    return 1;
+}
+#else
 static BOOL update(AuthorizationRef auth, NSString *journal, NSNumber *port) {
     if (!port && ![NSFileManager.defaultManager fileExistsAtPath:journal]) return YES;
     SCPreferencesRef prefs = SCPreferencesCreateWithAuthorization(NULL, CFSTR("IRSPEEDY"), NULL, auth);
@@ -190,6 +289,11 @@ static int selfTest(void) {
     int expected[] = {1024, 0, 65535, 0, -1, -1, -1, -1};
     for (int i = 0; i < 8; ++i) if (readLeaseCommand(channel[0]) != expected[i]) return 1;
     close(channel[0]);
+    for (NSString *key in @[@"ProxyAutoConfigEnable", @"ProxyAutoDiscoveryEnable",
+                            @"HTTPEnable", @"HTTPSEnable", @"SOCKSEnable"]) {
+        NSMutableDictionary *occupied = [@{key: @1} mutableCopy];
+        if (applyRecord(occupied, @{@"previous": @{}, @"port": @18080}, NO)) return 1;
+    }
     NSDictionary *original = @{@"HTTPEnable": @0, @"HTTPPort": @8888, @"HTTPProxy": @"prior"};
     NSMutableDictionary *settings = original.mutableCopy;
     NSDictionary *record = @{@"previous": original, @"port": @18080};
@@ -198,8 +302,10 @@ static int selfTest(void) {
     if (!applyRecord(settings, record, YES) || ![settings isEqual:original]) return 1;
     if (!applyRecord(settings, record, NO)) return 1;
     settings[@"HTTPSProxy"] = @"user-edited";
+    settings[@"SOCKSPort"] = @18081;
     if (!applyRecord(settings, record, YES)) return 1;
-    return [settings[@"HTTPSProxy"] isEqual:@"user-edited"] && [settings[@"HTTPProxy"] isEqual:@"prior"] ? 0 : 1;
+    return [settings[@"HTTPSProxy"] isEqual:@"user-edited"] && [settings[@"HTTPProxy"] isEqual:@"prior"] &&
+        [settings[@"SOCKSPort"] isEqual:@18081] ? 0 : 1;
 }
 
 int main(int argc, const char *argv[]) {
@@ -250,3 +356,4 @@ int main(int argc, const char *argv[]) {
         return result;
     }
 }
+#endif

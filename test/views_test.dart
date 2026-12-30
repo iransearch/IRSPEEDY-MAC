@@ -44,6 +44,11 @@ class _LocalConnection extends Connection {
   }
 }
 
+class _UnavailableService extends _LocalConnection {
+  @override
+  bool get canTryTemporaryProxy => true;
+}
+
 const _pools = [
   ServerPool(id: 'a', country: 'DE', title: 'Germany 02', links: ['a']),
   ServerPool(id: 'b', country: 'TR', title: 'Turkey', links: ['b']),
@@ -210,6 +215,37 @@ void main() {
     await tester.tap(find.text('ورود'));
     expect(submitted, isTrue);
     expect(remembered, isTrue);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('a temporary proxy requires a separate explicit choice', (tester) async {
+    _size(tester, const Size(420, 610));
+    final link = _UnavailableService();
+    addTearDown(link.dispose);
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(control, (call) async => call.method == 'savePreferences');
+    addTearDown(() => messenger.setMockMethodCallHandler(control, null));
+    await tester.pumpWidget(_app(Dashboard(
+      account: AccountSession(username: 'demo', plan: 'PLUS+', pools: _pools),
+      link: link, busy: false, notice: null, onLogout: () {}, onRefresh: () async {},
+    )));
+    await tester.pumpAndSettle();
+    final option = find.byKey(const ValueKey('try-temporary-proxy'));
+    expect(option, findsNothing);
+    await _proxy(tester);
+    await tester.tap(option);
+    await tester.pumpAndSettle();
+    expect(link.phase, Phase.idle);
+    await tester.tap(find.text('انصراف'));
+    await tester.pumpAndSettle();
+    expect(link.useTemporaryProxyOnce, isFalse);
+    await tester.tap(option);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'اتصال موقت'));
+    await tester.pumpAndSettle();
+    expect(link.useTemporaryProxyOnce, isTrue);
+    expect(link.phase, Phase.connected);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });

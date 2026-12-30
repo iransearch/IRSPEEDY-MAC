@@ -57,6 +57,20 @@ class Connection extends ChangeNotifier {
   String? message;
   static const installationMessage = 'برای این اتصال، IRSPEEDY را از پوشهٔ Applications باز کنید.';
   bool needsInstallation = false;
+  bool _temporaryLaunch = false;
+  bool _canTryTemporaryProxy = false, _useTemporaryProxyOnce = false;
+  bool get canTryTemporaryProxy => _canTryTemporaryProxy;
+  bool get useTemporaryProxyOnce => _useTemporaryProxyOnce;
+
+  void requestTemporaryProxy() {
+    if (!_disposed && phase == Phase.idle && canTryTemporaryProxy) _useTemporaryProxyOnce = true;
+  }
+
+  void _clearTemporaryProxy() {
+    _canTryTemporaryProxy = false;
+    _useTemporaryProxyOnce = false;
+  }
+
   RoutePreferences preferences = const RoutePreferences();
   Sharing? sharing;
   Traffic traffic = Traffic.zero;
@@ -274,7 +288,9 @@ class Connection extends ChangeNotifier {
 
   Future<void> recover() async {
     try {
-      needsInstallation = await control.invokeMethod<bool>('needsInstallation') == true;
+      // Only a confirmed temporary launch may use the user helper by default.
+      // A later installation error must not silently switch authorization paths.
+      _temporaryLaunch = needsInstallation = await control.invokeMethod<bool>('needsInstallation') == true;
     } catch (_) {
       // The native service also checks the running bundle before registration.
     }
@@ -311,6 +327,7 @@ class Connection extends ChangeNotifier {
   void updateAccount(AccountSession? account) {
     aiLinks = account?.aiLinks ?? const [];
     if (account == null) {
+      _clearTemporaryProxy();
       _configuration++;
       _choices = const [];
       sharing = null;
@@ -333,6 +350,11 @@ class Connection extends ChangeNotifier {
         return;
       }
       if (id != _revision) return;
+      if (mode == Mode.proxy) {
+        final healthy = await core.proxyHealthy();
+        if (id != _revision) return;
+        if (!healthy) { _lost(); return; }
+      }
       final lines = mode != Mode.proxy
           ? (await control.invokeMethod<String>('traffic') ?? '').split('\n')
           : core.takeUpdates();
@@ -402,7 +424,10 @@ class Connection extends ChangeNotifier {
   }
 
   Future<void> start(List<ServerPool> choices, ServerPool? manual, Mode selected) {
-    if (phase != Phase.idle || choices.isEmpty || _disposed) return Future.value();
+    if (phase != Phase.idle || _disposed) return Future.value();
+    final temporaryOnce = selected == Mode.proxy && _useTemporaryProxyOnce;
+    _clearTemporaryProxy();
+    if (choices.isEmpty) return Future.value();
     if (needsInstallation && selected != Mode.proxy) {
       message = installationMessage;
       _notify();
@@ -432,10 +457,10 @@ class Connection extends ChangeNotifier {
     phase = Phase.starting;
     message = null;
     _notify();
-    return _operation = _attempt(id).then<void>((_) {});
+    return _operation = _attempt(id, temporaryOnce: temporaryOnce).then<void>((_) {});
   }
 
-  Future<bool> _attempt(int id) async {
+  Future<bool> _attempt(int id, {bool temporaryOnce = false}) async {
     try {
       final manual = _manual;
       var pool = manual == null ? catalog.fastest(_choices)
@@ -459,7 +484,11 @@ class Connection extends ChangeNotifier {
         final request = utf8.decode(encodePool(links, policy)).trimRight();
         if (await control.invokeMethod<bool>('start', request) != true) throw StateError('Unavailable');
       } else {
-        await core.connect(links, policy);
+        if (_temporaryLaunch || temporaryOnce) {
+          await core.connectTemporaryProxy(links, policy);
+        } else {
+          await core.connect(links, policy);
+        }
         if (!core.connected) throw StateError('Unavailable');
       }
       if (id != _revision) return true;
@@ -483,6 +512,10 @@ class Connection extends ChangeNotifier {
         PlatformException(code: 'installation') => installationMessage,
         PlatformException(code: 'registration') =>
           'مک نتوانست اتصال را فعال کند. برنامه را کامل ببندید و دوباره باز کنید.',
+        PlatformException(code: 'oldService') =>
+          'برای تکمیل به‌روزرسانی، مک را یک بار راه‌اندازی مجدد کنید.',
+        PlatformException(code: 'handshake') =>
+          'ارتباط با سرویس مک برقرار نشد. مک را یک بار راه‌اندازی مجدد کنید.',
         PlatformException(code: 'service') =>
           'سرویس اتصال پاسخ نداد. اجازهٔ فعالیت IRSPEEDY در پس‌زمینه را بررسی کنید.',
         PlatformException(code: 'engine') =>
@@ -496,10 +529,13 @@ class Connection extends ChangeNotifier {
         QuotaExhausted() => 'حجم آی‌پی خانگی تمام شده است.',
         SocketChanged() => 'شبکهٔ انتخاب‌شده در دسترس نیست. اشتراک را دوباره تنظیم کنید.',
         ProxyUnavailable() => 'مجوز شبکه و تنظیمات پروکسی قبلی را بررسی کنید.',
+        ProxyRestoreFailed() => 'قطع اتصال تأیید نشد. تنظیمات شبکه را بررسی کنید.',
         _ => null,
       };
       final released = await _release();
       if (id != _revision) return true;
+      _canTryTemporaryProxy = released && mode == Mode.proxy && !_temporaryLaunch && !temporaryOnce &&
+          error is PlatformException && const {'handshake', 'oldService', 'registration'}.contains(error.code);
       final transient = error is PlatformException &&
           const {'service', 'engine', 'network', 'health'}.contains(error.code);
       if (released && (reason == null || transient) && phase == Phase.reconnecting) return false;
@@ -540,6 +576,9 @@ class Connection extends ChangeNotifier {
         if (await control.invokeMethod<bool>('stop') != true) throw StateError('stop');
       } else {
         await core.disconnect();
+        // A one-shot choice in an installed app also ends the authorization
+        // session. Only a temporary launch may reuse its idle helper.
+        if (!_temporaryLaunch) await core.closeProxySession();
       }
       return true;
     } catch (_) {

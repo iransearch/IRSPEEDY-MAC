@@ -248,7 +248,7 @@ class _DashboardState extends State<Dashboard> {
     if (saved == true && mounted && live && link.sharing != null) await showSharing(context, link);
   }
 
-  Future<void> _connect() async {
+  Future<void> _connect({bool temporary = false}) async {
     if (_loading || widget.account.expired || !link.online || link.phase != Phase.idle) return;
     if (_mode != Mode.proxy && link.needsInstallation) {
       setState(() => _promptingInstall = true);
@@ -265,6 +265,15 @@ class _DashboardState extends State<Dashboard> {
       finally { if (mounted) setState(() => _reserving = false); }
       if (!mounted || _loading || _picked == null || widget.account.expired ||
           _picked!.quotaExhausted || catalog.latency(_picked!) == null) return;
+    }
+    if (temporary) {
+      if (_mode != Mode.proxy || !link.canTryTemporaryProxy) return;
+      final allowed = await confirm(context, 'اتصال موقت',
+          'فقط برای این اتصال، مک ممکن است رمز مدیر را برای تغییر تنظیمات شبکه بخواهد. ادامه می‌دهید؟',
+          'اتصال موقت');
+      if (!mounted || !allowed || _loading || !link.canTryTemporaryProxy ||
+          _mode != Mode.proxy || link.phase != Phase.idle || widget.account.expired) return;
+      link.requestTemporaryProxy();
     }
     await link.start(_choices, _picked, _mode);
   }
@@ -566,6 +575,10 @@ class _DashboardState extends State<Dashboard> {
         _Notice(!link.online ? 'در انتظار اینترنت' :
             link.message == Connection.installationMessage && !install ? widget.notice :
             link.message ?? widget.notice),
+        if (_mode == Mode.proxy && link.canTryTemporaryProxy)
+          TextButton(key: const ValueKey('try-temporary-proxy'),
+            onPressed: disabled ? null : () => _connect(temporary: true),
+            child: const Text('اتصال موقت با تأیید مک')),
         const SizedBox(height: 12),
         WindowsActionButton(label: 'اتصال', height: 56, onPressed: disabled ? null : _connect),
       ]));

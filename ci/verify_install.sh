@@ -38,3 +38,8 @@ for format in dmg zip; do
     echo "Verified standalone installation from $format"
 done
 diff -qr "$work/from-dmg/IRSPEEDY.app" "$work/from-zip/IRSPEEDY.app"
+# Run only on a disposable GitHub runner. Use a user-scoped read-only Mach
+# service to test the signed app and daemon together without admin privileges.
+if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+    bash ci/verify_service.sh "$work/from-dmg/IRSPEEDY.app"
+fi

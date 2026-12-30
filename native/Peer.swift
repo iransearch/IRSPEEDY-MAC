@@ -2,6 +2,9 @@ import Foundation
 import Security
 
 let tunnelLabel = "com.irspeedy.client.mac.tunnel"
+// A disposable user-domain endpoint for a read-only check after signing.
+// Never used to start a session, register a daemon or change network settings.
+let signedCheckLabel = "com.irspeedy.client.mac.verify-service"
 
 @objc(IRSPEEDYTunnel)
 protocol TunnelPeer {
@@ -106,5 +109,32 @@ struct SessionRequest: Codable {
         encoder.outputFormatting = .withoutEscapingSlashes
         guard let payload = try? encoder.encode(req), payload.count + 1 < limit else { return nil }
         return payload
+    }
+}
+
+// A signed app may request only a lease for its own signed child's listener.
+// Do not pass strings from this protocol to the core or to a shell. The
+// read-only query is understood as an unsupported command by v3 helpers.
+enum ProxyCommand: Equatable {
+    case capability, start(port: Int32, pid: Int32), status
+
+    var wire: String {
+        switch self {
+        case .capability: return "PROXY?"
+        case .status: return "PROXY STATUS"
+        case .start(let port, let pid): return "PROXY \(port) \(pid)"
+        }
+    }
+
+    static func parse(_ line: String) -> Self? {
+        guard line.utf8.count <= 24 else { return nil }
+        if line == Self.capability.wire { return .capability }
+        if line == Self.status.wire { return .status }
+        let parts = line.split(separator: " ", omittingEmptySubsequences: false)
+        guard parts.count == 3, parts[0] == "PROXY",
+              let port = Int32(parts[1]), (1024...65535).contains(port),
+              let pid = Int32(parts[2]), pid > 1 else { return nil }
+        let result = Self.start(port: port, pid: pid)
+        return line == result.wire ? result : nil
     }
 }

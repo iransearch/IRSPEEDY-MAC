@@ -16,6 +16,10 @@ class ReleaseTests(unittest.TestCase):
         label = "com.irspeedy.client.mac.tunnel"
         plist = plistlib.loads((native / (label + ".plist")).read_bytes())
         self.assertEqual(plist["Label"], label)
+        self.assertEqual(plist["AssociatedBundleIdentifiers"], ["com.irspeedy.client.mac"])
+        self.assertIs(plist["RunAtLoad"], True)
+        self.assertNotIn("Program", plist)
+        self.assertNotIn("KeepAlive", plist)
         self.assertEqual(plist["MachServices"], {label: True})
         self.assertEqual(plist["BundleProgram"], "Contents/Library/LaunchServices/" + label)
         self.assertIn(f'let tunnelLabel = "{label}"', (native / "Peer.swift").read_text())

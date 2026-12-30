@@ -1,6 +1,7 @@
 import Foundation
 import Darwin
 import ServiceManagement
+import CryptoKit
 
 // Keep macOS approval independent from the app's installation location.
 // The daemon can already be awaiting approval even when register() throws.
@@ -8,9 +9,37 @@ import ServiceManagement
 enum TunnelService {
     enum Issue: String { case approval, registration, service }
     static let key = "irspeedyServiceProtocol"
-    static let version = 3
+    // Reload a known older registration once. An enabled v4 registration is
+    // shared by both modes and survives every subsequent connect/disconnect.
+    static let version = 4
+    private static let revisionKey = "irspeedyRegisteredHelper"
+    private static let repairKey = "irspeedyServiceRepair"
+
+    // A previous binary can still be registered even if the IPC version
+    // hasn't changed. Track the actual signed executable, plist and location.
+    static func revision(_ library: URL) -> Data? {
+        var hash = SHA256()
+        hash.update(data: Data(library.standardizedFileURL.path.utf8))
+        for file in ["LaunchDaemons/\(tunnelLabel).plist", "LaunchServices/\(tunnelLabel)"] {
+            guard let data = try? Data(contentsOf: library.appendingPathComponent(file), options: .mappedIfSafe),
+                  !data.isEmpty else { return nil }
+            hash.update(data: Data(SHA256.hash(data: data)))
+        }
+        return Data(hash.finalize())
+    }
+
+    // Only authorize a single registration refresh for a nonresponding,
+    // already enabled service. Never repeat an actual start or bypass denial.
+    static func claimRepair(defaults: UserDefaults = .standard, revision: Data,
+                            status: SMAppService.Status, idle: Bool) -> Bool {
+        guard idle, status == .enabled, !Task.isCancelled,
+              defaults.data(forKey: repairKey) != revision else { return false }
+        defaults.set(revision, forKey: repairKey)
+        return true
+    }
 
     static func prepare(defaults: UserDefaults = .standard,
+                        revision: Data? = nil, repair: Bool = false,
                         status: () -> SMAppService.Status,
                         register: () throws -> Void,
                         unregister: () async throws -> Void) async -> Issue? {
@@ -18,14 +47,23 @@ enum TunnelService {
         var state = status()
         // A missing user preference is not evidence that the enabled daemon
         // is obsolete. Do not remove a service just approved in Settings.
-        if state == .enabled && previous > 0 && previous < version {
+        let stored = defaults.data(forKey: revisionKey)
+        let changed = revision != nil && stored != nil && stored != revision
+        func remember() {
+            defaults.set(version, forKey: key)
+            if let revision { defaults.set(revision, forKey: revisionKey) }
+        }
+        if state == .enabled && (repair || changed || (previous > 0 && previous < version)) {
             do {
                 try await unregister()
                 defaults.removeObject(forKey: key)
+                defaults.removeObject(forKey: revisionKey)
                 // Allow launchd to finish unloading before registering again.
                 try await Task.sleep(nanoseconds: 2_000_000_000)
             } catch {
-                return status() == .requiresApproval ? .approval : .registration
+                // A stale registration may already have disappeared.
+                if status() == .requiresApproval { return .approval }
+                guard status() == .notRegistered || status() == .notFound else { return .registration }
             }
             state = status()
             guard state != .enabled else { return .registration }
@@ -34,13 +72,14 @@ enum TunnelService {
         guard !Task.isCancelled else { return .registration }
         if state == .requiresApproval { return .approval }
         if state == .enabled {
-            if previous == 0 { defaults.set(version, forKey: key) }
+            if previous == 0 || stored != revision { remember() }
             return nil
         }
         guard state == .notRegistered || state == .notFound else { return .registration }
         // A new registration supersedes any saved version, even if the
         // framework reports approval before its status has caught up.
         defaults.removeObject(forKey: key)
+        defaults.removeObject(forKey: revisionKey)
         var pendingApproval = false
         do {
             try register()
@@ -61,14 +100,14 @@ enum TunnelService {
             state = status()
         }
         if state == .enabled || state == .requiresApproval {
-            defaults.set(version, forKey: key)
+            remember()
             return state == .enabled ? nil : .approval
         }
         return pendingApproval ? .approval : .registration
     }
 
     // A Mach service can lag behind its enabled status on first approval.
-    // Retry a read-only handshake once, never a request to start a tunnel.
+    // Retry only a read-only handshake, never a request to start a session.
     static func handshake(status: () -> SMAppService.Status,
                           probe: @MainActor () async -> Bool) async -> Issue? {
         func permissionIssue() -> Issue? {
@@ -76,9 +115,9 @@ enum TunnelService {
             if state == .requiresApproval { return .approval }
             return state == .enabled ? nil : .registration
         }
-        for attempt in 0...1 {
-            if attempt > 0 {
-                do { try await Task.sleep(nanoseconds: 400_000_000) }
+        for delay: UInt64 in [0, 400, 1000, 1800] {
+            if delay > 0 {
+                do { try await Task.sleep(nanoseconds: delay * 1_000_000) }
                 catch { return .service }
             }
             guard !Task.isCancelled else { return .service }
