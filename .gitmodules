@@ -1,0 +1,5 @@
+[submodule "windows/IRSPEEDY-WIN"]
+    path = windows/IRSPEEDY-WIN
+    url = https://github.com/iransearch/IRSPEEDY-WIN.git
+    branch = agent/core-startup-diagnostics-fix
+    update = checkout

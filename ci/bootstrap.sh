@@ -1,0 +1,36 @@
+#!/bin/bash
+# Keep the generated runner out of source control and never overwrite a local runner.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+if [[ -e macos ]]; then
+    echo "The macos directory already exists. Move it aside before regenerating." >&2
+    exit 1
+fi
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+flutter create --no-pub --platforms=macos --org=com.irspeedy --project-name=irspeedy_mac "$work/irspeedy_mac"
+mac="$work/irspeedy_mac/macos"
+runner="$mac/Runner"
+cat > "$runner/Configs/AppInfo.xcconfig" <<'CONFIG'
+ARCHS = arm64 x86_64
+ENABLE_APP_SANDBOX = NO
+PRODUCT_NAME = IRSPEEDY
+PRODUCT_BUNDLE_IDENTIFIER = com.irspeedy.client.mac
+PRODUCT_COPYRIGHT = Copyright © IRSPEEDY
+CONFIG
+sed -i '' -E 's/MACOSX_DEPLOYMENT_TARGET = [0-9.]+;/MACOSX_DEPLOYMENT_TARGET = 13.0;/g' \
+    "$mac/Runner.xcodeproj/project.pbxproj"
+# Developer ID builds use a local nonprivileged process and macOS proxy preferences.
+# A sandboxed Runner cannot manage those preferences. Keep hardened runtime for release.
+for entitlements in DebugProfile Release; do
+    /usr/libexec/PlistBuddy -c "Delete :com.apple.security.app-sandbox" "$runner/$entitlements.entitlements"
+done
+cp native/MainFlutterWindow.swift native/AppDelegate.swift "$runner/"
+printf '\n' >> "$runner/MainFlutterWindow.swift"
+cat native/Peer.swift >> "$runner/MainFlutterWindow.swift"
+xcrun swift ci/icon.swift branding/AppIcon.png "$work/square.png"
+for px in 16 32 64 128 256 512 1024; do
+    sips -z "$px" "$px" "$work/square.png" \
+        --out "$runner/Assets.xcassets/AppIcon.appiconset/app_icon_$px.png" >/dev/null
+done
+mv "$mac" macos

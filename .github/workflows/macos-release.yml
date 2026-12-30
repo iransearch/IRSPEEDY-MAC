@@ -1,0 +1,89 @@
+name: macOS Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Queue pushes instead of cancelling an Apple submission on the next push.
+concurrency:
+  group: macos-release-${{ github.ref }}
+  queue: max
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-26
+    timeout-minutes: 120
+    env:
+      CI: 'true'
+      FLUTTER_SUPPRESS_ANALYTICS: 'true'
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check release version, source graph and tooling
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          python3 ci/version.py --check >> "$GITHUB_ENV"
+          python3 tools/graph.py --check
+          python3 -m unittest discover -s tools
+          python3 -m unittest discover -s ci
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.5'
+          cache: false
+
+      - name: Install Flutter 3.50.4
+        run: |
+          git clone --depth 1 --branch 3.50.4 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = fd84ba6db81a704a5cc59ea539c3ecc244c930b3
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/flutter/bin/flutter" --version
+          xcodebuild -version
+
+      - name: Prepare runner and run tests
+        run: |
+          bash ci/bootstrap.sh
+          flutter pub get
+          flutter analyze --no-fatal-infos --no-fatal-warnings
+          flutter test
+
+      - name: Build universal application and test the bundled core
+        env:
+          IRSPEEDY_API_CONFIG: ${{ secrets.IRSPEEDY_API_CONFIG }}
+        run: bash ci/build.sh
+
+      - name: Sign, notarize and inspect the mounted disk image
+        env:
+          MACOS_CERTIFICATE_P12_BASE64: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_API_KEY_P8_BASE64: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+        run: bash ci/release.sh
+
+      - name: Publish verified files and download link
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          shasum -a 256 -c SHA256SUMS
+          dmg="IRSPEEDY-$APP_VERSION-universal.dmg"
+          gh release create "v$APP_VERSION" "$dmg" SHA256SUMS ThroneCore-source.tar.gz \
+            --target "$GITHUB_SHA" --title "IRSPEEDY for Mac $APP_VERSION" \
+            --notes "macOS 13+ · Intel and Apple Silicon · build $BUILD_NUMBER. Developer ID signed and Apple notarized. Gatekeeper checks passed on the mounted DMG. Includes the corresponding source for the bundled Throne core."
+          url=$(gh release view "v$APP_VERSION" --json assets --jq ".assets[] | select(.name == \"$dmg\") | .url")
+          test -n "$url"
+          echo "[$dmg]($url)" >> "$GITHUB_STEP_SUMMARY"

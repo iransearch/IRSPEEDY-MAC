@@ -1,0 +1,213 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:irspeedy_mac/account.dart';
+import 'package:pointycastle/api.dart';
+import 'package:pointycastle/block/desede_engine.dart';
+import 'package:pointycastle/padded_block_cipher/padded_block_cipher_impl.dart';
+import 'package:pointycastle/paddings/pkcs7.dart';
+
+const _testKey = '12345678abcdefghABCDEFGH';
+const _node = 'vless://fixture@edge.example:443?path=%2Fa+b&mux=1';
+const _feed = 'https://feed.example/country?k=a+b%2Bc';
+const _home = 'https://feed.example/home';
+const _user = {
+  'Status': 'OK',
+  'GroupID': 4,
+  'ServerTime': '2031-12-27T20:30:00Z',
+  'ExpiryDate': '2031-12-29 00:00:00',
+};
+
+AccountClient _client(AccountRequest send) => AccountClient(
+  deviceToken: 'install-1', deviceName: '  ', request: send,
+  serverKey: _testKey, requestId: 'fixture',
+);
+
+AccountReply _response(int status, Object json) =>
+    (status: status, body: jsonEncode(json), location: null);
+
+AccountReply _success(String body, {
+  Map<String, Object> user = _user,
+  String? overrideId,
+  List<String> urls = const [_node],
+}) {
+  final id = jsonDecode(body)['id'];
+  final envelope = {
+    'id': overrideId ?? id,
+    'user_data': user,
+    'groups': [
+      {
+        'id': 1,
+        'servers': [
+          {
+            'id': 2, 'title': 'آلمان', 'en_title': 'DE',
+            'urls': [
+              for (final url in urls) {'url': url, 'status': 1},
+              {'url': 'https://disabled.example/sub', 'status': 0},
+              {'url': 'hy2://disabled.example', 'status': 0},
+              {'url': 'hy2://chain.example', 'status': 1, 'chainproxy': 1},
+            ],
+          },
+        ],
+      },
+    ],
+    'residential_vpn': {'enabled': true, 'subscription_url': _home},
+  };
+  final cipher = PaddedBlockCipherImpl(PKCS7Padding(), DESedeEngine())
+    ..init(true, PaddedBlockCipherParameters<KeyParameter, Null>(
+      KeyParameter(ascii.encode(_testKey)), null,
+    ));
+  return _response(200, {
+    'data': base64.encode(cipher.process(utf8.encode(jsonEncode(envelope)))),
+  });
+}
+
+void main() {
+  test('installation IDs have Windows-compatible shape', () {
+    final token = AccountClient.newDeviceToken();
+    expect(token, matches(RegExp(r'^[A-F0-9]{32}$')));
+    expect(AccountClient.newDeviceToken(), isNot(token));
+  });
+
+  test('plain and URL-safe unpadded subscriptions keep signed query values', () {
+    const links = '\uFEFF# comment\r\n$_node#A\n$_node#B\nfoo://skip\nwg://wg.example:70';
+    final encoded = base64Url.encode(utf8.encode(links)).replaceAll('=', '');
+    for (final body in [links, encoded]) {
+      expect(parseSubscription(body), ['$_node#A', 'wg://wg.example:70']);
+    }
+    expect(() => parseSubscription('x' * (4 * 1024 * 1024 + 1)), throwsFormatException);
+  });
+
+  test('authenticated payload, subscriptions and expiry use separate requests', () async {
+    final fetched = <String>[];
+    Map<String, dynamic>? sent;
+    Map<String, String>? authHeaders;
+    final client = _client((uri, headers, body, timeout) async {
+      if (body != null) {
+        sent = jsonDecode(body) as Map<String, dynamic>;
+        authHeaders = headers;
+        return _success(body, urls: [
+          _node, Uri.encodeQueryComponent(_feed), _feed,
+          'http://cleartext.example/', 'https://name@userinfo.example/path',
+        ]);
+      }
+      fetched.add(uri.toString());
+      if (headers.containsKey('X-Requested-By')) fetched.add('leaked header');
+      return (
+        status: 200, location: null,
+        body: uri.toString() == _home
+            ? 'trojan://demo@home.example:443#London%2C%20UK%20%2F%20ISP'
+            : '$_node#dup\nhy2://first.example:443',
+      );
+    });
+    final account = await client.login(' alice ', ' password ');
+    expect(authHeaders?['X-Requested-By'], 'fixture');
+    expect(sent?['kv'], 2);
+    expect(sent?['username'], 'alice');
+    expect(sent?['pwd'], ' password ');
+    expect(sent?['device_name'], 'Mac');
+    expect(sent?['device_token'], 'install-1');
+    expect(sent?['id'], matches(RegExp(r'^[a-f0-9-]{36}$')));
+    expect(fetched, unorderedEquals([_feed, _home]));
+    expect(account.plan, 'PLUS+');
+    expect(account.pools.first.title, 'آلمان');
+    expect(account.pools.first.links, [_node, 'hy2://first.example:443']);
+    expect(account.pools.last.country, 'GB');
+    expect(account.pools.last.residential, isTrue);
+    expect(account.remaining!.inSeconds, inInclusiveRange(86340, 86400));
+    expect(account.expired, isFalse);
+  });
+
+  test('ECO skips residential and keeps available profiles after a broken feed', () async {
+    final calls = <String>[];
+    final client = _client((uri, headers, body, timeout) async {
+      if (body != null) {
+        return _success(body, user: {..._user, 'GroupID': '39'},
+            urls: [_feed, _node]);
+      }
+      calls.add(uri.toString());
+      return (status: 302, body: '', location: 'http://downgrade.example/');
+    });
+    final account = await client.login('alice', 'demo');
+    expect(calls, [_feed]);
+    expect(account.pools.single.links, [_node]);
+    expect(account.plan, 'ECO');
+  });
+
+  test('device limit carries exact name and token into explicit removal only', () async {
+    final calls = <String>[];
+    Map<String, dynamic>? removed;
+    final client = _client((uri, headers, body, timeout) async {
+      calls.add(uri.path);
+      if (uri.path.endsWith('/token')) {
+        removed = jsonDecode(body!) as Map<String, dynamic>;
+        return _response(200, {});
+      }
+      return _response(406, {
+        'data': jsonEncode([
+          {'id': 7, 'device_name': '  ', 'device_token': 'fixture-token'},
+          {'id': 8, 'device_name': 'bad', 'device_token': ''},
+        ]),
+      });
+    });
+    try {
+      await client.login('alice', 'demo');
+      fail('device selection was skipped');
+    } on DeviceLimit catch (error) {
+      expect(error.devices.single.name, isNotEmpty);
+      expect(error.devices.single.id, '7');
+      expect(calls, ['/api/server/list/all']);
+      await client.removeDevice('alice', 'demo', error.devices.single);
+    }
+    expect(calls.last, '/api/remove/token');
+    expect(removed?['device_name'], '  ');
+    expect(removed?['device_token'], 'fixture-token');
+  });
+
+  test('stale or malformed HTTP 200, gateway errors and ambiguous POST never replay', () async {
+    for (final scenario in ['stale', 'malformed', 'gateway', 'timeout']) {
+      var calls = 0;
+      final client = _client((uri, headers, body, timeout) async {
+        calls++;
+        return switch (scenario) {
+          'stale' => _success(body!, overrideId: 'different'),
+          'malformed' => _response(200, {'data': 'invalid'}),
+          'gateway' => (status: 403, body: '<html>', location: null),
+          _ => throw TimeoutException('contains sensitive response'),
+        };
+      });
+      await expectLater(client.login('alice', 'demo'), throwsA(
+        isA<AccountException>()
+            .having((e) => e.rejected, 'revoked', isFalse)
+            .having((e) => e.message, 'error', isNot(contains('sensitive'))),
+      ));
+      expect(calls, 1, reason: scenario);
+    }
+  });
+
+  test('a server-confirmed deadline and a recognized rejection revoke the session', () async {
+    for (final expired in [true, false]) {
+      final client = _client((uri, headers, body, timeout) async {
+        return expired
+            ? _success(body!, user: {..._user, 'ExpiryDate': '2031/12/28 00:00:00'})
+            : _response(401, {'message': 'denied'});
+      });
+      await expectLater(client.login('alice', 'demo'), throwsA(
+        isA<AccountException>().having((e) => e.rejected, 'revoked', isTrue),
+      ));
+    }
+  });
+
+  test('closed client cannot publish a delayed account response', () async {
+    final gate = Completer<void>();
+    final client = _client((uri, headers, body, timeout) async {
+      await gate.future;
+      return _success(body!);
+    });
+    final pending = client.login('alice', 'demo');
+    client.close();
+    gate.complete();
+    await expectLater(pending, throwsA(isA<AccountException>()));
+  });
+}

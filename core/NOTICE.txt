@@ -1,0 +1,22 @@
+IRSPEEDY for macOS includes an independently executing adaptation of ThroneCore
+from throneproj/Throne 1.5.0 (b9d36f308872e0772bc337edc1c3743613ba856b).
+Upstream source and copyright notices
+https://github.com/throneproj/Throne/tree/b9d36f308872e0772bc337edc1c3743613ba856b
+
+IRSPEEDY contributors, 2026-12-30. Changes include a new stdin entry point,
+a restricted profile parser, pool orchestration and a macOS proxy helper.
+These helpers are distributed under GNU GPL version 3, without warranty.
+See Throne-GPL-3.txt or upstream/LICENSE. Other included components retain
+their licenses in their source modules.
+
+The corresponding source and offline dependency archives accompany the DMG
+as ThroneCore-source.tar.gz in the same GitHub release. When redistributing
+the application, make that source equally available to every recipient.
+
+Rebuild from the extracted ThroneCore-source directory on macOS with Xcode,
+Apple command line tools and Go 1.27.5 using
+
+    bash core/build.sh build/Contents/Helpers
+
+The script applies ad hoc signatures for local tests. A Developer ID and
+Apple notarization are separate distribution steps.

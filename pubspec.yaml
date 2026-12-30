@@ -1,0 +1,26 @@
+name: irspeedy_mac
+description: IRSPEEDY client for macOS
+publish_to: none
+version: 1.0.0+1
+environment:
+  sdk: '>=3.6.0 <4.0.0'
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  pointycastle: 4.0.0
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+flutter:
+  uses-material-design: true
+  assets:
+    - branding/AppIcon.png
+    - branding/OFL.txt
+  fonts:
+    - family: Vazirmatn
+      fonts:
+        - asset: branding/Vazirmatn-Regular.ttf
+        - asset: branding/Vazirmatn-Bold.ttf
+          weight: 700

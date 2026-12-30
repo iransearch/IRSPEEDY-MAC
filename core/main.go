@@ -1,0 +1,272 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// This restricted command-line adapter is built inside the pinned ThroneCore module.
+package main
+
+import (
+	"bufio"
+	"crypto/rand"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"ThroneCore/internal/boxmain"
+	_ "ThroneCore/internal/distro/all"
+	"ThroneCore/internal/netmon"
+	"ThroneCore/internal/xray"
+	"github.com/sagernet/sing/common/control"
+)
+
+type object = map[string]any
+
+const loopback = "127.0.0.1"
+const probeURL = "https://www.gstatic.com/generate_204"
+
+var failed = errors.New("connection failed")
+
+// Reserve all the ephemeral ports together so two members never share a port.
+// The core itself must bind them. A race with another listener fails startup.
+type reservations []net.Listener
+
+func (r *reservations) allocate() (int, error) {
+	l, err := net.Listen("tcp4", loopback+":0")
+	if err != nil {
+		return 0, err
+	}
+	*r = append(*r, l)
+	return l.Addr().(*net.TCPAddr).Port, nil
+}
+
+func (r *reservations) release() {
+	for _, l := range *r {
+		_ = l.Close()
+	}
+	*r = nil
+}
+
+// Xray profiles each get one authenticated loopback bridge and one exact
+// inbound rule. The outer Throne selector is the only balancing layer.
+func serve(profiles []object, target string, check, tun bool, stop <-chan struct{}) error {
+	if len(profiles) == 0 || len(profiles) > 512 {
+		return failed
+	}
+	var ports reservations
+	defer ports.release()
+	port, err := ports.allocate()
+	if err != nil {
+		return err
+	}
+	var in, out, rules, endpoints, nodes []object
+	var members []string
+	for i, profile := range profiles {
+		tag := fmt.Sprintf("member-%d", i)
+		profile["tag"] = tag
+		switch profile["type"] {
+		case "wireguard":
+			endpoints = append(endpoints, profile)
+		case "shadowsocks", "tuic", "anytls", "hysteria2":
+			nodes = append(nodes, profile)
+		case "xray":
+			delete(profile, "type")
+			protocol, _ := profile["protocol"].(string)
+			if protocol != "vmess" && protocol != "vless" && protocol != "trojan" && !(check && protocol == "freedom") {
+				return failed
+			}
+			n, err := ports.allocate()
+			if err != nil {
+				return err
+			}
+			user, pass := rand.Text(), rand.Text()
+			gate := "gate-" + tag
+			in = append(in, object{
+				"tag": gate, "listen": loopback, "port": n, "protocol": "socks",
+				"settings": object{"auth": "password", "udp": true, "ip": loopback,
+					"accounts": []object{{"user": user, "pass": pass}}},
+			})
+			out = append(out, profile)
+			rules = append(rules, object{"type": "field", "inboundTag": []string{gate}, "outboundTag": tag})
+			nodes = append(nodes, object{"type": "socks", "tag": tag, "server": loopback,
+				"server_port": n, "version": "5", "username": user, "password": pass})
+		default:
+			return failed
+		}
+		members = append(members, tag)
+	}
+
+	pool := object{
+		"type": "auto-selector", "tag": "pool", "outbounds": members,
+		"url": target, "interval": "900s", "bench_interval": "900s", "watch_interval": "300s",
+		"active_size": min(35, len(members)), "expected": min(3, len(members)), "sampling": 10,
+		"concurrency": 4, "timeout": "4s", "dial_retries": 2, "fail_tolerance": 0.2,
+		"tolerance": 300, "balance": true, "balance_mode": "connection",
+	}
+	config := object{
+		"log":       object{"disabled": true},
+		"inbounds":  []object{{"type": "mixed", "listen": loopback, "listen_port": port, "tag": "local"}},
+		"outbounds": append([]object{pool}, nodes...),
+		"dns":       object{"servers": []object{{"type": "local", "tag": "dns-direct"}}},
+		"route":     object{"final": "pool", "default_domain_resolver": "dns-direct"},
+	}
+	var auth *url.Userinfo
+	if tun {
+		netmon.Start()
+		if netmon.DefaultInterface() == nil {
+			return failed
+		}
+		// Root mode exposes no usable unauthenticated listener, even on loopback.
+		name, pass := rand.Text(), rand.Text()
+		auth = url.UserPassword(name, pass)
+		config["inbounds"] = []object{
+			{"type": "mixed", "listen": loopback, "listen_port": port, "tag": "probe",
+				"users": []object{{"username": name, "password": pass}}},
+			{"type": "tun", "tag": "device", "auto_route": true, "strict_route": true,
+				"address":               []string{"172.19.0.1/30", "fdfe:dcba:9876::1/126"},
+				"route_exclude_address": []string{"127.0.0.0/8", "::1/128"}, "mtu": 1400},
+		}
+		config["dns"] = object{"servers": []object{
+			{"type": "https", "tag": "secure", "server": "8.8.8.8",
+				"tls": object{"enabled": true, "server_name": "dns.google"}, "detour": "pool"},
+			{"type": "udp", "tag": "dns-direct", "server": "9.9.9.9"},
+		}, "final": "secure"}
+		config["route"] = object{"final": "pool", "auto_detect_interface": true,
+			"default_domain_resolver": "dns-direct",
+			"rules":                   []object{{"inbound": "device", "port": 53, "action": "hijack-dns"}}}
+	}
+	if len(endpoints) > 0 {
+		config["endpoints"] = endpoints
+	}
+	data, err := json.Marshal(config)
+	if err != nil {
+		return err
+	}
+	ports.release()
+	var stack xray.Stack
+	if len(out) > 0 {
+		sidecar, err := json.Marshal(object{
+			"log": object{"loglevel": "none"}, "inbounds": in, "outbounds": out,
+			"routing": object{"rules": rules},
+		})
+		if err != nil {
+			return err
+		}
+		options := xray.StackOptions{NeedXray: true, Config: string(sidecar)}
+		if tun {
+			options.DNSStrategy = "UseIP"
+			options.Egress = func() (string, uint32) {
+				if iface := netmon.DefaultInterface(); iface != nil {
+					return iface.Name, 0
+				}
+				return "", 0
+			}
+			netmon.Monitor().RegisterCallback(func(iface *control.Interface, _ int) {
+				name := ""
+				if iface != nil {
+					name = iface.Name
+				}
+				for _, instance := range stack.Instances() {
+					instance.SetEgress(name, 0)
+				}
+			})
+		}
+		if err := stack.Start(options); err != nil {
+			return err
+		}
+		defer stack.Close()
+	}
+	engine, cancel, err := boxmain.Create(data, stack.PublishBoxContext)
+	if err != nil {
+		return err
+	}
+	defer engine.CloseWithTimeout(cancel, 2*time.Second, func(...any) {}, false)
+
+	// A bound socket alone is not evidence that the remote service works.
+	proxy := &url.URL{User: auth, Scheme: "http", Host: fmt.Sprintf("%s:%d", loopback, port)}
+	client := &http.Client{
+		Transport:     &http.Transport{Proxy: http.ProxyURL(proxy), DisableKeepAlives: true},
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		Timeout:       4 * time.Second,
+	}
+	for i := 0; i < 3; i++ {
+		select {
+		case <-stop:
+			return nil
+		default:
+		}
+		start := time.Now()
+		reply, err := client.Get(target)
+		if err != nil {
+			continue
+		}
+		_ = reply.Body.Close()
+		if reply.StatusCode != http.StatusNoContent {
+			continue
+		}
+		if check {
+			fmt.Println("ThroneCore loopback check passed")
+			return nil
+		}
+		if tun {
+			port = 0
+		}
+		fmt.Printf("READY %d %d\n", port, max(1, time.Since(start).Milliseconds()))
+		<-stop
+		return nil
+	}
+	return failed
+}
+
+func run() error {
+	boxmain.DisableColor()
+	stop := make(chan struct{})
+	if len(os.Args) == 2 && os.Args[1] == "--self-test" {
+		s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusNoContent)
+		}))
+		defer s.Close()
+		return serve([]object{{"type": "xray", "protocol": "freedom", "settings": object{}}}, s.URL, true, false, stop)
+	}
+	tun := len(os.Args) == 2 && os.Args[1] == "--tun"
+	if (len(os.Args) != 1 && !tun) || (os.Geteuid() == 0) != tun {
+		return failed
+	}
+	// The profile is never placed in argv, the environment or a file. EOF
+	// from the Flutter process ends the session even if that process crashed.
+	input := bufio.NewReader(io.LimitReader(os.Stdin, 8<<20))
+	line, err := input.ReadBytes('\n')
+	if err != nil {
+		return err
+	}
+	var links []string
+	if err := json.Unmarshal(line, &links); err != nil {
+		return err
+	}
+	signals := make(chan os.Signal, 1)
+	signal.Notify(signals, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	done := make(chan struct{})
+	go func() { _, _ = input.ReadByte(); close(done) }()
+	go func() {
+		select {
+		case <-signals:
+		case <-done:
+		}
+		close(stop)
+		// Startup can stall in a resolver outside the lifetime of the app.
+		time.AfterFunc(6*time.Second, func() { os.Exit(1) })
+	}()
+	return serve(parseProfiles(links), probeURL, false, tun, stop)
+}
+
+func main() {
+	if run() != nil {
+		// Core errors may contain the entire input profile.
+		os.Exit(1)
+	}
+}
