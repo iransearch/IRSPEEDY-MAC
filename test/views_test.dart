@@ -155,6 +155,36 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a blocked installed copy can be moved in Finder before a verified retry', (tester) async {
+    _size(tester, const Size(420, 610));
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final calls = <String>[];
+    messenger.setMockMethodCallHandler(control, (call) async {
+      calls.add(call.method);
+      if (call.method == 'openApplications') return true;
+      return calls.length == 1 ? 'blockedCopy' : 'opened';
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(control, null));
+    final results = <bool>[];
+    await tester.pumpWidget(_app(Builder(builder: (context) => Scaffold(body: TextButton(
+      onPressed: () async => results.add(await offerInstallation(context)), child: const Text('Open'),
+    )))));
+    Future<void> tap(String label) async {
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+    await tap('Open');
+    await tap('نصب و اجرا');
+    expect(find.textContaining('نسخهٔ قبلی'), findsOneWidget);
+    await tap('باز کردن Applications');
+    expect(results, isEmpty);
+    expect(calls, ['installApplication', 'openApplications']);
+    await tap('تلاش دوباره');
+    expect(calls, ['installApplication', 'openApplications', 'installApplication']);
+    expect(results, [true]);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('login fits minimum window, keeps password private and submits', (tester) async {
     _size(tester, const Size(420, 610));
     final user = TextEditingController();

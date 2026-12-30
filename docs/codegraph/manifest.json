@@ -3,7 +3,7 @@
   "files": [
     {
       "path": ".github/workflows/macos-release.yml",
-      "sha256": "44b8cd28b5e4465b59ba8b21fc2be8c32168b0fdbeb49fc337e420057cc47a9d",
+      "sha256": "d4f5dd5837db804bccf5073b137b75f03327175d648642cbd97e36def33ee1d3",
       "symbols": []
     },
     {
@@ -14,6 +14,11 @@
     {
       "path": "ci/build.sh",
       "sha256": "a9b0e28f971c1f80671c815ed89e839efbb51cf5e4db2268777eda98e00dd200",
+      "symbols": []
+    },
+    {
+      "path": "ci/check_origin.sh",
+      "sha256": "4836f2707558a58e8309ce0af5e18142434c8bc89d325979d413fd4f369630d0",
       "symbols": []
     },
     {
@@ -80,7 +85,7 @@
     },
     {
       "path": "ci/release.sh",
-      "sha256": "21c7144142e6895f58459af76d152845657d6c07d0608bcd9d3d0fe2cd69e1eb",
+      "sha256": "474b9409195cf9da704e338f65f8fd9dcca9afa55ab471f0a9f4bc9e0d49122b",
       "symbols": [
         {
           "line": 23,
@@ -88,14 +93,35 @@
           "name": "cleanup"
         },
         {
-          "line": 85,
+          "line": 87,
           "kind": "function",
           "name": "sign"
         },
         {
-          "line": 99,
+          "line": 101,
           "kind": "function",
           "name": "notarize"
+        }
+      ]
+    },
+    {
+      "path": "ci/test_install.py",
+      "sha256": "fe03b37b48695a1d083d7c9e5550d3b866a1fcb6b643494fad468154b6bf2723",
+      "symbols": [
+        {
+          "line": 12,
+          "kind": "class",
+          "name": "InstallTests"
+        },
+        {
+          "line": 13,
+          "kind": "function",
+          "name": "test_origin_check_is_read_only_and_fails_closed"
+        },
+        {
+          "line": 38,
+          "kind": "function",
+          "name": "test_only_stapled_archive_is_distributed"
         }
       ]
     },
@@ -158,6 +184,17 @@
           "line": 13,
           "kind": "func",
           "name": "attempt"
+        }
+      ]
+    },
+    {
+      "path": "ci/verify_install.sh",
+      "sha256": "05ed4810ca2591eb18f93ad18633bfab5abadb4049f02e90c9fe7bac387ce779",
+      "symbols": [
+        {
+          "line": 11,
+          "kind": "function",
+          "name": "cleanup"
         }
       ]
     },
@@ -1832,7 +1869,7 @@
     },
     {
       "path": "lib/core.dart",
-      "sha256": "f9021e084c375fd1685f572def37563fba70ee3c768dc7a8992dbbf67981ecd3",
+      "sha256": "7c771a1bbd5809bd7e321966d9d20588679a143f33d45782b58b384229fd0640",
       "symbols": [
         {
           "line": 7,
@@ -1842,95 +1879,100 @@
         {
           "line": 10,
           "kind": "function",
+          "name": "waitForProxyLease"
+        },
+        {
+          "line": 19,
+          "kind": "function",
           "name": "encodePool"
         },
         {
-          "line": 24,
+          "line": 33,
           "kind": "class",
           "name": "_Child"
         },
         {
-          "line": 60,
+          "line": 69,
           "kind": "function",
           "name": "_eof"
         },
         {
-          "line": 64,
+          "line": 73,
           "kind": "function",
           "name": "ready"
         },
         {
-          "line": 67,
+          "line": 76,
           "kind": "function",
           "name": "close"
         },
         {
-          "line": 69,
+          "line": 78,
           "kind": "function",
           "name": "_close"
         },
         {
-          "line": 83,
+          "line": 92,
           "kind": "class",
           "name": "ThroneCore"
         },
         {
-          "line": 95,
+          "line": 104,
           "kind": "get",
           "name": "traffic"
         },
         {
-          "line": 97,
+          "line": 106,
           "kind": "function",
           "name": "takeUpdates"
         },
         {
-          "line": 105,
+          "line": 114,
           "kind": "function",
           "name": "command"
         },
         {
-          "line": 113,
+          "line": 122,
           "kind": "get",
           "name": "connected"
         },
         {
-          "line": 117,
+          "line": 126,
           "kind": "function",
           "name": "_spawn"
         },
         {
-          "line": 131,
+          "line": 140,
           "kind": "function",
           "name": "recover"
         },
         {
-          "line": 141,
+          "line": 150,
           "kind": "function",
           "name": "_prepare"
         },
         {
-          "line": 155,
+          "line": 164,
           "kind": "function",
           "name": "test"
         },
         {
-          "line": 175,
+          "line": 184,
           "kind": "function",
           "name": "cancelTests"
         },
         {
-          "line": 182,
+          "line": 191,
           "kind": "function",
           "name": "connect"
         },
         {
-          "line": 228,
+          "line": 232,
           "kind": "function",
           "name": "disconnect"
         },
         {
-          "line": 236,
+          "line": 240,
           "kind": "function",
           "name": "_stop"
         }
@@ -3101,7 +3143,7 @@
     },
     {
       "path": "lib/views.dart",
-      "sha256": "758739a3324cbf57737db847a1597e50a6e30b4d2db430acb3eae28e39c042b9",
+      "sha256": "5fc79480c9c380f6502bad88fac0881cbed3a0548529565b89707cc5596d5085",
       "symbols": [
         {
           "line": 20,
@@ -3124,167 +3166,167 @@
           "name": "offerInstallation"
         },
         {
-          "line": 99,
+          "line": 110,
           "kind": "class",
           "name": "_Notice"
         },
         {
-          "line": 103,
+          "line": 114,
           "kind": "function",
           "name": "build"
         },
         {
-          "line": 109,
+          "line": 120,
           "kind": "class",
           "name": "Dashboard"
         },
         {
-          "line": 133,
+          "line": 144,
           "kind": "function",
           "name": "createState"
         },
         {
-          "line": 136,
+          "line": 147,
           "kind": "class",
           "name": "_DashboardState"
         },
         {
-          "line": 146,
+          "line": 157,
           "kind": "get",
           "name": "link"
         },
         {
-          "line": 147,
+          "line": 158,
           "kind": "get",
           "name": "catalog"
         },
         {
-          "line": 148,
+          "line": 159,
           "kind": "get",
           "name": "_working"
         },
         {
-          "line": 149,
+          "line": 160,
           "kind": "get",
           "name": "_loading"
         },
         {
-          "line": 150,
+          "line": 161,
           "kind": "get",
           "name": "_hasHome"
         },
         {
-          "line": 151,
+          "line": 162,
           "kind": "get",
           "name": "_hasRegular"
         },
         {
-          "line": 152,
+          "line": 163,
           "kind": "get",
           "name": "_choices"
         },
         {
-          "line": 156,
+          "line": 167,
           "kind": "function",
           "name": "initState"
         },
         {
-          "line": 170,
+          "line": 181,
           "kind": "function",
           "name": "didUpdateWidget"
         },
         {
-          "line": 179,
+          "line": 190,
           "kind": "function",
           "name": "_networkChanged"
         },
         {
-          "line": 188,
+          "line": 199,
           "kind": "function",
           "name": "_scheduleCheck"
         },
         {
-          "line": 198,
+          "line": 209,
           "kind": "function",
           "name": "_refresh"
         },
         {
-          "line": 212,
+          "line": 223,
           "kind": "function",
           "name": "_logout"
         },
         {
-          "line": 220,
+          "line": 231,
           "kind": "function",
           "name": "dispose"
         },
         {
-          "line": 227,
+          "line": 238,
           "kind": "get",
           "name": "_picked"
         },
         {
-          "line": 229,
+          "line": 240,
           "kind": "function",
           "name": "_settings"
         },
         {
-          "line": 240,
+          "line": 251,
           "kind": "function",
           "name": "_connect"
         },
         {
-          "line": 261,
+          "line": 272,
           "kind": "function",
           "name": "_account"
         },
         {
-          "line": 281,
+          "line": 292,
           "kind": "function",
           "name": "_toolbar"
         },
         {
-          "line": 303,
+          "line": 314,
           "kind": "function",
           "name": "_usage"
         },
         {
-          "line": 343,
+          "line": 354,
           "kind": "function",
           "name": "_timeZone"
         },
         {
-          "line": 354,
+          "line": 365,
           "kind": "function",
           "name": "_services"
         },
         {
-          "line": 382,
+          "line": 393,
           "kind": "function",
           "name": "_radio"
         },
         {
-          "line": 396,
+          "line": 407,
           "kind": "function",
           "name": "_smart"
         },
         {
-          "line": 437,
+          "line": 448,
           "kind": "function",
           "name": "_row"
         },
         {
-          "line": 490,
+          "line": 501,
           "kind": "function",
           "name": "_tab"
         },
         {
-          "line": 519,
+          "line": 530,
           "kind": "function",
           "name": "_locations"
         },
         {
-          "line": 564,
+          "line": 575,
           "kind": "function",
           "name": "build"
         }
@@ -3739,7 +3781,7 @@
     },
     {
       "path": "native/UpdateAgent.swift",
-      "sha256": "1b19ca7587e392e9daa8cbff821b39ac8f22bf06e3f5c3f2b33f4997001cbfed",
+      "sha256": "19884590a395ba0f1c81fc08cba162dda6cee123dd2067a92121417d20bccc54",
       "symbols": [
         {
           "line": 8,
@@ -3780,7 +3822,7 @@
     },
     {
       "path": "native/UpdateKit.swift",
-      "sha256": "18eadab32d7b326a266bdcaced581e32a916f2ce353ec1843190bd4865c88532",
+      "sha256": "36422ed72c7f1b33585230f63d5b43dddaa3905d5ddf7b4156f4431b10fb2f63",
       "symbols": [
         {
           "line": 7,
@@ -3855,50 +3897,55 @@
         {
           "line": 126,
           "kind": "func",
+          "name": "existingCopy"
+        },
+        {
+          "line": 133,
+          "kind": "func",
           "name": "prepare"
         },
         {
-          "line": 147,
+          "line": 153,
           "kind": "enum",
           "name": "MacUpdate"
         },
         {
-          "line": 151,
+          "line": 157,
           "kind": "func",
           "name": "trusted"
         },
         {
-          "line": 166,
+          "line": 172,
           "kind": "func",
           "name": "invoke"
         },
         {
-          "line": 207,
+          "line": 213,
           "kind": "func",
           "name": "gatekeeper"
         },
         {
-          "line": 214,
+          "line": 220,
           "kind": "func",
           "name": "validImage"
         },
         {
-          "line": 224,
+          "line": 230,
           "kind": "func",
           "name": "universal"
         },
         {
-          "line": 226,
+          "line": 232,
           "kind": "func",
           "name": "word"
         },
         {
-          "line": 237,
+          "line": 243,
           "kind": "func",
           "name": "validApp"
         },
         {
-          "line": 266,
+          "line": 272,
           "kind": "func",
           "name": "swap"
         }
@@ -3916,7 +3963,7 @@
     },
     {
       "path": "pubspec.yaml",
-      "sha256": "7b3041c9600a4cce494a68fd42b305b4635c758ee5738e12c13b9b6990b24367",
+      "sha256": "11c7cae653d83a0e6aab536e2fd1678b96745843604cc13d78645a0827e7d28c",
       "symbols": []
     },
     {
@@ -4011,10 +4058,10 @@
     },
     {
       "path": "test/core_test.dart",
-      "sha256": "4a1ee95715b0daf0d8a086b54c3b8c889bf5f855cc2daa9e5da979c540f241d3",
+      "sha256": "a10fd5db94591af2fb48c1245a09ea41ae633ada9a00b727cf61c49857f47283",
       "symbols": [
         {
-          "line": 6,
+          "line": 7,
           "kind": "function",
           "name": "main"
         }
@@ -4128,7 +4175,7 @@
     },
     {
       "path": "test/views_test.dart",
-      "sha256": "92b6a352a883047f3c46179b1f1fbb5ef76283c407f5f341918799028e4a8272",
+      "sha256": "913bc0977de858a0b94aa620d1f5343180edbc636b07552eabf9c0099db44b19",
       "symbols": [
         {
           "line": 13,
@@ -4371,6 +4418,12 @@
       "from": ".github/workflows/macos-release.yml",
       "line": 38,
       "kind": "test",
+      "to": "ci/test_install.py"
+    },
+    {
+      "from": ".github/workflows/macos-release.yml",
+      "line": 38,
+      "kind": "test",
       "to": "ci/test_release.py"
     },
     {
@@ -4474,6 +4527,12 @@
       "line": 76,
       "kind": "build",
       "to": "ci/release.sh"
+    },
+    {
+      "from": ".github/workflows/macos-release.yml",
+      "line": 79,
+      "kind": "build",
+      "to": "ci/verify_install.sh"
     },
     {
       "from": "ci/bootstrap.sh",
@@ -4597,25 +4656,31 @@
     },
     {
       "from": "ci/release.sh",
-      "line": 41,
+      "line": 42,
+      "kind": "build",
+      "to": "ci/check_origin.sh"
+    },
+    {
+      "from": "ci/release.sh",
+      "line": 43,
       "kind": "build",
       "to": "ci/inspect.sh"
     },
     {
       "from": "ci/release.sh",
-      "line": 92,
+      "line": 94,
       "kind": "executable",
       "to": "core/main.go"
     },
     {
       "from": "ci/release.sh",
-      "line": 93,
+      "line": 95,
       "kind": "executable",
       "to": "core/proxy.m"
     },
     {
       "from": "ci/release.sh",
-      "line": 129,
+      "line": 135,
       "kind": "build",
       "to": "ci/inspect.sh"
     },
@@ -4642,6 +4707,30 @@
       "line": 37,
       "kind": "call",
       "to": "native/TunnelService.swift"
+    },
+    {
+      "from": "ci/verify_install.sh",
+      "line": 20,
+      "kind": "build",
+      "to": "ci/check_origin.sh"
+    },
+    {
+      "from": "ci/verify_install.sh",
+      "line": 21,
+      "kind": "build",
+      "to": "ci/check_origin.sh"
+    },
+    {
+      "from": "ci/verify_install.sh",
+      "line": 31,
+      "kind": "build",
+      "to": "ci/check_origin.sh"
+    },
+    {
+      "from": "ci/verify_install.sh",
+      "line": 32,
+      "kind": "build",
+      "to": "ci/inspect.sh"
     },
     {
       "from": "core/build.sh",
@@ -5413,25 +5502,25 @@
     },
     {
       "from": "lib/core.dart",
-      "line": 133,
+      "line": 142,
       "kind": "executable",
       "to": "core/proxy.m"
     },
     {
       "from": "lib/core.dart",
-      "line": 160,
-      "kind": "executable",
-      "to": "core/main.go"
-    },
-    {
-      "from": "lib/core.dart",
-      "line": 186,
+      "line": 169,
       "kind": "executable",
       "to": "core/main.go"
     },
     {
       "from": "lib/core.dart",
       "line": 195,
+      "kind": "executable",
+      "to": "core/main.go"
+    },
+    {
+      "from": "lib/core.dart",
+      "line": 204,
       "kind": "executable",
       "to": "core/proxy.m"
     },
@@ -5833,43 +5922,67 @@
     },
     {
       "from": "native/UpdateAgent.swift",
-      "line": 141,
+      "line": 113,
       "kind": "call",
       "to": "native/UpdateKit.swift"
     },
     {
       "from": "native/UpdateAgent.swift",
-      "line": 142,
+      "line": 114,
       "kind": "call",
       "to": "native/UpdateKit.swift"
     },
     {
       "from": "native/UpdateAgent.swift",
-      "line": 143,
+      "line": 115,
       "kind": "call",
       "to": "native/UpdateKit.swift"
     },
     {
       "from": "native/UpdateAgent.swift",
-      "line": 144,
+      "line": 116,
+      "kind": "call",
+      "to": "native/UpdateKit.swift"
+    },
+    {
+      "from": "native/UpdateAgent.swift",
+      "line": 146,
+      "kind": "call",
+      "to": "native/UpdateKit.swift"
+    },
+    {
+      "from": "native/UpdateAgent.swift",
+      "line": 147,
+      "kind": "call",
+      "to": "native/UpdateKit.swift"
+    },
+    {
+      "from": "native/UpdateAgent.swift",
+      "line": 148,
+      "kind": "call",
+      "to": "native/UpdateKit.swift"
+    },
+    {
+      "from": "native/UpdateAgent.swift",
+      "line": 149,
       "kind": "call",
       "to": "native/UpdateKit.swift"
     },
     {
       "from": "native/UpdateKit.swift",
-      "line": 154,
+      "line": 160,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
     {
       "from": "native/UpdateKit.swift",
-      "line": 243,
+      "line": 249,
       "kind": "executable",
       "to": "core/main.go"
     },
     {
       "from": "native/UpdateKit.swift",
-      "line": 244,
+      "line": 250,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
@@ -5983,7 +6096,7 @@
     },
     {
       "from": "test/core_test.dart",
-      "line": 4,
+      "line": 5,
       "kind": "import",
       "to": "lib/core.dart"
     },
@@ -6180,6 +6293,36 @@
       "line": 4,
       "kind": "import",
       "to": "ImageIO"
+    },
+    {
+      "from": "ci/test_install.py",
+      "line": 2,
+      "kind": "import",
+      "to": "os"
+    },
+    {
+      "from": "ci/test_install.py",
+      "line": 3,
+      "kind": "import",
+      "to": "pathlib"
+    },
+    {
+      "from": "ci/test_install.py",
+      "line": 4,
+      "kind": "import",
+      "to": "subprocess"
+    },
+    {
+      "from": "ci/test_install.py",
+      "line": 5,
+      "kind": "import",
+      "to": "tempfile"
+    },
+    {
+      "from": "ci/test_install.py",
+      "line": 6,
+      "kind": "import",
+      "to": "unittest"
     },
     {
       "from": "ci/test_release.py",
@@ -8015,11 +8158,17 @@
       "from": "test/core_test.dart",
       "line": 1,
       "kind": "import",
+      "to": "dart:async"
+    },
+    {
+      "from": "test/core_test.dart",
+      "line": 2,
+      "kind": "import",
       "to": "dart:convert"
     },
     {
       "from": "test/core_test.dart",
-      "line": 3,
+      "line": 4,
       "kind": "import",
       "to": "package:flutter_test/flutter_test.dart"
     },

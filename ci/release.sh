@@ -38,6 +38,8 @@ export APP_VERSION BUILD_NUMBER
 app=build/IRSPEEDY.app
 contents="$app/Contents"
 dmg="IRSPEEDY-$APP_VERSION-universal.dmg"
+archive="IRSPEEDY-$APP_VERSION-universal.zip"
+bash ci/check_origin.sh "$app"
 bash ci/inspect.sh "$app"
 test -s build/ThroneCore-source.tar.gz
 
@@ -115,7 +117,11 @@ notarize() {
 
 ditto -c -k --keepParent "$app" "$work/IRSPEEDY.zip"
 notarize "$work/IRSPEEDY.zip" "$app"
+# The archive sent to Apple predates stapling. Only ship the stapled copy.
+ditto -c -k --sequesterRsrc --keepParent "$app" "$work/$archive"
 mkdir "$work/stage"
+url="https://github.com/iransearch/IRSPEEDY-MAC/releases/download/v$APP_VERSION/$archive"
+sed "s|@ZIP_URL@|$url|g" ci/INSTALL-fa.txt > "$work/stage/INSTALL-fa.txt"
 ditto "$app" "$work/stage/IRSPEEDY.app"
 ln -s /Applications "$work/stage/Applications"
 hdiutil create -volname IRSPEEDY -srcfolder "$work/stage" -format UDZO -fs HFS+ "$work/$dmg"
@@ -134,5 +140,5 @@ syspolicy_check distribution "$installed"
 "$installed/Contents/Helpers/UpdateAgent" --verify-release "$work/$dmg" "$installed" "$APP_VERSION" "$BUILD_NUMBER"
 hdiutil detach "$mount"
 mkdir -p dist
-cp "$work/$dmg" build/ThroneCore-source.tar.gz dist/
-(cd dist && shasum -a 256 "$dmg" ThroneCore-source.tar.gz > SHA256SUMS)
+cp "$work/$dmg" "$work/$archive" build/ThroneCore-source.tar.gz dist/
+(cd dist && shasum -a 256 "$dmg" "$archive" ThroneCore-source.tar.gz > SHA256SUMS)

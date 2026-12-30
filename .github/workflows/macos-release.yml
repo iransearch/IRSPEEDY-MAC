@@ -75,6 +75,9 @@ jobs:
           APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
         run: bash ci/release.sh
 
+      - name: Verify the copied DMG app and extracted ZIP with Gatekeeper
+        run: bash ci/verify_install.sh
+
       - name: Publish verified files and download link
         env:
           GH_TOKEN: ${{ github.token }}
@@ -82,9 +85,22 @@ jobs:
           cd dist
           shasum -a 256 -c SHA256SUMS
           dmg="IRSPEEDY-$APP_VERSION-universal.dmg"
-          gh release create "v$APP_VERSION" "$dmg" SHA256SUMS ThroneCore-source.tar.gz \
+          archive="IRSPEEDY-$APP_VERSION-universal.zip"
+          base="https://github.com/$GITHUB_REPOSITORY/releases/download/v$APP_VERSION"
+          cat > "$RUNNER_TEMP/notes.md" <<EOF
+          روی مک، [فایل نصب]($base/$dmg) را مستقیم با Safari دانلود کنید و IRSPEEDY را به Applications بکشید.
+          اگر برنامه از بار اول باز نشد، دیسک قبلی را خارج کنید، [نسخهٔ ZIP]($base/$archive) را با Safari بگیرید، نسخهٔ قبلی را کنار بگذارید و برنامهٔ تازه را در Applications نصب کنید.
+
+          macOS 13+ · Intel and Apple Silicon · build $BUILD_NUMBER. Both downloads contain the same Developer ID signed, Apple notarized application. Both copies passed Gatekeeper. Includes the source for the bundled Throne core.
+          EOF
+          gh release create "v$APP_VERSION" "$dmg" "$archive" SHA256SUMS ThroneCore-source.tar.gz \
             --target "$GITHUB_SHA" --title "IRSPEEDY for Mac $APP_VERSION" \
-            --notes "macOS 13+ · Intel and Apple Silicon · build $BUILD_NUMBER. Developer ID signed and Apple notarized. Gatekeeper checks passed on the mounted DMG. Includes the corresponding source for the bundled Throne core."
-          url=$(gh release view "v$APP_VERSION" --json assets --jq ".assets[] | select(.name == \"$dmg\") | .url")
-          test -n "$url"
-          echo "[$dmg]($url)" >> "$GITHUB_STEP_SUMMARY"
+            --notes-file "$RUNNER_TEMP/notes.md"
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$APP_VERSION" > "$RUNNER_TEMP/assets.json"
+          for file in "$dmg" "$archive" ThroneCore-source.tar.gz SHA256SUMS; do
+            sha=$(shasum -a 256 "$file" | awk '{print $1}')
+            url=$(jq -er --arg file "$file" --arg digest "sha256:$sha" '.assets[] | select(.name == $file and .state == "uploaded" and .digest == $digest) | .browser_download_url' "$RUNNER_TEMP/assets.json")
+            test -n "$url"
+            echo "Verified uploaded $file $sha"
+            echo "[$file]($url)" >> "$GITHUB_STEP_SUMMARY"
+          done

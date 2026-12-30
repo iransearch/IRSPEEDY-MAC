@@ -6,11 +6,20 @@ for the independently executed Throne 1.5.0 core adaptation.
 
 ## Installation
 
-Open the signed DMG and drag IRSPEEDY into Applications. If you launch from
+Download the official DMG directly in Safari on the Mac. Open the signed
+DMG and drag IRSPEEDY into Applications. If you launch from
 the image or Downloads, choose **نصب و اجرا** to copy and open the verified
 app in Applications. An existing app is never overwritten. For manual
 installation, quit the temporary copy with Command-Q and open the installed
 one. You can postpone installation to use system proxy mode.
+
+If Finder refuses to open the app on the first launch, eject the old disk
+image. A downloader can mark a valid app as prohibited by App Sandbox before
+the first instruction runs. Download the matching universal ZIP directly in
+Safari from the same GitHub release. Move the previous copy out of Applications
+after quitting it, then use Finder to extract the archive and install the new
+copy. Keep Gatekeeper enabled. A blocked download cannot repair itself.
+Each release verifies both standalone copies and their notarization tickets.
 
 Sign in with an IRSPEEDY account. Choose a country or smart selection. Password storage in
 the macOS Keychain is opt-in. The account is rechecked every 30 minutes.

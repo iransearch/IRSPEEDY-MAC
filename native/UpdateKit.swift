@@ -121,6 +121,13 @@ enum MacInstallation {
         renamex_np(copy.path, destination.path, UInt32(RENAME_EXCL)) == 0
     }
 
+    // A previous download may be blocked even if the new disk image passed
+    // verification. Only reuse an existing copy after a fresh Gatekeeper check.
+    static func existingCopy(_ existing: MacVersion?, source: MacVersion) -> String? {
+        guard let existing else { return "blockedCopy" }
+        return existing == source || existing.upgrades(source) ? nil : "conflict"
+    }
+
     // Validate the source, the private copy and the final launch target. Keep
     // quarantine and Gatekeeper in effect and leave any existing app intact.
     static func prepare() -> String? {
@@ -128,9 +135,8 @@ enum MacInstallation {
         guard !installed(source), let version = MacUpdate.validApp(source) else { return "untrusted" }
         var metadata = stat()
         if lstat(target.path, &metadata) == 0 {
-            guard (metadata.st_mode & mode_t(S_IFMT)) == mode_t(S_IFDIR),
-                  let existing = MacUpdate.validApp(target) else { return "untrusted" }
-            return existing == version || existing.upgrades(version) ? nil : "conflict"
+            guard (metadata.st_mode & mode_t(S_IFMT)) == mode_t(S_IFDIR) else { return "conflict" }
+            return existingCopy(MacUpdate.validApp(target), source: version)
         }
         guard errno == ENOENT, let stage = UpdateStage(target, uuid: UUID()),
               mkdir(stage.folder.path, 0o700) == 0 else { return "manual" }

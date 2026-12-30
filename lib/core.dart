@@ -6,6 +6,15 @@ import 'policy.dart';
 
 class ProxyUnavailable implements Exception {}
 
+/// Only the lease may be waiting for macOS network approval.
+Future<void> waitForProxyLease(Future<String> leaseReady, Future<int> engineExit) async {
+  final status = await Future.any([
+    leaseReady.onError<TimeoutException>((_, __) => ''),
+    engineExit.then((_) => ''),
+  ]);
+  if (status != 'READY') throw ProxyUnavailable();
+}
+
 /// Only the macOS helpers interpret links. No command line or file contains them.
 List<int> encodePool(List<String> links, [Map<String, dynamic>? policy]) {
   if (links.isEmpty ||
@@ -198,13 +207,8 @@ class ThroneCore {
         throw StateError('Cancelled');
       }
       _preferences = lease;
-      if (await Future.any([
-            lease.ready(90),
-            engine.process.exitCode.then((_) => ''),
-          ]) != 'READY' ||
-          epoch != _sessionEpoch ||
-          engine.exited ||
-          lease.exited) {
+      await waitForProxyLease(lease.ready(90), engine.process.exitCode);
+      if (epoch != _sessionEpoch || engine.exited || lease.exited) {
         throw ProxyUnavailable();
       }
       engine.heartbeat.start();

@@ -129,6 +129,7 @@ flowchart TD
 | [.github/workflows/macos-release.yml#36](../../.github/workflows/macos-release.yml#L36) | build | [tools/graph.py](../../tools/graph.py) |
 | [.github/workflows/macos-release.yml#37](../../.github/workflows/macos-release.yml#L37) | test | [tools/test_graph.py](../../tools/test_graph.py) |
 | [.github/workflows/macos-release.yml#37](../../.github/workflows/macos-release.yml#L37) | test | [tools/test_release.py](../../tools/test_release.py) |
+| [.github/workflows/macos-release.yml#38](../../.github/workflows/macos-release.yml#L38) | test | [ci/test_install.py](../../ci/test_install.py) |
 | [.github/workflows/macos-release.yml#38](../../.github/workflows/macos-release.yml#L38) | test | [ci/test_release.py](../../ci/test_release.py) |
 | [.github/workflows/macos-release.yml#55](../../.github/workflows/macos-release.yml#L55) | build | [ci/bootstrap.sh](../../ci/bootstrap.sh) |
 | [.github/workflows/macos-release.yml#58](../../.github/workflows/macos-release.yml#L58) | build | [pubspec.yaml](../../pubspec.yaml) |
@@ -147,6 +148,7 @@ flowchart TD
 | [.github/workflows/macos-release.yml#58](../../.github/workflows/macos-release.yml#L58) | test | [test/views_test.dart](../../test/views_test.dart) |
 | [.github/workflows/macos-release.yml#64](../../.github/workflows/macos-release.yml#L64) | build | [ci/build.sh](../../ci/build.sh) |
 | [.github/workflows/macos-release.yml#76](../../.github/workflows/macos-release.yml#L76) | build | [ci/release.sh](../../ci/release.sh) |
+| [.github/workflows/macos-release.yml#79](../../.github/workflows/macos-release.yml#L79) | build | [ci/verify_install.sh](../../ci/verify_install.sh) |
 | [ci/bootstrap.sh#11](../../ci/bootstrap.sh#L11) | build | [ci/test_tunnel_service.swift](../../ci/test_tunnel_service.swift) |
 | [ci/bootstrap.sh#11](../../ci/bootstrap.sh#L11) | build | [native/TunnelService.swift](../../native/TunnelService.swift) |
 | [ci/bootstrap.sh#32](../../ci/bootstrap.sh#L32) | build | [native/AppDelegate.swift](../../native/AppDelegate.swift) |
@@ -167,14 +169,19 @@ flowchart TD
 | [ci/build.sh#56](../../ci/build.sh#L56) | build | [ci/inspect.sh](../../ci/inspect.sh) |
 | [ci/build.sh#58](../../ci/build.sh#L58) | executable | [core/main.go](../../core/main.go) |
 | [ci/release.sh#34](../../ci/release.sh#L34) | build | [ci/version.py](../../ci/version.py) |
-| [ci/release.sh#41](../../ci/release.sh#L41) | build | [ci/inspect.sh](../../ci/inspect.sh) |
-| [ci/release.sh#92](../../ci/release.sh#L92) | executable | [core/main.go](../../core/main.go) |
-| [ci/release.sh#93](../../ci/release.sh#L93) | executable | [core/proxy.m](../../core/proxy.m) |
-| [ci/release.sh#129](../../ci/release.sh#L129) | build | [ci/inspect.sh](../../ci/inspect.sh) |
+| [ci/release.sh#42](../../ci/release.sh#L42) | build | [ci/check_origin.sh](../../ci/check_origin.sh) |
+| [ci/release.sh#43](../../ci/release.sh#L43) | build | [ci/inspect.sh](../../ci/inspect.sh) |
+| [ci/release.sh#94](../../ci/release.sh#L94) | executable | [core/main.go](../../core/main.go) |
+| [ci/release.sh#95](../../ci/release.sh#L95) | executable | [core/proxy.m](../../core/proxy.m) |
+| [ci/release.sh#135](../../ci/release.sh#L135) | build | [ci/inspect.sh](../../ci/inspect.sh) |
 | [ci/test_release.py#9](../../ci/test_release.py#L9) | import | [ci/version.py](../../ci/version.py) |
 | [ci/test_tunnel_service.swift#13](../../ci/test_tunnel_service.swift#L13) | call | [native/TunnelService.swift](../../native/TunnelService.swift) |
 | [ci/test_tunnel_service.swift#14](../../ci/test_tunnel_service.swift#L14) | call | [native/TunnelService.swift](../../native/TunnelService.swift) |
 | [ci/test_tunnel_service.swift#37](../../ci/test_tunnel_service.swift#L37) | call | [native/TunnelService.swift](../../native/TunnelService.swift) |
+| [ci/verify_install.sh#20](../../ci/verify_install.sh#L20) | build | [ci/check_origin.sh](../../ci/check_origin.sh) |
+| [ci/verify_install.sh#21](../../ci/verify_install.sh#L21) | build | [ci/check_origin.sh](../../ci/check_origin.sh) |
+| [ci/verify_install.sh#31](../../ci/verify_install.sh#L31) | build | [ci/check_origin.sh](../../ci/check_origin.sh) |
+| [ci/verify_install.sh#32](../../ci/verify_install.sh#L32) | build | [ci/inspect.sh](../../ci/inspect.sh) |
 | [core/build.sh#28](../../core/build.sh#L28) | build | [core/app_usage.go](../../core/app_usage.go) |
 | [core/build.sh#28](../../core/build.sh#L28) | build | [core/diagnostics.go](../../core/diagnostics.go) |
 | [core/build.sh#28](../../core/build.sh#L28) | build | [core/diagnostics_test.go](../../core/diagnostics_test.go) |
@@ -303,10 +310,10 @@ flowchart TD
 | [lib/connection.dart#12](../../lib/connection.dart#L12) | import | [lib/maintenance.dart](../../lib/maintenance.dart) |
 | [lib/connection.dart#17](../../lib/connection.dart#L17) | channel | [native/MainFlutterWindow.swift](../../native/MainFlutterWindow.swift) |
 | [lib/core.dart#5](../../lib/core.dart#L5) | import | [lib/policy.dart](../../lib/policy.dart) |
-| [lib/core.dart#133](../../lib/core.dart#L133) | executable | [core/proxy.m](../../core/proxy.m) |
-| [lib/core.dart#160](../../lib/core.dart#L160) | executable | [core/main.go](../../core/main.go) |
-| [lib/core.dart#186](../../lib/core.dart#L186) | executable | [core/main.go](../../core/main.go) |
-| [lib/core.dart#195](../../lib/core.dart#L195) | executable | [core/proxy.m](../../core/proxy.m) |
+| [lib/core.dart#142](../../lib/core.dart#L142) | executable | [core/proxy.m](../../core/proxy.m) |
+| [lib/core.dart#169](../../lib/core.dart#L169) | executable | [core/main.go](../../core/main.go) |
+| [lib/core.dart#195](../../lib/core.dart#L195) | executable | [core/main.go](../../core/main.go) |
+| [lib/core.dart#204](../../lib/core.dart#L204) | executable | [core/proxy.m](../../core/proxy.m) |
 | [lib/login.dart#5](../../lib/login.dart#L5) | import | [lib/account.dart](../../lib/account.dart) |
 | [lib/login.dart#6](../../lib/login.dart#L6) | import | [lib/appearance.dart](../../lib/appearance.dart) |
 | [lib/main.dart#9](../../lib/main.dart#L9) | import | [lib/account.dart](../../lib/account.dart) |
@@ -373,13 +380,17 @@ flowchart TD
 | [native/UpdateAgent.swift#106](../../native/UpdateAgent.swift#L106) | call | [native/UpdateKit.swift](../../native/UpdateKit.swift) |
 | [native/UpdateAgent.swift#108](../../native/UpdateAgent.swift#L108) | call | [native/UpdateKit.swift](../../native/UpdateKit.swift) |
 | [native/UpdateAgent.swift#109](../../native/UpdateAgent.swift#L109) | call | [native/UpdateKit.swift](../../native/UpdateKit.swift) |
-| [native/UpdateAgent.swift#141](../../native/UpdateAgent.swift#L141) | call | [native/UpdateKit.swift](../../native/UpdateKit.swift) |
-| [native/UpdateAgent.swift#142](../../native/UpdateAgent.swift#L142) | call | [native/UpdateKit.swift](../../native/UpdateKit.swift) |
-| [native/UpdateAgent.swift#143](../../native/UpdateAgent.swift#L143) | call | [native/UpdateKit.swift](../../native/UpdateKit.swift) |
-| [native/UpdateAgent.swift#144](../../native/UpdateAgent.swift#L144) | call | [native/UpdateKit.swift](../../native/UpdateKit.swift) |
-| [native/UpdateKit.swift#154](../../native/UpdateKit.swift#L154) | peer | [native/Peer.swift](../../native/Peer.swift) |
-| [native/UpdateKit.swift#243](../../native/UpdateKit.swift#L243) | executable | [core/main.go](../../core/main.go) |
-| [native/UpdateKit.swift#244](../../native/UpdateKit.swift#L244) | peer | [native/Peer.swift](../../native/Peer.swift) |
+| [native/UpdateAgent.swift#113](../../native/UpdateAgent.swift#L113) | call | [native/UpdateKit.swift](../../native/UpdateKit.swift) |
+| [native/UpdateAgent.swift#114](../../native/UpdateAgent.swift#L114) | call | [native/UpdateKit.swift](../../native/UpdateKit.swift) |
+| [native/UpdateAgent.swift#115](../../native/UpdateAgent.swift#L115) | call | [native/UpdateKit.swift](../../native/UpdateKit.swift) |
+| [native/UpdateAgent.swift#116](../../native/UpdateAgent.swift#L116) | call | [native/UpdateKit.swift](../../native/UpdateKit.swift) |
+| [native/UpdateAgent.swift#146](../../native/UpdateAgent.swift#L146) | call | [native/UpdateKit.swift](../../native/UpdateKit.swift) |
+| [native/UpdateAgent.swift#147](../../native/UpdateAgent.swift#L147) | call | [native/UpdateKit.swift](../../native/UpdateKit.swift) |
+| [native/UpdateAgent.swift#148](../../native/UpdateAgent.swift#L148) | call | [native/UpdateKit.swift](../../native/UpdateKit.swift) |
+| [native/UpdateAgent.swift#149](../../native/UpdateAgent.swift#L149) | call | [native/UpdateKit.swift](../../native/UpdateKit.swift) |
+| [native/UpdateKit.swift#160](../../native/UpdateKit.swift#L160) | peer | [native/Peer.swift](../../native/Peer.swift) |
+| [native/UpdateKit.swift#249](../../native/UpdateKit.swift#L249) | executable | [core/main.go](../../core/main.go) |
+| [native/UpdateKit.swift#250](../../native/UpdateKit.swift#L250) | peer | [native/Peer.swift](../../native/Peer.swift) |
 | [native/install-helper.sh#6](../../native/install-helper.sh#L6) | build | [native/com.irspeedy.client.mac.tunnel.plist](../../native/com.irspeedy.client.mac.tunnel.plist) |
 | [native/install-helper.sh#10](../../native/install-helper.sh#L10) | build | [native/Daemon.swift](../../native/Daemon.swift) |
 | [native/install-helper.sh#10](../../native/install-helper.sh#L10) | build | [native/Peer.swift](../../native/Peer.swift) |
@@ -398,7 +409,7 @@ flowchart TD
 | [test/connected_test.dart#6](../../test/connected_test.dart#L6) | import | [lib/connection.dart](../../lib/connection.dart) |
 | [test/connection_test.dart#5](../../test/connection_test.dart#L5) | import | [lib/account.dart](../../lib/account.dart) |
 | [test/connection_test.dart#6](../../test/connection_test.dart#L6) | import | [lib/connection.dart](../../lib/connection.dart) |
-| [test/core_test.dart#4](../../test/core_test.dart#L4) | import | [lib/core.dart](../../lib/core.dart) |
+| [test/core_test.dart#5](../../test/core_test.dart#L5) | import | [lib/core.dart](../../lib/core.dart) |
 | [test/desktop_test.dart#5](../../test/desktop_test.dart#L5) | import | [lib/account.dart](../../lib/account.dart) |
 | [test/desktop_test.dart#6](../../test/desktop_test.dart#L6) | import | [lib/catalog.dart](../../lib/catalog.dart) |
 | [test/desktop_test.dart#7](../../test/desktop_test.dart#L7) | import | [lib/connection.dart](../../lib/connection.dart) |
@@ -436,11 +447,14 @@ flowchart TD
 | [.github/workflows/macos-release.yml](../../.github/workflows/macos-release.yml) | 0 |
 | [ci/bootstrap.sh](../../ci/bootstrap.sh) | 0 |
 | [ci/build.sh](../../ci/build.sh) | 0 |
+| [ci/check_origin.sh](../../ci/check_origin.sh) | 0 |
 | [ci/icon.swift](../../ci/icon.swift) | 7 |
 | [ci/inspect.sh](../../ci/inspect.sh) | 3 |
 | [ci/release.sh](../../ci/release.sh) | 3 |
+| [ci/test_install.py](../../ci/test_install.py) | 3 |
 | [ci/test_release.py](../../ci/test_release.py) | 8 |
 | [ci/test_tunnel_service.swift](../../ci/test_tunnel_service.swift) | 2 |
+| [ci/verify_install.sh](../../ci/verify_install.sh) | 1 |
 | [ci/version.py](../../ci/version.py) | 4 |
 | [core/app_usage.go](../../core/app_usage.go) | 6 |
 | [core/build.sh](../../core/build.sh) | 0 |
@@ -466,7 +480,7 @@ flowchart TD
 | [lib/catalog.dart](../../lib/catalog.dart) | 20 |
 | [lib/connected.dart](../../lib/connected.dart) | 16 |
 | [lib/connection.dart](../../lib/connection.dart) | 37 |
-| [lib/core.dart](../../lib/core.dart) | 20 |
+| [lib/core.dart](../../lib/core.dart) | 21 |
 | [lib/country_info.dart](../../lib/country_info.dart) | 3 |
 | [lib/flags.dart](../../lib/flags.dart) | 5 |
 | [lib/insights.dart](../../lib/insights.dart) | 10 |
@@ -489,7 +503,7 @@ flowchart TD
 | [native/Peer.swift](../../native/Peer.swift) | 13 |
 | [native/TunnelService.swift](../../native/TunnelService.swift) | 3 |
 | [native/UpdateAgent.swift](../../native/UpdateAgent.swift) | 7 |
-| [native/UpdateKit.swift](../../native/UpdateKit.swift) | 24 |
+| [native/UpdateKit.swift](../../native/UpdateKit.swift) | 25 |
 | [native/com.irspeedy.client.mac.tunnel.plist](../../native/com.irspeedy.client.mac.tunnel.plist) | 0 |
 | [native/install-helper.sh](../../native/install-helper.sh) | 0 |
 | [pubspec.yaml](../../pubspec.yaml) | 0 |

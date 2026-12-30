@@ -109,7 +109,12 @@ enum UpdateAgent {
               MacInstallation.installed(URL(fileURLWithPath: NSHomeDirectory() + "/Applications/IRSPEEDY.app"))
         else { return false }
         let old = MacVersion(name: "1.2.9", build: 42)
-        guard MacVersion(name: "1.2.10", build: 43).upgrades(old),
+        let fresh = MacVersion(name: "1.2.10", build: 43)
+        guard MacInstallation.existingCopy(nil, source: fresh) == "blockedCopy",
+              MacInstallation.existingCopy(old, source: fresh) == "conflict",
+              MacInstallation.existingCopy(fresh, source: fresh) == nil,
+              MacInstallation.existingCopy(fresh, source: old) == nil,
+              fresh.upgrades(old),
               !MacVersion(name: "1.2.10", build: 42).upgrades(old),
               !MacVersion(name: "1.2.8", build: 44).upgrades(old),
               !MacVersion.newer("1.2.09", than: old.name),

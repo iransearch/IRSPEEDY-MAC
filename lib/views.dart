@@ -42,26 +42,34 @@ Future<bool> offerInstallation(BuildContext context) async {
     context: context,
     barrierDismissible: false,
     builder: (_) => StatefulBuilder(builder: (dialog, refresh) {
-      final finder = const {'manual', 'conflict', 'launchFailed'}.contains(outcome);
-      Future<void> proceed() async {
+      final retry = const {'blockedCopy', 'conflict'}.contains(outcome);
+      final finder = retry || outcome == 'manual' || outcome == 'launchFailed';
+      Future<void> proceed({bool reinstall = false}) async {
         if (busy) return;
+        final showFolder = finder && !reinstall;
         refresh(() => busy = true);
         String? reply;
         try {
-          if (finder) {
+          if (showFolder) {
             if (await control.invokeMethod<bool>('openApplications') == true) reply = 'finder';
           } else {
             reply = await control.invokeMethod<String>('installApplication');
           }
         } catch (_) {}
         if (!dialog.mounted || ModalRoute.of(dialog)?.isCurrent != true) return;
+        if (showFolder && retry) {
+          // Keep the new installer open so the user can move the old copy
+          // aside in Finder and then explicitly repeat all verification.
+          refresh(() => busy = false);
+          return;
+        }
         if (reply == 'opened' || reply == 'finder') {
           Navigator.pop(dialog, reply == 'opened');
           return;
         }
         refresh(() {
           busy = false;
-          outcome = finder ? 'finderFailed' : reply ?? 'failed';
+          outcome = showFolder ? 'finderFailed' : reply ?? 'failed';
         });
       }
 
@@ -70,9 +78,10 @@ Future<bool> offerInstallation(BuildContext context) async {
             'نسخهٔ نصب‌شده باز می‌شود و ممکن است لازم باشد دوباره وارد حساب شوید.\n\n'
             'بدون نصب هم می‌توانید از پروکسی سیستم استفاده کنید.',
         'manual' => 'در Finder برنامهٔ IRSPEEDY را به پوشهٔ Applications بکشید و از همان‌جا باز کنید.',
-        'conflict' => 'در Applications فایلی با همین نام وجود دارد. پیش از جایگزینی، آن را در Finder بررسی کنید.',
-        'launchFailed' => 'نسخهٔ نصب‌شده باز نشد. IRSPEEDY را از پوشهٔ Applications باز کنید.',
-        'untrusted' => 'اصالت برنامه تأیید نشد. نسخهٔ رسمی IRSPEEDY را دوباره دانلود کنید.',
+        'blockedCopy' => 'مک نسخهٔ قبلی در Applications را تأیید نکرد. آن را در Finder از این پوشه خارج کنید و اینجا «تلاش دوباره» را بزنید.',
+        'conflict' => 'در Applications فایلی با همین نام وجود دارد. آن را در Finder بررسی و به پوشهٔ دیگری منتقل کنید، سپس دوباره تلاش کنید.',
+        'launchFailed' => 'نسخهٔ نصب‌شده باز نشد. فایل را با Safari از صفحهٔ رسمی IRSPEEDY دوباره بگیرید و در Applications جایگزین کنید.',
+        'untrusted' => 'مک این فایل را تأیید نکرد. نسخهٔ رسمی IRSPEEDY را با Safari از گیت‌هاب دوباره دانلود کنید.',
         'finderFailed' => 'پوشهٔ Applications را در Finder باز کنید و نصب را از آنجا ادامه دهید.',
         _ => 'نصب انجام نشد. دوباره تلاش کنید.',
       };
@@ -86,8 +95,10 @@ Future<bool> offerInstallation(BuildContext context) async {
           actions: [
             TextButton(onPressed: busy ? null : () => Navigator.pop(dialog, false),
                 child: Text(outcome == null ? 'فعلاً نه' : 'بستن')),
+            if (retry)
+              TextButton(onPressed: busy ? null : () => proceed(reinstall: true), child: const Text('تلاش دوباره')),
             if (outcome != 'untrusted' && outcome != 'finderFailed')
-              FilledButton(onPressed: busy ? null : proceed,
+              FilledButton(onPressed: busy ? null : () => proceed(),
                   child: Text(busy ? 'لطفاً صبر کنید…' : finder ? 'باز کردن Applications' : 'نصب و اجرا')),
           ],
         ),
