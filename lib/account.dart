@@ -61,6 +61,7 @@ class AccountSession {
     required this.username,
     required this.plan,
     required this.pools,
+    this.aiLinks = const [],
     this.expiresAt,
     DateTime? serverTime,
     Stopwatch? clock,
@@ -70,6 +71,7 @@ class AccountSession {
   final String username;
   final String plan;
   final List<ServerPool> pools;
+  final List<String> aiLinks;
   final DateTime? expiresAt;
   final DateTime? _sample;
   final Stopwatch _clock;
@@ -115,7 +117,7 @@ bool _enabled(Object? flag) => flag == true || flag == 1 || flag == '1';
 const _maxBytes = 4 * 1024 * 1024;
 const _schemes = {
   'vpn', 'wireguard', 'wg', 'vless', 'vmess', 'ss', 'shadowsocks', 'trojan',
-  'hy2', 'hysteria2', 'tuic', 'anytls',
+  'hy2', 'hysteria2', 'tuic', 'anytls', 'ssh',
 };
 
 String _unwrap(String text) {
@@ -146,6 +148,24 @@ void _insertLink(Map<String, String> unique, String link) {
       RegExp(r'[\x00-\x1f\x7f]').hasMatch(link) ||
       RegExp(r'\s').hasMatch(key)) return;
   unique.putIfAbsent(key, () => link);
+}
+
+// AccountInfoEx.ais is a separate set of Smart IP outbounds. These links must
+// never influence country tests or be offered as a regular location.
+List<String> _smartLinks(Object? rows) {
+  final unique = <String, String>{};
+  var remaining = 2 * 1024 * 1024;
+  for (final row in _rows(rows)) {
+    if (row['status'] != null && !_enabled(row['status'])) continue;
+    final link = _unwrap(_field(row, 'url'));
+    final size = utf8.encode(link).length;
+    if (size >= 262144 || size >= remaining) continue;
+    final count = unique.length;
+    _insertLink(unique, link);
+    if (unique.length != count) remaining -= size;
+    if (unique.length == 128) break;
+  }
+  return List.unmodifiable(unique.values);
 }
 
 // Preserve signed URI query strings and the first label for each endpoint.
@@ -274,7 +294,8 @@ class AccountClient {
       sent = true;
       if (payload != null) request.add(payload);
       final response = await request.close();
-      final limit = body == null ? _maxBytes : _maxBytes * 2;
+      final limit = headers.containsKey('X-IRSPEEDY-Client')
+          ? 32768 : body == null ? _maxBytes : _maxBytes * 2;
       if (response.contentLength > limit) throw _invalid;
       final data = BytesBuilder(copy: false);
       await for (final chunk in response) {
@@ -377,6 +398,68 @@ class AccountClient {
     await _post('/api/remove/token', username, password, device._name, device._token);
   }
 
+  bool _changingPassword = false;
+
+  // The shop endpoint queues a change. Never replay this mutation, follow a
+  // redirect, persist a queued password, or display untrusted response text.
+  Future<void> changePassword(String username, String current, String next) async {
+    final name = username.trim();
+    if (_closed || _changingPassword || name.isEmpty || current.isEmpty) {
+      throw const AccountException('حساب یا رمز فعلی را بررسی کنید.');
+    }
+    if (next.length < 5 || next.contains(RegExp('[^0-9]'))) {
+      throw const AccountException('رمز جدید باید دست‌کم ۵ رقم انگلیسی باشد.');
+    }
+    if (current == next) throw const AccountException('رمز جدید باید با رمز فعلی فرق داشته باشد.');
+    const unknown = AccountException(
+      'وضعیت درخواست مشخص نشد. پیش از تلاش دوباره، ورود با رمز جدید را بررسی کنید.');
+    _changingPassword = true;
+    try {
+      final fields = <String, String>{
+        'Action': 'ChangePassword',
+        'email': 'info@irspeedy.us',
+        'username': name,
+        'password': current,
+        'newuser': name,
+        'newpass': next,
+      };
+      final body = fields.entries
+          .map((e) => '${e.key}=${Uri.encodeQueryComponent(e.value)}').join('&');
+      final int status;
+      final Object? parsed;
+      try {
+        final response = await _send(
+            Uri.https('shop.ir-speedy.online', '/app-change-password.php'), const {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'Accept': 'application/json',
+          'X-IRSPEEDY-Client': 'windows-v1',
+        }, body, const Duration(seconds: 20));
+        if (_closed || response.body.length > 32768) throw unknown;
+        status = response.status;
+        parsed = jsonDecode(response.body);
+      } on _NotSent {
+        throw _unavailable;
+      } catch (_) {
+        throw unknown;
+      }
+      if (parsed is! _Json || parsed['code'] is! int) throw unknown;
+      final code = parsed['code'] as int;
+      if (status == 200 && code == 0 && parsed['st'] == true) return;
+      if (status == 409 && code == 36) {
+        throw const AccountException('این مشخصات به چند سرویس تعلق دارد. برای تغییر رمز با پشتیبانی تماس بگیرید.');
+      }
+      if (status == 403 && code == 32) {
+        throw const AccountException('نام کاربری یا رمز فعلی درست نیست.');
+      }
+      if (status == 403 && code == 34) {
+        throw const AccountException('درخواست پذیرفته نشد. لطفاً برنامه را به‌روز کنید.');
+      }
+      throw unknown;
+    } finally {
+      _changingPassword = false;
+    }
+  }
+
   Future<AccountSession> login(String username, String password) async {
     final reply = await _post('/api/server/list/all', username, password, _name, deviceToken);
     final data = reply.json['data'];
@@ -420,6 +503,7 @@ class AccountClient {
       if (_closed) throw _unavailable;
       final session = AccountSession(
         username: username.trim(), plan: plan, pools: pools, expiresAt: expiry,
+        aiLinks: _smartLinks(envelope['ais']),
         serverTime: sample, clock: clock,
       );
       if (session.expired) throw _expired;

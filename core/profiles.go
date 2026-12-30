@@ -3,6 +3,7 @@ package main
 
 import (
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"net"
 	"net/netip"
@@ -17,6 +18,7 @@ import (
 // share links. In particular, never pass caller-supplied JSON to either engine.
 var hostPattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9.-]{0,252}$`)
 var uuidPattern = regexp.MustCompile(`(?i)^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$`)
+var hyAuthority = regexp.MustCompile(`^([^@/?#]+@(?:\[[^\]]+\]|[^@:/?#]+))(?::([0-9]+(?:-[0-9]+)?))?/?$`)
 var digits = regexp.MustCompile(`^[0-9]+(-[0-9]+)?$`)
 
 func validHost(host string) bool {
@@ -68,7 +70,7 @@ func first(values ...string) string {
 
 func yes(v string) bool { return v == "1" || strings.EqualFold(v, "true") }
 
-func parseProfiles(links []string) []object {
+func parseLinks(links []string) []object {
 	if len(links) == 0 || len(links) > 512 {
 		return nil
 	}
@@ -99,20 +101,88 @@ func parseProfile(s string) object {
 	params := map[string]string{}
 	var host, user string
 	var port int
-	if scheme == "vmess" {
-		bytes, err := decode(payload)
-		var data object
-		if err != nil || json.Unmarshal(bytes, &data) != nil {
+	base, query, _ := strings.Cut(payload, "?")
+	values, err := url.ParseQuery(strings.ReplaceAll(query, "&amp;", "&"))
+	if err != nil {
+		return nil
+	}
+	for k, v := range values {
+		k = strings.ToLower(k)
+		if _, dup := params[k]; dup || len(v) != 1 {
 			return nil
 		}
-		for k, v := range data {
-			params[strings.ToLower(k)] = text(v)
+		params[k] = v[0]
+	}
+	if scheme == "vmess" && !strings.Contains(base, "@") {
+		raw, err := decode(base)
+		if err != nil {
+			return nil
 		}
-		host, user = params["add"], params["id"]
-		port, _ = strconv.Atoi(params["port"])
-		params["security"] = params["tls"]
-		params["type"] = params["net"]
+		var data object
+		if json.Unmarshal(raw, &data) != nil {
+			// Kitsunebi URI: Base64(cipher:uuid@host:port).
+			u, err := url.Parse("vmess://" + string(raw))
+			if err != nil || u.User == nil {
+				return nil
+			}
+			params["scy"] = u.User.Username()
+			user, _ = u.User.Password()
+			host = u.Hostname()
+			port, _ = strconv.Atoi(u.Port())
+		} else {
+			for k, v := range data {
+				k = strings.ToLower(k)
+				if _, exists := params[k]; exists {
+					return nil
+				}
+				params[k] = text(v)
+				if k == "extra" {
+					if _, ok := v.(map[string]any); ok {
+						encoded, _ := json.Marshal(v)
+						params[k] = string(encoded)
+					}
+				}
+			}
+			host, user = params["add"], params["id"]
+			port, _ = strconv.Atoi(params["port"])
+			if params["tls"] != "" && params["security"] != "" && params["tls"] != params["security"] {
+				return nil
+			}
+			params["security"] = first(params["tls"], params["security"])
+			params["headertype"] = params["type"]
+			params["type"] = params["net"]
+			if params["scy"] == "null" {
+				params["scy"] = "auto"
+			}
+			if params["type"] == "ws" && params["v"] != "2" && strings.Contains(params["host"], ";") {
+				params["path"], params["host"], _ = strings.Cut(strings.ReplaceAll(params["host"], " ", ""), ";")
+			}
+		}
 	} else {
+		payload = base
+		if scheme == "hy2" || scheme == "hysteria2" {
+			// net/url requires a single numeric port in the authority.
+			match := hyAuthority.FindStringSubmatch(payload)
+			if match == nil {
+				return nil
+			}
+			ports := first(params["mport"], match[2], "443")
+			if !digits.MatchString(ports) {
+				return nil
+			}
+			firstPort, lastPort, hasRange := strings.Cut(ports, "-")
+			lo, _ := strconv.Atoi(firstPort)
+			if hasRange {
+				hi, _ := strconv.Atoi(lastPort)
+				if lo < 1 || hi < lo || hi > 65535 {
+					return nil
+				}
+				params["mport"] = firstPort + ":" + lastPort
+			} else {
+				delete(params, "mport")
+			}
+			payload = match[1] + ":" + firstPort
+		}
 		if (scheme == "ss" || scheme == "shadowsocks") && !strings.Contains(payload, "@") {
 			bytes, err := decode(strings.TrimSuffix(payload, "/"))
 			if err != nil {
@@ -127,8 +197,25 @@ func parseProfile(s string) object {
 		host = u.Hostname()
 		port, _ = strconv.Atoi(u.Port())
 		user, _ = url.PathUnescape(u.User.String())
-		for key, values := range u.Query() {
-			params[strings.ToLower(key)] = values[0]
+		if scheme == "tuic" && u.Port() == "" {
+			port = 443
+		}
+		if scheme == "ssh" && u.Port() == "" {
+			port = 22
+		}
+		if scheme == "vmess" {
+			// Standard VMess: network[+tls]:uuid@host:port.
+			netName, security, tagged := strings.Cut(u.User.Username(), "+")
+			if tagged && security != "tls" {
+				return nil
+			}
+			user, _ = u.User.Password()
+			params["headertype"] = params["type"]
+			params["type"] = netName
+			if tagged && params["security"] != "" && params["security"] != security {
+				return nil
+			}
+			params["security"] = first(security, params["security"])
 		}
 	}
 	if !validHost(host) || port < 1 || port > 65535 || !clean(user) || user == "" {
@@ -139,13 +226,36 @@ func parseProfile(s string) object {
 			return nil
 		}
 	}
-	if yes(params["insecure"]) || yes(params["allowinsecure"]) || params["plugin"] != "" {
+	if yes(params["insecure"]) || yes(params["allowinsecure"]) || yes(params["allow_insecure"]) || params["plugin"] != "" {
 		return nil
 	}
 	node := object{"type": scheme, "server": host, "server_port": port}
 	switch scheme {
 	case "vmess", "vless", "trojan":
 		return xrayProfile(scheme, user, host, port, params)
+	case "ssh":
+		// Windows encodes the password in userinfo and username in u.
+		// Also require an OpenSSH server key from the signed-in feed. The
+		// engine's SSH implementation accepts all hosts without this option.
+		pin := first(params["hostkey"], params["host_key"])
+		fields := strings.Fields(pin)
+		if len(fields) != 2 || (params["hostkey"] != "" && params["host_key"] != "") {
+			return nil
+		}
+		switch fields[0] {
+		case "ssh-ed25519", "ecdsa-sha2-nistp256", "ecdsa-sha2-nistp384", "ecdsa-sha2-nistp521", "ssh-rsa":
+		default:
+			return nil
+		}
+		// Keep only the public key. sing-box calls ssh.ParseAuthorizedKey
+		// before connecting and compares the complete key on each handshake.
+		blob, err := base64.StdEncoding.DecodeString(fields[1])
+		if err != nil || len(blob) < 32 {
+			return nil
+		}
+		node["user"], node["password"] = first(params["u"], "root"), user
+		node["host_key"] = []string{strings.Join(fields, " ")}
+		return node
 	case "ss", "shadowsocks":
 		if !strings.Contains(user, ":") {
 			b, err := decode(user)
@@ -162,6 +272,13 @@ func parseProfile(s string) object {
 		return node
 	case "hy2", "hysteria2":
 		node["type"], node["password"] = "hysteria2", user
+		if spec := params["mport"]; spec != "" {
+			delete(node, "server_port")
+			node["server_ports"] = []string{spec}
+		}
+		if params["obfs-password"] != "" && params["obfs"] == "" {
+			params["obfs"] = "salamander"
+		}
 		if params["obfs"] != "" {
 			if params["obfs"] != "salamander" || params["obfs-password"] == "" {
 				return nil
@@ -189,16 +306,22 @@ func parseProfile(s string) object {
 }
 
 func xrayProfile(kind, user, host string, port int, p map[string]string) object {
-	security := first(p["security"], "none")
+	security := strings.ToLower(first(p["security"], "none"))
 	if kind == "trojan" && p["security"] == "" {
 		security = "tls"
 	}
-	transport := first(p["type"], "tcp")
+	transport := strings.ToLower(first(p["type"], "tcp"))
+	if transport == "splithttp" {
+		transport = "xhttp"
+	}
 	if transport == "raw" {
 		transport = "tcp"
 	}
 	stream := object{"network": transport, "security": security}
-	serverName := first(p["sni"], p["host"], host)
+	serverName := first(p["sni"], strings.Split(p["host"], ",")[0], host)
+	if strings.EqualFold(p["fp"], "unsafe") {
+		return nil
+	}
 	switch security {
 	case "tls":
 		opts := object{"serverName": serverName}
@@ -208,14 +331,26 @@ func xrayProfile(kind, user, host string, port int, p map[string]string) object 
 		if p["alpn"] != "" {
 			opts["alpn"] = strings.Split(p["alpn"], ",")
 		}
+		if p["pcs"] != "" {
+			if !validPins(p["pcs"]) {
+				return nil
+			}
+			opts["pinnedPeerCertSha256"] = p["pcs"]
+		}
 		stream["tlsSettings"] = opts
 	case "reality":
 		key, err := decode(p["pbk"])
-		if err != nil || len(key) != 32 || !validHost(serverName) {
+		if err != nil || len(key) != 32 || !validHost(serverName) || !validShortID(p["sid"]) || (transport != "xhttp" && transport != "tcp" && transport != "grpc") {
 			return nil
 		}
 		stream["realitySettings"] = object{"serverName": serverName, "fingerprint": first(p["fp"], "chrome"),
-			"publicKey": p["pbk"], "shortId": p["sid"]}
+			"publicKey": base64.RawURLEncoding.EncodeToString(key), "shortId": p["sid"]}
+		if spx := p["spx"]; spx != "" {
+			if u, err := url.Parse(spx); err != nil || !strings.HasPrefix(spx, "/") || u.Host != "" {
+				return nil
+			}
+			stream["realitySettings"].(object)["spiderX"] = spx
+		}
 	case "none":
 		if kind == "trojan" {
 			return nil
@@ -226,7 +361,15 @@ func xrayProfile(kind, user, host string, port int, p map[string]string) object 
 	path := first(p["path"], "/")
 	switch transport {
 	case "tcp":
-		if p["headertype"] != "" && p["headertype"] != "none" {
+		switch strings.ToLower(p["headertype"]) {
+		case "", "none":
+		case "http":
+			request := object{"path": strings.Split(path, ",")}
+			if p["host"] != "" {
+				request["headers"] = object{"Host": strings.Split(p["host"], ",")}
+			}
+			stream["tcpSettings"] = object{"header": object{"type": "http", "request": request}}
+		default:
 			return nil
 		}
 	case "ws":
@@ -241,7 +384,7 @@ func xrayProfile(kind, user, host string, port int, p map[string]string) object 
 		stream["grpcSettings"] = object{"serviceName": first(p["servicename"], p["path"]), "multiMode": p["mode"] == "multi"}
 	case "xhttp":
 		opts := object{"path": path, "host": p["host"], "mode": first(p["mode"], "auto")}
-		if p["extra"] != "" && !downloadSettings(opts, p["extra"]) {
+		if !xhttpOptions(opts, p["extra"], p["headers"]) {
 			return nil
 		}
 		stream["xhttpSettings"] = opts
@@ -249,75 +392,47 @@ func xrayProfile(kind, user, host string, port int, p map[string]string) object 
 		return nil
 	}
 
-	result := object{"type": "xray", "protocol": kind, "streamSettings": stream}
-	server := object{"address": host, "port": port}
+	// The pinned Xray release rejects nested vnext/servers altogether and
+	// ignores legacy top-level mux. Use its flat outbound schema.
+	settings := object{"address": host, "port": port}
 	if kind == "trojan" {
-		server["password"] = user
-		result["settings"] = object{"servers": []object{server}}
+		settings["password"] = user
 	} else {
 		if !uuidPattern.MatchString(user) {
 			return nil
 		}
-		account := object{"id": user}
+		settings["id"] = user
 		if kind == "vless" {
-			if p["encryption"] != "" && p["encryption"] != "none" {
+			encryption := first(p["encryption"], "none")
+			if encryption != "none" && !strings.HasPrefix(encryption, "mlkem768x25519plus.") {
 				return nil
 			}
-			account["encryption"], account["flow"] = "none", p["flow"]
+			switch p["flow"] {
+			case "", "xtls-rprx-vision", "xtls-rprx-vision-udp443":
+			default:
+				return nil
+			}
+			settings["encryption"], settings["flow"] = encryption, p["flow"]
 		} else {
-			aid, _ := strconv.Atoi(p["aid"])
-			account["security"], account["alterId"] = first(p["scy"], "auto"), aid
+			settings["security"] = first(p["scy"], "auto")
 		}
-		server["users"] = []object{account}
-		result["settings"] = object{"vnext": []object{server}}
+		if yes(p["mux"]) && p["flow"] == "" && transport != "xhttp" {
+			settings["multiplex"] = object{"maxInnerConns": 8, "xudpProxyUDP443": "skip"}
+		}
 	}
-	if yes(p["mux"]) && p["flow"] == "" && transport != "xhttp" {
-		result["mux"] = object{"enabled": true, "concurrency": 8}
-	}
-	return result
+	return object{"type": "xray", "protocol": kind, "streamSettings": stream, "settings": settings}
 }
 
-// Only the fields used by the split XHTTP delivery link are reconstructed.
-// In particular an "extra" block can never carry certificates or socket options.
-func downloadSettings(opts object, raw string) bool {
-	var extra struct {
-		Mode, XPaddingBytes string
-		DownloadSettings    *struct {
-			Address, Network, Security string
-			Port                       int
-			RealitySettings            struct{ Fingerprint, Password, PublicKey, ServerName, ShortId string }
-			XHTTPSettings              struct{ Host, Path, XPaddingBytes string }
-		}
-	}
-	if json.Unmarshal([]byte(raw), &extra) != nil {
-		return false
-	}
-	if extra.XPaddingBytes != "" {
-		if !digits.MatchString(extra.XPaddingBytes) {
+func validShortID(id string) bool {
+	_, err := hex.DecodeString(id)
+	return err == nil && len(id) <= 16
+}
+func validPins(pins string) bool {
+	for _, v := range strings.Split(pins, ",") {
+		b, err := hex.DecodeString(strings.ReplaceAll(strings.TrimSpace(v), ":", ""))
+		if err != nil || len(b) != 32 {
 			return false
 		}
-		opts["xPaddingBytes"] = extra.XPaddingBytes
-	}
-	if extra.Mode != "" && clean(extra.Mode) {
-		opts["mode"] = extra.Mode
-	}
-	d := extra.DownloadSettings
-	if d == nil {
-		return true
-	}
-	r, x := d.RealitySettings, d.XHTTPSettings
-	key := first(r.Password, r.PublicKey)
-	data, err := decode(key)
-	if d.Network != "xhttp" || d.Security != "reality" || !validHost(d.Address) ||
-		d.Port < 1 || d.Port > 65535 || err != nil || len(data) != 32 || !validHost(r.ServerName) ||
-		!clean(x.Host+x.Path+r.ShortId+r.Fingerprint) || (x.XPaddingBytes != "" && !digits.MatchString(x.XPaddingBytes)) {
-		return false
-	}
-	opts["downloadSettings"] = object{
-		"address": d.Address, "port": d.Port, "network": "xhttp", "security": "reality",
-		"xhttpSettings": object{"host": x.Host, "path": x.Path, "xPaddingBytes": x.XPaddingBytes},
-		"realitySettings": object{"fingerprint": first(r.Fingerprint, "chrome"), "publicKey": key,
-			"shortId": r.ShortId, "serverName": r.ServerName},
 	}
 	return true
 }

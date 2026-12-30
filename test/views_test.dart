@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:irspeedy_mac/account.dart';
-import 'package:irspeedy_mac/catalog.dart';
 import 'package:irspeedy_mac/connection.dart';
 import 'package:irspeedy_mac/core.dart';
 import 'package:irspeedy_mac/views.dart';
@@ -18,22 +17,9 @@ class _LocalCore extends ThroneCore {
   }
 }
 
-class _LocalConnection extends ChangeNotifier implements Connection {
-  @override
-  ThroneCore core = _LocalCore();
+class _LocalConnection extends Connection {
+  _LocalConnection() { core = _LocalCore(); }
   List<String> get calls => (core as _LocalCore).calls;
-  @override
-  ServerCatalog catalog = ServerCatalog();
-  @override
-  final uptime = Stopwatch();
-  @override
-  Mode mode = Mode.tunnel;
-  @override
-  Phase phase = Phase.idle;
-  @override
-  String? message;
-  @override
-  ServerPool? active;
 
   @override
   Future<void> start(List<ServerPool> choices, ServerPool? manual, Mode selected) async {
@@ -51,12 +37,6 @@ class _LocalConnection extends ChangeNotifier implements Connection {
     active = null;
     phase = Phase.idle;
     notifyListeners();
-  }
-
-  @override
-  void dispose() {
-    catalog.dispose();
-    super.dispose();
   }
 }
 

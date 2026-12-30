@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,7 +29,10 @@ void main() {
   test('native peer must confirm the complete pool before UI reports connected', () async {
     await link.start([pool], pool, Mode.tunnel);
     expect(link.phase, Phase.connected);
-    expect(calls.single.arguments, pool.links);
+    final envelope = jsonDecode(calls.single.arguments as String);
+    expect(envelope['links'], pool.links);
+    expect(envelope['policy']['apps'], isEmpty);
+    expect(envelope['policy'].containsKey('share'), isFalse);
     await link.stop();
     expect(link.phase, Phase.idle);
     expect(calls.last.method, 'stop');

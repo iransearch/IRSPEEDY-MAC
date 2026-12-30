@@ -74,24 +74,21 @@ private final class Tunnel: NSObject, TunnelPeer {
     private var stopReplies: [(Bool) -> Void] = []
     init(uid: uid_t) { self.uid = uid }
 
-    func status(_ reply: @escaping (Bool) -> Void) {
+    private var stats = "STATS 0 0 0 0"
+    private var heartbeat = ProcessInfo.processInfo.systemUptime
+
+    func traffic(_ reply: @escaping (String) -> Void) {
         queue.async {
-            if !consoleUser(self.uid) { self.shutdown() }
-            reply(self.ready && self.child?.isRunning == true)
+            if !consoleUser(self.uid) || ProcessInfo.processInfo.systemUptime - self.heartbeat > 25 { self.shutdown() }
+            reply(self.ready && self.child?.isRunning == true ? self.stats : "")
         }
     }
 
     func start(_ request: Data, reply: @escaping (Bool) -> Void) {
         queue.async {
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = .withoutEscapingSlashes
-            let limit = 8 * 1024 * 1024
-            guard !self.closed, owner == nil, consoleUser(self.uid), request.count <= limit,
-                  let links = try? JSONDecoder().decode([String].self, from: request),
-                  (1...512).contains(links.count),
-                  links.allSatisfy({ !$0.isEmpty && $0.utf8.count <= 262144 && !$0.contains("\n") }),
-                  var payload = try? encoder.encode(links), payload.count + 1 < limit,
-                  let path = try? privateCore() else { return reply(false) }
+            guard !self.closed, owner == nil, consoleUser(self.uid),
+                  var payload = SessionRequest.canonical(request), let path = try? privateCore()
+            else { return reply(false) }
             defer { try? FileManager.default.removeItem(at: path.deletingLastPathComponent()) }
             guard consoleUser(self.uid) else { return reply(false) }
             let proc = Process(), stdin = Pipe(), stdout = Pipe()
@@ -114,21 +111,34 @@ private final class Tunnel: NSObject, TunnelPeer {
             DispatchQueue.global().async {
                 do {
                     try stdin.fileHandleForWriting.write(contentsOf: data)
-                    var line = Data()
-                    while line.count < 96, let b = try stdout.fileHandleForReading.read(upToCount: 1), !b.isEmpty {
-                        if b.first == 10 { break }
-                        line.append(b)
+                    var buffer = Data()
+                    let stream = stdout.fileHandleForReading
+                    while let chunk = try stream.read(upToCount: 4096), !chunk.isEmpty {
+                        buffer.append(chunk)
+                        while let end = buffer.firstIndex(of: 10) {
+                            let line = String(decoding: buffer[..<end], as: UTF8.self)
+                            buffer.removeSubrange(...end)
+                            queue.async {
+                                guard self.child === proc, !self.stopping else { return }
+                                if self.ready {
+                                    if line.hasPrefix("STATS "), line.utf8.count <= 120 {
+                                        self.stats = line
+                                        self.heartbeat = ProcessInfo.processInfo.systemUptime
+                                    }
+                                    return
+                                }
+                                guard line.hasPrefix("READY 0 "), proc.isRunning, consoleUser(self.uid)
+                                else { return self.shutdown() }
+                                self.heartbeat = ProcessInfo.processInfo.systemUptime
+                                self.ready = true
+                                self.pending?(true)
+                                self.pending = nil
+                                self.checkConsole(proc)
+                            }
+                        }
+                        if buffer.count > 120 { break }
                     }
-                    let message = String(decoding: line, as: UTF8.self)
-                    queue.async {
-                        guard self.child === proc, !self.stopping else { return }
-                        guard message.hasPrefix("READY 0 "), proc.isRunning, consoleUser(self.uid)
-                        else { return self.shutdown() }
-                        self.ready = true
-                        self.pending?(true)
-                        self.pending = nil
-                        self.checkConsole(proc)
-                    }
+                    queue.async { if self.child === proc { self.shutdown() } }
                 } catch { queue.async { if self.child === proc { self.shutdown() } } }
             }
             queue.asyncAfter(deadline: .now() + 35) { [weak self, weak proc] in

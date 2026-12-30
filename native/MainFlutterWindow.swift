@@ -2,16 +2,17 @@ import Cocoa
 import FlutterMacOS
 import ServiceManagement
 import Security
+import UniformTypeIdentifiers
 
 // XPC responses and errors arrive on arbitrary queues and can race the timeout.
 // Consume the Flutter callback only once, always on the platform thread.
 @MainActor
-private final class TunnelResponse {
-    private var completion: ((Bool) -> Void)?
+private final class TunnelResponse<Value> {
+    private var completion: ((Value) -> Void)?
 
-    init(_ completion: @escaping (Bool) -> Void) { self.completion = completion }
+    init(_ completion: @escaping (Value) -> Void) { self.completion = completion }
 
-    nonisolated func receive(_ value: Bool) {
+    nonisolated func receive(_ value: Value) {
         DispatchQueue.main.async {
             guard let callback = self.completion else { return }
             self.completion = nil
@@ -92,7 +93,37 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
     }
 
     private func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
+        if Maintenance.handle(call, result) { return }
         switch call.method {
+        case "preferences":
+            result(UserDefaults.standard.string(forKey: "routePreferences.v1"))
+        case "savePreferences":
+            guard let text = call.arguments as? String, text.utf8.count < 512 * 1024,
+                  let object = try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any],
+                  Set(object.keys).isSubset(of: ["apps", "split", "direct", "vpn", "shield", "smart", "gaming", "reconnect"])
+            else { return result(false) }
+            UserDefaults.standard.set(text, forKey: "routePreferences.v1")
+            result(true)
+        case "applications":
+            DispatchQueue.global(qos: .userInitiated).async {
+                let paths = applicationPaths()
+                DispatchQueue.main.async { result(paths) }
+            }
+        case "pickApps":
+            let picker = NSOpenPanel()
+            picker.canChooseFiles = true
+            picker.canChooseDirectories = false
+            picker.allowsMultipleSelection = true
+            picker.allowedContentTypes = [.applicationBundle]
+            picker.directoryURL = URL(fileURLWithPath: "/Applications", isDirectory: true)
+            picker.beginSheetModal(for: self) { response in
+                result(response == .OK ? picker.urls.compactMap(applicationPath) : [String]())
+            }
+        case "sharingSettings":
+            if let url = URL(string: "x-apple.systempreferences:com.apple.Sharing-Settings.extension") {
+                result(NSWorkspace.shared.open(url))
+            } else { result(false) }
+
         case "read", "save", "forget":
             keychain(call.method, call.arguments as? String, result)
         case "installID":
@@ -105,13 +136,22 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
             defaults.set(id, forKey: "installation")
             result(id)
         case "start":
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = .withoutEscapingSlashes
-            guard let links = call.arguments as? [String], (1...512).contains(links.count),
-                  let data = try? encoder.encode(links), data.count + 1 < 8 * 1024 * 1024, client == nil,
+            guard let json = call.arguments as? String, let data = SessionRequest.canonical(Data(json.utf8)),
+                  client == nil,
                   let requirement = peerRequirement(tunnelLabel) else { return result(false) }
+            guard let request = try? JSONDecoder().decode(SessionRequest.self, from: data),
+                  (request.policy.apps ?? []).allSatisfy({ applicationPath(URL(fileURLWithPath: $0)) == $0 })
+            else { return result(FlutterError(code: "apps", message: nil, details: nil)) }
             do {
+                // Older already-loaded daemons accepted only an array of links.
+                // Upgrade on the first explicit tunnel start, respecting denial.
+                let defaults = UserDefaults.standard
+                let serviceVersion = "irspeedyServiceProtocol"
+                if service.status == .enabled && defaults.integer(forKey: serviceVersion) < 2 {
+                    try service.unregister()
+                }
                 if service.status == .notRegistered { try service.register() }
+                defaults.set(2, forKey: serviceVersion)
                 guard service.status == .enabled else {
                     guard service.status == .requiresApproval else {
                         return result(FlutterError(code: "installation", message: nil, details: nil))
@@ -120,11 +160,22 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
                     return result(FlutterError(code: "approval", message: nil, details: nil))
                 }
             } catch {
+                if service.status == .requiresApproval {
+                    SMAppService.openSystemSettingsLoginItems()
+                    return result(FlutterError(code: "approval", message: nil, details: nil))
+                }
                 return result(FlutterError(code: "installation", message: nil, details: nil))
             }
             let link = NSXPCConnection(machServiceName: tunnelLabel, options: .privileged)
             link.remoteObjectInterface = NSXPCInterface(with: TunnelPeer.self)
             link.setCodeSigningRequirement(requirement)
+            link.invalidationHandler = { [weak self, weak link] in
+                DispatchQueue.main.async {
+                    guard let self, let link, self.client === link else { return }
+                    self.client = nil
+                    self.stopping = false
+                }
+            }
             client = link
             link.resume()
             invoke(link, result, close: false, start: true) { peer, callback in
@@ -134,9 +185,15 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
             guard let link = client else { return result(true) }
             stopping = true
             invoke(link, result, close: true) { peer, callback in peer.stop(callback) }
-        case "status":
-            guard let link = client else { return result(false) }
-            invoke(link, result, close: false) { peer, callback in peer.status(callback) }
+        case "traffic":
+            guard let link = client else { return result("") }
+            let response = TunnelResponse<String> { [weak self] value in
+                result(self?.client === link ? value : "")
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 8) { response.receive("") }
+            guard let proxy = link.remoteObjectProxyWithErrorHandler({ _ in response.receive("") }) as? TunnelPeer
+            else { return response.receive("") }
+            proxy.traffic(response.receive)
         default: result(FlutterMethodNotImplemented)
         }
     }
@@ -144,7 +201,7 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
     private func invoke(_ link: NSXPCConnection, _ result: @escaping FlutterResult,
                         close: Bool, start: Bool = false,
                         _ send: (TunnelPeer, @escaping (Bool) -> Void) -> Void) {
-        let response = TunnelResponse { [weak self] value in
+        let response = TunnelResponse<Bool> { [weak self] value in
             guard let self, self.client === link else { return result(false) }
             // A status response may arrive while the stop request is in flight.
             if close || (!value && !self.stopping) {
@@ -159,4 +216,28 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
         else { return response.receive(false) }
         send(proxy, response.receive)
     }
+}
+
+private func applicationPath(_ url: URL) -> String? {
+    let path = url.resolvingSymlinksInPath().standardizedFileURL
+    guard path.pathExtension == "app", path.path.utf8.count <= 1024,
+          let info = Bundle(url: path), info.bundleIdentifier != nil,
+          info.executableURL != nil else { return nil }
+    return path.path
+}
+
+private func applicationPaths() -> [String] {
+    let fs = FileManager.default
+    let roots = [URL(fileURLWithPath: "/Applications"), URL(fileURLWithPath: "/System/Applications"),
+                 fs.homeDirectoryForCurrentUser.appendingPathComponent("Applications")]
+    var paths = Set<String>()
+    for root in roots {
+        guard let dirs = fs.enumerator(at: root, includingPropertiesForKeys: [.isDirectoryKey],
+                                       options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { continue }
+        while let url = dirs.nextObject() as? URL {
+            if dirs.level >= 3 { dirs.skipDescendants() }
+            if url.pathExtension == "app", let path = applicationPath(url) { paths.insert(path) }
+        }
+    }
+    return paths.sorted()
 }

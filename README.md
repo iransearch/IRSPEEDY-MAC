@@ -16,7 +16,34 @@ the macOS Keychain is opt-in. The account is rechecked every 30 minutes.
   no kill switch. Check scoped DNS, IPv6 and network transitions on real Macs.
 - System proxy covers applications that use the macOS proxy settings. It
   refuses to replace an active third-party proxy. A network change can end
-  the session. Reconnect after the network stabilizes.
+  the session. When enabled, automatic recovery retries after loss of a
+  previously established session. A manual stop or logout cancels retries.
+
+## Connection settings
+
+- Full tunnel supports selecting .app bundles. Recognized unselected processes
+  connect directly. Unknown owners and shared WebKit helpers stay on VPN.
+  Moving an app requires reselecting it. Game mode turns off app selection
+  and connects ordinary traffic directly. Review both modes before enabling.
+- Protected destinations and the separate Smart IP pool take precedence over
+  app selection. An enabled Smart IP list without usable members rejects its
+  matched domains. Explicit direct destinations are inactive in app mode.
+  Eight Shield categories use embedded, version-pinned data. Rules cannot
+  identify every encrypted name or separate services behind a shared IP.
+- Per-session LAN proxy sharing uses a generated password and accepts local TCP
+  connections on the selected private subnet only. Use a trusted network.
+  The credentials are visible only during the session and transport to the
+  proxy is not encrypted by the app. Connection recovery stays off while sharing.
+- For direct sharing, enable Internet Sharing in macOS, refresh the list,
+  choose the sharing bridge and use full tunnel. The app routes captured
+  bridge flows through the primary pool. The flow count cannot prove that
+  other flows, NAT, DNS or IPv6 follow the same path. Verify with a second
+  device and turn off Internet Sharing in macOS after use.
+- Account maintenance queues a password change and requests a fresh login.
+  Updates use the private GitHub Releases page in the signed-in browser.
+  Choose the downloaded image inside the app to check publisher, bundle IDs,
+  signatures, Gatekeeper and increasing build number before installing in Finder.
+  No GitHub access token is distributed with the app.
 
 Before wider distribution, verify login, a real subscription, both network
 modes, interrupted connections, disconnect, expiry, logout, network restoration,
@@ -46,3 +73,9 @@ Only the signed and stapled DMG, SHA256SUMS and matching Throne source archive
 are distributed. The private release links require GitHub repository access.
 Use workflow_dispatch to retry an unpublished version after fixing an external
 problem. A changed source tree requires a fresh version.
+
+An optional Actions secret IRSPEEDY_CRASHRELAY_DSN enables the opt-in reporting
+control once CrashRelay API 1.0.5 or later is deployed. Use an ingest-only DSN
+for this client. It can be recovered from any distributed binary. Never use a
+read, administrative or server signing key. Collection starts disabled. The
+client sends a fixed fault category, time, build metadata and a random event ID.

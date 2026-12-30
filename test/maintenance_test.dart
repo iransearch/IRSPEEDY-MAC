@@ -1,0 +1,124 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:irspeedy_mac/maintenance.dart';
+
+const _key = '00000000-0000-4000-8000-000000000001';
+final _dsn = 'https://ingest.example|$_key|' + 'a' * 64;
+const _channel = MethodChannel('com.irspeedy.client.mac/control');
+
+void main() {
+  test('CrashRelay rejects insecure destinations and malformed ingest keys', () {
+    for (final value in [
+      '', _dsn.replaceFirst('https:', 'http:'),
+      _dsn.replaceFirst('ingest', 'name@ingest'),
+      _dsn.replaceFirst('.example', '.example/private'),
+      _dsn.replaceFirst('.example', '.example?query'),
+      _dsn.replaceFirst(_key, 'INVALID'), _dsn + 'x',
+    ]) {
+      expect(CrashRelay.parse(value), isNull);
+    }
+  });
+
+  test('reporting is opt-in with bounded retries and a fixed event schema', () async {
+    var count = 0;
+    late Map<String, String> sentHeaders;
+    late Map<String, dynamic> record;
+    Uri? destination;
+    final relay = CrashRelay.parse(_dsn, post: (uri, headers, body) async {
+      count++;
+      destination = uri;
+      sentHeaders = headers;
+      record = jsonDecode(utf8.decode(body)) as Map<String, dynamic>;
+      return (code: 202, retry: null);
+    })!;
+    await relay.report(Fault.flutter);
+    expect(count, 0);
+    relay.enabled = true;
+    await relay.report(Fault.flutter);
+    await relay.report(Fault.flutter);
+    expect(count, 1);
+    expect(destination.toString(), 'https://ingest.example/v1/ingest/event');
+    expect(sentHeaders['X-Project-Key'], _key);
+    expect(sentHeaders['X-Signature'], matches(RegExp(r'^[a-f0-9]{64}$')));
+    expect(record.keys, unorderedEquals(['schema_version', 'event_id', 'timestamp',
+      'kind', 'severity', 'app', 'exception_type']));
+    expect(record['event_id'], matches(RegExp(
+        r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')));
+    expect(record['app']['platform'], 'macos');
+    expect(record['exception_type'], 'Mac.flutter');
+    relay.enabled = false;
+    await relay.report(Fault.core);
+    expect(count, 1);
+  });
+
+  test('a service rate limit or unavailable platform suppresses other faults', () async {
+    for (final status in [429, 422, 503]) {
+      var count = 0;
+      final relay = CrashRelay.parse(_dsn, post: (uri, headers, body) async {
+        count++;
+        return (code: status, retry: 300);
+      })!..enabled = true;
+      await relay.report(Fault.login);
+      await relay.report(Fault.core);
+      expect(count, 1);
+    }
+  });
+
+  testWidgets('password dialog rejects mismatches and only resolves after success', (tester) async {
+    final results = <String?>[];
+    var posts = 0;
+    await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) => Scaffold(
+      body: TextButton(onPressed: () async {
+        final next = await showMaintenance(context, onPassword: (old, next) async {
+          posts++;
+        });
+        results.add(next);
+      }, child: const Text('Open')),
+    ))));
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('تغییر رمز'));
+    await tester.pumpAndSettle();
+    final fields = find.byType(TextField);
+    expect(fields, findsNWidgets(3));
+    expect(tester.widgetList<TextField>(fields).every((f) => f.obscureText), isTrue);
+    await tester.enterText(fields.at(0), 'old');
+    await tester.enterText(fields.at(1), '01234');
+    await tester.enterText(fields.at(2), '01235');
+    await tester.tap(find.text('ثبت تغییر رمز'));
+    await tester.pumpAndSettle();
+    expect(posts, 0);
+    expect(results, isEmpty);
+    await tester.enterText(fields.at(2), '01234');
+    await tester.tap(find.text('ثبت تغییر رمز'));
+    await tester.pumpAndSettle();
+    expect(posts, 1);
+    expect(results, ['01234']);
+  });
+
+  testWidgets('unverified updates never offer installation', (tester) async {
+    final calls = <String>[];
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(_channel, (call) async {
+      calls.add(call.method);
+      return 'rejected';
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(_channel, null));
+    await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) => Scaffold(
+      body: TextButton(onPressed: () => showMaintenance(context, onPassword: null),
+          child: const Text('Open')),
+    ))));
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('بررسی و باز کردن فایل به‌روزرسانی'));
+    await tester.pumpAndSettle();
+    expect(calls, ['verifyUpdate']);
+    expect(find.textContaining('اصالت فایل تأیید نشد'), findsOneWidget);
+    expect(find.textContaining('Applications'), findsNothing);
+    await tester.tap(find.text('بستن'));
+    await tester.pumpAndSettle();
+  });
+}

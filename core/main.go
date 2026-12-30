@@ -4,6 +4,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"crypto/rand"
 	"encoding/json"
 	"errors"
@@ -22,7 +23,9 @@ import (
 	_ "ThroneCore/internal/distro/all"
 	"ThroneCore/internal/netmon"
 	"ThroneCore/internal/xray"
+	"github.com/sagernet/sing-box/adapter"
 	"github.com/sagernet/sing/common/control"
+	"github.com/sagernet/sing/service"
 )
 
 type object = map[string]any
@@ -54,7 +57,7 @@ func (r *reservations) release() {
 
 // Xray profiles each get one authenticated loopback bridge and one exact
 // inbound rule. The outer Throne selector is the only balancing layer.
-func serve(profiles []object, target string, check, tun bool, stop <-chan struct{}) error {
+func serve(profiles []object, target string, check, tun bool, stop <-chan struct{}, policy connectionPolicy) error {
 	if len(profiles) == 0 || len(profiles) > 512 {
 		return failed
 	}
@@ -65,14 +68,22 @@ func serve(profiles []object, target string, check, tun bool, stop <-chan struct
 		return err
 	}
 	var in, out, rules, endpoints, nodes []object
-	var members []string
-	for i, profile := range profiles {
+	var ai []object
+	if policy.Smart {
+		ai = parseProfiles(policy.AI)
+	}
+	var members, smartMembers []string
+	allWireGuard := true
+	for i, profile := range append(profiles, ai...) {
+		if i < len(profiles) && profile["type"] != "wireguard" {
+			allWireGuard = false
+		}
 		tag := fmt.Sprintf("member-%d", i)
 		profile["tag"] = tag
 		switch profile["type"] {
 		case "wireguard":
 			endpoints = append(endpoints, profile)
-		case "shadowsocks", "tuic", "anytls", "hysteria2":
+		case "shadowsocks", "tuic", "anytls", "hysteria2", "ssh":
 			nodes = append(nodes, profile)
 		case "xray":
 			delete(profile, "type")
@@ -98,7 +109,11 @@ func serve(profiles []object, target string, check, tun bool, stop <-chan struct
 		default:
 			return failed
 		}
-		members = append(members, tag)
+		if i < len(profiles) {
+			members = append(members, tag)
+		} else {
+			smartMembers = append(smartMembers, tag)
+		}
 	}
 
 	pool := object{
@@ -108,25 +123,37 @@ func serve(profiles []object, target string, check, tun bool, stop <-chan struct
 		"concurrency": 4, "timeout": "4s", "dial_retries": 2, "fail_tolerance": 0.2,
 		"tolerance": 300, "balance": true, "balance_mode": "connection",
 	}
+	outbounds := []object{pool}
+	if len(smartMembers) > 0 {
+		independent := object{}
+		for key, val := range pool {
+			independent[key] = val
+		}
+		independent["tag"] = "ai-pool"
+		independent["outbounds"] = smartMembers
+		independent["active_size"] = min(8, len(smartMembers))
+		independent["expected"] = min(3, len(smartMembers))
+		independent["timeout"] = "5s"
+		outbounds = append(outbounds, independent)
+	}
 	config := object{
 		"log":       object{"disabled": true},
 		"inbounds":  []object{{"type": "mixed", "listen": loopback, "listen_port": port, "tag": "local"}},
-		"outbounds": append([]object{pool}, nodes...),
+		"outbounds": append(outbounds, nodes...),
 		"dns":       object{"servers": []object{{"type": "local", "tag": "dns-direct"}}},
 		"route":     object{"final": "pool", "default_domain_resolver": "dns-direct"},
 	}
-	var auth *url.Userinfo
+	// The health endpoint is itself a Smart IP suffix. Isolate health
+	// probes so an AI or direct success can never validate the main pool.
+	probePort := port
+	name, pass := rand.Text(), rand.Text()
+	auth := url.UserPassword(name, pass)
 	if tun {
 		netmon.Start()
 		if netmon.DefaultInterface() == nil {
 			return failed
 		}
-		// Root mode exposes no usable unauthenticated listener, even on loopback.
-		name, pass := rand.Text(), rand.Text()
-		auth = url.UserPassword(name, pass)
 		config["inbounds"] = []object{
-			{"type": "mixed", "listen": loopback, "listen_port": port, "tag": "probe",
-				"users": []object{{"username": name, "password": pass}}},
 			{"type": "tun", "tag": "device", "auto_route": true, "strict_route": true,
 				"address":               []string{"172.19.0.1/30", "fdfe:dcba:9876::1/126"},
 				"route_exclude_address": []string{"127.0.0.0/8", "::1/128"}, "mtu": 1400},
@@ -137,8 +164,20 @@ func serve(profiles []object, target string, check, tun bool, stop <-chan struct
 			{"type": "udp", "tag": "dns-direct", "server": "9.9.9.9"},
 		}, "final": "secure"}
 		config["route"] = object{"final": "pool", "auto_detect_interface": true,
-			"default_domain_resolver": "dns-direct",
-			"rules":                   []object{{"inbound": "device", "port": 53, "action": "hijack-dns"}}}
+			"default_domain_resolver": "dns-direct"}
+	} else {
+		probePort, err = ports.allocate()
+		if err != nil {
+			return err
+		}
+	}
+	config["inbounds"] = append(config["inbounds"].([]object), object{
+		"type": "mixed", "tag": "probe", "listen": loopback, "listen_port": probePort,
+		"users": []object{{"username": name, "password": pass}},
+	})
+	state, err := policy.compile(config, tun, len(smartMembers) > 0, allWireGuard)
+	if err != nil {
+		return err
 	}
 	if len(endpoints) > 0 {
 		config["endpoints"] = endpoints
@@ -159,7 +198,7 @@ func serve(profiles []object, target string, check, tun bool, stop <-chan struct
 		}
 		options := xray.StackOptions{NeedXray: true, Config: string(sidecar)}
 		if tun {
-			options.DNSStrategy = "UseIP"
+			options.DNSStrategy = "ForceIP"
 			options.Egress = func() (string, uint32) {
 				if iface := netmon.DefaultInterface(); iface != nil {
 					return iface.Name, 0
@@ -181,14 +220,18 @@ func serve(profiles []object, target string, check, tun bool, stop <-chan struct
 		}
 		defer stack.Close()
 	}
-	engine, cancel, err := boxmain.Create(data, stack.PublishBoxContext)
+	usage := &meter{hotspot: state.hotspot}
+	engine, cancel, err := boxmain.Create(data, func(ctx context.Context) {
+		stack.PublishBoxContext(ctx)
+		service.FromContext[adapter.Router](ctx).AppendTracker(usage)
+	}, state.shield.install)
 	if err != nil {
 		return err
 	}
 	defer engine.CloseWithTimeout(cancel, 2*time.Second, func(...any) {}, false)
 
 	// A bound socket alone is not evidence that the remote service works.
-	proxy := &url.URL{User: auth, Scheme: "http", Host: fmt.Sprintf("%s:%d", loopback, port)}
+	proxy := &url.URL{User: auth, Scheme: "http", Host: fmt.Sprintf("%s:%d", loopback, probePort)}
 	client := &http.Client{
 		Transport:     &http.Transport{Proxy: http.ProxyURL(proxy), DisableKeepAlives: true},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
@@ -217,8 +260,7 @@ func serve(profiles []object, target string, check, tun bool, stop <-chan struct
 			port = 0
 		}
 		fmt.Printf("READY %d %d\n", port, max(1, time.Since(start).Milliseconds()))
-		<-stop
-		return nil
+		return usage.monitor(client, target, state, stop)
 	}
 	return failed
 }
@@ -231,7 +273,7 @@ func run() error {
 			w.WriteHeader(http.StatusNoContent)
 		}))
 		defer s.Close()
-		return serve([]object{{"type": "xray", "protocol": "freedom", "settings": object{}}}, s.URL, true, false, stop)
+		return serve([]object{{"type": "xray", "protocol": "freedom", "settings": object{}}}, s.URL, true, false, stop, connectionPolicy{})
 	}
 	tun := len(os.Args) == 2 && os.Args[1] == "--tun"
 	if (len(os.Args) != 1 && !tun) || (os.Geteuid() == 0) != tun {
@@ -244,8 +286,8 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	var links []string
-	if err := json.Unmarshal(line, &links); err != nil {
+	request, err := readRequest(line, tun)
+	if err != nil {
 		return err
 	}
 	signals := make(chan os.Signal, 1)
@@ -261,7 +303,7 @@ func run() error {
 		// Startup can stall in a resolver outside the lifetime of the app.
 		time.AfterFunc(6*time.Second, func() { os.Exit(1) })
 	}()
-	return serve(parseProfiles(links), probeURL, false, tun, stop)
+	return serve(parseProfiles(request.Links), probeURL, false, tun, stop, request.Policy)
 }
 
 func main() {

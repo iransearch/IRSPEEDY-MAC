@@ -32,11 +32,14 @@ if raw:
     if len(config["IRSPEEDY_SERVER_KEY"]) != 24:
         sys.exit("The Windows-compatible server key must consist of 24 ASCII characters")
 config["APP_VERSION"] = os.environ["APP_VERSION"]
+config["BUILD_NUMBER"] = os.environ["BUILD_NUMBER"]
+if os.getenv("IRSPEEDY_CRASHRELAY_DSN"):
+    config["IRSPEEDY_CRASHRELAY_DSN"] = os.environ["IRSPEEDY_CRASHRELAY_DSN"]
 Path(sys.argv[1]).write_text(json.dumps(config))
 PY
 configured=no
 if [[ -n "${IRSPEEDY_API_CONFIG:-}" ]]; then configured=yes; fi
-unset IRSPEEDY_API_CONFIG
+unset IRSPEEDY_API_CONFIG IRSPEEDY_CRASHRELAY_DSN
 flutter build macos --release --no-pub --dart-define-from-file="$work/config.json" \
     --build-name="$APP_VERSION" --build-number="$BUILD_NUMBER"
 rm "$work/config.json"

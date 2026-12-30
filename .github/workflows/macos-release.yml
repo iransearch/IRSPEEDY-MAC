@@ -60,6 +60,7 @@ jobs:
       - name: Build universal application and test the bundled core
         env:
           IRSPEEDY_API_CONFIG: ${{ secrets.IRSPEEDY_API_CONFIG }}
+          IRSPEEDY_CRASHRELAY_DSN: ${{ secrets.IRSPEEDY_CRASHRELAY_DSN }}
         run: bash ci/build.sh
 
       - name: Sign, notarize and inspect the mounted disk image

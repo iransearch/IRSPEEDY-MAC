@@ -18,5 +18,5 @@ access to Windows, its signing files, its CI credentials or its executable.
 The service request identifiers are injected only into the Flutter client build.
 Binary clients can be inspected. Never put privileged server secrets there.
 The Dart port uses the existing Windows client protocol over HTTPS.
-Hotspot sharing, split tunnelling, Shield, the Windows updater, diagnostics
-and the entire settings UI have not been ported in this first release.
+See [macOS feature status](../docs/mac-features.fa.md) for routing, sharing,
+diagnostics, update verification and remaining device checks.

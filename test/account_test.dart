@@ -31,11 +31,13 @@ AccountReply _success(String body, {
   Map<String, Object> user = _user,
   String? overrideId,
   List<String> urls = const [_node],
+  List<Map<String, Object>> ais = const [],
 }) {
   final id = jsonDecode(body)['id'];
   final envelope = {
     'id': overrideId ?? id,
     'user_data': user,
+    'ais': ais,
     'groups': [
       {
         'id': 1,
@@ -64,6 +66,77 @@ AccountReply _success(String body, {
 }
 
 void main() {
+  test('Smart IP links are distinct, bounded and separate from the catalog', () async {
+    const ai = 'vless://test@ai.example:443';
+    final client = _client((uri, headers, body, timeout) async {
+      if (body == null) return _response(404, {});
+      return _success(body, ais: [
+        {'url': Uri.encodeQueryComponent('$ai#one')},
+        {'url': '$ai#two'},
+        {'url': 'https://feed.example/service'},
+        {'url': 'vless://off@ai.example:443', 'status': 0},
+        for (var n = 0; n < 180; n++) {'url': 'vless://test@n$n.example:443'},
+      ]);
+    });
+    final session = await client.login('alice', 'old');
+    expect(session.aiLinks, hasLength(128));
+    expect(session.aiLinks.first, '$ai#one');
+    expect(session.aiLinks[1], 'vless://test@n0.example:443');
+    expect(session.pools.single.links, [_node]);
+  });
+
+  test('only one HTTPS form is posted and accepted change remains queued', () async {
+    final pending = Completer<AccountReply>();
+    var sent = 0;
+    final client = _client((uri, headers, body, timeout) {
+      sent++;
+      expect(uri.toString(), 'https://shop.ir-speedy.online/app-change-password.php');
+      expect(headers['X-IRSPEEDY-Client'], 'windows-v1');
+      expect(headers['Content-Type'], 'application/x-www-form-urlencoded');
+      expect(Uri.splitQueryString(body!), {
+        'Action': 'ChangePassword', 'email': 'info@irspeedy.us', 'username': 'alice',
+        'password': 'p&+ ?d', 'newuser': 'alice', 'newpass': '012345',
+      });
+      return pending.future;
+    });
+    final first = client.changePassword(' alice ', 'p&+ ?d', '012345');
+    await expectLater(client.changePassword('alice', 'old', '12345'),
+        throwsA(isA<AccountException>()));
+    pending.complete(_response(200, {'st': true, 'code': 0}));
+    await first;
+    expect(sent, 1);
+  });
+
+  test('password change does not replay, trust text, or accept wrong types', () async {
+    for (final (status, st, code) in [
+      (200, 1, 0), (200, true, '0'), (200, true, 0.0), (409, false, 36),
+      (403, false, 32), (302, true, 0), (500, true, 0), (0, false, 0),
+    ]) {
+      var sent = 0;
+      final client = _client((uri, headers, body, timeout) async {
+        sent++;
+        if (status == 0) throw TimeoutException('12345');
+        return _response(status, {'st': st, 'code': code, 'msg': '12345'});
+      });
+      await expectLater(client.changePassword('a', 'old', '12345'),
+          throwsA(isA<AccountException>().having((e) => e.message, 'message', isNot(contains('12345')))));
+      expect(sent, 1);
+    }
+  });
+
+  test('invalid new password never leaves the device', () async {
+    var sent = false;
+    final client = _client((uri, headers, body, timeout) async {
+      sent = true;
+      return _response(200, {'st': true, 'code': 0});
+    });
+    for (final next in ['1234', '12345', '12 345', '۱۲۳۴۵', '12345\n']) {
+      await expectLater(client.changePassword('a', '12345', next),
+          throwsA(isA<AccountException>()));
+    }
+    expect(sent, false);
+  });
+
   test('installation IDs have Windows-compatible shape', () {
     final token = AccountClient.newDeviceToken();
     expect(token, matches(RegExp(r'^[A-F0-9]{32}$')));
@@ -71,6 +144,9 @@ void main() {
   });
 
   test('plain and URL-safe unpadded subscriptions keep signed query values', () {
+    // Pin validation is performed by the core. Preserve the signed URL bytes here.
+    const pinned = 'ssh://test@ssh.example:22?host_key=ssh-ed25519%20fixture';
+    expect(parseSubscription(pinned), [pinned]);
     const links = '\uFEFF# comment\r\n$_node#A\n$_node#B\nfoo://skip\nwg://wg.example:70';
     final encoded = base64Url.encode(utf8.encode(links)).replaceAll('=', '');
     for (final body in [links, encoded]) {

@@ -2,14 +2,19 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'policy.dart';
+
+class ProxyUnavailable implements Exception {}
+
 /// Only the macOS helpers interpret links. No command line or file contains them.
-List<int> encodePool(List<String> links) {
+List<int> encodePool(List<String> links, [Map<String, dynamic>? policy]) {
   if (links.isEmpty ||
       links.length > 512 ||
       links.any((s) => s.isEmpty || s.length > 262144 || s.contains('\n'))) {
     throw const FormatException('Invalid pool');
   }
-  final bytes = utf8.encode('${jsonEncode(links)}\n');
+  final body = policy == null ? links : {'links': links, 'policy': policy};
+  final bytes = utf8.encode('${jsonEncode(body)}\n');
   if (bytes.length > 8 * 1024 * 1024) {
     throw const FormatException('Invalid pool');
   }
@@ -24,7 +29,15 @@ class _Child {
         .transform(const Utf8Decoder(allowMalformed: true))
         .transform(const LineSplitter())
         .listen((line) {
-          if (!_first.isCompleted) _first.complete(line);
+          if (!_first.isCompleted) {
+            _first.complete(line);
+          } else {
+            final record = Traffic.parse(line);
+            if (record != null) {
+              traffic = record;
+              heartbeat.reset();
+            }
+          }
         }, onError: (_) => _eof(), onDone: _eof);
     unawaited(process.exitCode.then((_) {
       exited = true;
@@ -34,6 +47,8 @@ class _Child {
   }
 
   final Process process;
+  Traffic traffic = Traffic.zero;
+  final heartbeat = Stopwatch();
   final _first = Completer<String>();
   Future<int>? _closing;
   bool exited = false;
@@ -73,8 +88,11 @@ class ThroneCore {
   bool _active = false;
   Future<void>? _closing;
 
+  Traffic get traffic => _engine?.traffic ?? Traffic.zero;
+
   bool get connected =>
-      _active && _engine?.exited == false && _preferences?.exited == false;
+      _active && _engine?.exited == false && _preferences?.exited == false &&
+      _engine!.heartbeat.elapsed < const Duration(seconds: 25);
 
   Future<_Child> _spawn(String name, [List<String> args = const []]) async {
     if (!Platform.isMacOS) throw UnsupportedError('macOS required');
@@ -141,9 +159,9 @@ class ThroneCore {
     await Future.wait(pending.map((p) => p.close()));
   }
 
-  Future<void> connect(List<String> links) async {
+  Future<void> connect(List<String> links, Map<String, dynamic> policy) async {
     await disconnect();
-    final data = encodePool(links);
+    final data = encodePool(links, policy);
     final epoch = ++_sessionEpoch;
     final engine = await _spawn('ThroneCore');
     if (epoch != _sessionEpoch) {
@@ -167,8 +185,9 @@ class ThroneCore {
           epoch != _sessionEpoch ||
           engine.exited ||
           lease.exited) {
-        throw StateError('Unavailable');
+        throw ProxyUnavailable();
       }
+      engine.heartbeat.start();
       _active = true;
       unawaited(Future.any([engine.process.exitCode, lease.process.exitCode])
           .then((_) async {

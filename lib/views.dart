@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'account.dart';
 import 'catalog.dart';
 import 'connection.dart';
+import 'settings.dart';
 
 const blue = Color(0xff22439e);
 const navy = Color(0xff142347);
@@ -278,12 +279,14 @@ class Dashboard extends StatefulWidget {
     required this.notice,
     required this.onLogout,
     required this.onRefresh,
+    this.onMaintenance,
   });
   final AccountSession account;
   final Connection link;
   final bool busy;
   final String? notice;
   final VoidCallback onLogout;
+  final VoidCallback? onMaintenance;
   final Future<void> Function() onRefresh;
 
   @override
@@ -365,6 +368,15 @@ class _DashboardState extends State<Dashboard> {
     super.dispose();
   }
 
+  Future<void> _settings() async {
+    if (_loading || link.phase != Phase.idle) return;
+    final saved = await Navigator.push<bool>(context, MaterialPageRoute(
+      builder: (context) => NetworkSettings(link: link)));
+    if (saved == true && mounted && (link.preferences.requiresTunnel || link.sharing?.hotspot == true)) {
+      setState(() => _mode = Mode.tunnel);
+    }
+  }
+
   Widget _header() => Row(children: [
     Image.asset(_asset, height: 38, excludeFromSemantics: true),
     const SizedBox(width: 10),
@@ -374,6 +386,14 @@ class _DashboardState extends State<Dashboard> {
           .where((s) => s.isNotEmpty).join('  ·  '), maxLines: 1,
           overflow: TextOverflow.ellipsis, style: const TextStyle(color: _muted, fontSize: 12)),
     ])),
+    if (link.phase == Phase.idle) ...[
+      IconButton(tooltip: 'تنظیمات اتصال', onPressed: _loading ? null : _settings,
+        icon: const Icon(Icons.tune_rounded, size: 21, color: blue)),
+      IconButton(tooltip: 'حساب و به‌روزرسانی', onPressed: _loading ? null : widget.onMaintenance,
+        icon: const Icon(Icons.manage_accounts_outlined, size: 21, color: _muted)),
+    ] else if (link.phase == Phase.connected && link.sharing != null)
+      IconButton(tooltip: 'جزئیات اشتراک', onPressed: () => showSharing(context, link),
+        icon: const Icon(Icons.wifi_tethering, color: blue)),
     IconButton(tooltip: 'خروج از حساب', onPressed: widget.busy ? null : _logout,
         icon: const Icon(Icons.logout_rounded, size: 20, color: _muted)),
   ]);
@@ -522,7 +542,11 @@ class _DashboardState extends State<Dashboard> {
       ], _mode, (value) => setState(() => _mode = value)),
       Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Text(_mode == Mode.proxy
+        child: Text(link.sharing?.hotspot == true ? 'هات‌اسپات برای اتصال بعدی انتخاب شده است.'
+            : link.sharing != null ? 'اشتراک پروکسی برای اتصال بعدی روشن است.'
+            : link.preferences.gaming ? 'حالت بازی روشن است. بیشتر ارتباط‌ها مستقیم هستند.'
+            : link.preferences.split ? 'انتخاب برنامه‌ها روشن است. سایر برنامه‌های شناخته‌شده مستقیم وصل می‌شوند.'
+            : _mode == Mode.proxy
             ? 'فقط برنامه‌هایی که از پروکسی سیستم استفاده می‌کنند.'
             : 'برای اتصال در سراسر مک ممکن است اجازهٔ شما لازم باشد.',
             style: const TextStyle(color: _muted, fontSize: 12), textAlign: TextAlign.center),
@@ -545,7 +569,10 @@ class _DashboardState extends State<Dashboard> {
         .map((n) => n.toString().padLeft(2, '0')).join(':');
     final details = <(String, String, IconData)>[
       if (connected) ('مدت زمان اتصال', faDigits(time), Icons.schedule_outlined),
-      ('نوع اتصال', link.mode == Mode.tunnel ? 'اتصال کامل' : 'پروکسی سیستم',
+      if (connected) ('دریافت  /  ارسال', formatBytes(link.traffic.down) + '  /  ' +
+          formatBytes(link.traffic.up), Icons.swap_vert_rounded),
+      ('نوع اتصال', link.preferences.gaming ? 'بازی' : link.preferences.split ? 'برنامه‌های انتخابی'
+          : link.mode == Mode.tunnel ? 'اتصال کامل' : 'پروکسی سیستم',
           Icons.language_rounded),
       ('اعتبار باقی‌مانده', _validity(widget.account), Icons.shield_outlined),
     ];
@@ -572,7 +599,8 @@ class _DashboardState extends State<Dashboard> {
               color: Colors.white, size: 27)))),
         ]));
       })),
-      Text(connected ? 'متصل هستید' : stopping ? 'در حال قطع اتصال' : 'در حال اتصال',
+      Text(connected ? (link.traffic.failures > 0 ? 'در حال بررسی ارتباط' : 'متصل هستید')
+          : stopping ? 'در حال قطع اتصال' : link.phase == Phase.reconnecting ? 'در حال اتصال مجدد' : 'در حال اتصال',
           style: TextStyle(fontWeight: _bold, color: accent, fontSize: 18)),
       const SizedBox(height: 12),
       Container(
@@ -606,7 +634,11 @@ class _DashboardState extends State<Dashboard> {
             ])),
         ]),
       ),
-      const SizedBox(height: 18),
+      if (connected && link.sharing != null)
+        TextButton.icon(icon: const Icon(Icons.wifi_tethering, size: 18),
+          onPressed: () => showSharing(context, link), label: Text(link.sharing!.hotspot
+            ? 'بررسی ترافیک هات‌اسپات' : 'نمایش اطلاعات اشتراک پروکسی'))
+      else const SizedBox(height: 18),
       _Notice(widget.notice ?? link.message),
       _Action(stopping ? 'در حال قطع اتصال' : connected ? 'قطع اتصال' : 'لغو اتصال',
           Icons.power_settings_new_rounded, stopping ? null : link.stop,

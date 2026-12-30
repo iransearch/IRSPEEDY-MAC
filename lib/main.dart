@@ -8,10 +8,12 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'account.dart';
 import 'connection.dart';
+import 'maintenance.dart';
 import 'views.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  Maintenance.initialize();
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks(
         const ['Vazirmatn'], await rootBundle.loadString('branding/OFL.txt'));
@@ -163,6 +165,7 @@ class _HomeState extends State<Home> {
       }
       if (!live || id != generation) return;
       session = account;
+      connection.updateAccount(account);
       _schedule(account);
     } on AccountException catch (error) {
       notice = error.message;
@@ -170,6 +173,7 @@ class _HomeState extends State<Home> {
         try { await MacAccount.forget(); } catch (_) {}
       }
     } catch (_) {
+      unawaited(Maintenance.report(Fault.login));
       notice = 'ورود انجام نشد. دوباره تلاش کنید.';
     } finally {
       if (live && id == generation) setState(() => pending = false);
@@ -200,6 +204,7 @@ class _HomeState extends State<Home> {
         await connection.stop();
       }
       if (!live || generation != id) return;
+      connection.updateAccount(updated);
       _schedule(updated);
       setState(() { session = updated; notice = null; });
       retry = false;
@@ -219,6 +224,24 @@ class _HomeState extends State<Home> {
     }
   }
 
+  Future<void> _maintenance() async {
+    if (!live || pending || session == null) return;
+    final id = generation;
+    final saved = remember;
+    final next = await showMaintenance(context, onPassword: (oldPassword, newPassword) async {
+      if (!live || refreshing || pending || generation != id || oldPassword != password.text) {
+        throw const AccountException('رمز فعلی یا وضعیت حساب را بررسی کنید.');
+      }
+      await api!.changePassword(login.text.trim(), oldPassword, newPassword);
+    });
+    if (next == null || !live || id != generation) return;
+    await logout('درخواست تغییر رمز ثبت شد.');
+    if (!live || generation != id + 1 || session != null) return;
+    password.text = next;
+    remember = saved;
+    await signIn();
+  }
+
   Future<void> logout([String? reason]) async {
     if (!live || pending) return;
     generation++;
@@ -228,6 +251,8 @@ class _HomeState extends State<Home> {
     setState(() { pending = true; refreshing = false; });
     await connection.stop();
     await connection.catalog.clear();
+    connection.updateAccount(null);
+    if (live) Navigator.of(context).popUntil((route) => route.isFirst);
     try {
       await MacAccount.forget();
     } catch (_) {
@@ -262,5 +287,5 @@ class _HomeState extends State<Home> {
             message: notice ?? connection.message, remember: remember,
             onRemember: (v) => setState(() => remember = v), onLogin: signIn)
         : Dashboard(account: session!, link: connection, busy: pending, notice: notice,
-            onLogout: () => logout(), onRefresh: _validate);
+            onLogout: () => logout(), onRefresh: _validate, onMaintenance: _maintenance);
 }

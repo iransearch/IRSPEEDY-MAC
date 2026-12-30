@@ -26,9 +26,12 @@ sed -i '' -E 's/MACOSX_DEPLOYMENT_TARGET = [0-9.]+;/MACOSX_DEPLOYMENT_TARGET = 1
 for entitlements in DebugProfile Release; do
     /usr/libexec/PlistBuddy -c "Delete :com.apple.security.app-sandbox" "$runner/$entitlements.entitlements"
 done
+/usr/libexec/PlistBuddy -c 'Add :NSLocalNetworkUsageDescription string برای اشتراک‌گذاری اتصال با دستگاه‌های شبکهٔ محلی در صورت انتخاب شما.' "$runner/Info.plist"
 cp native/MainFlutterWindow.swift native/AppDelegate.swift "$runner/"
 printf '\n' >> "$runner/MainFlutterWindow.swift"
 cat native/Peer.swift >> "$runner/MainFlutterWindow.swift"
+printf '\n' >> "$runner/MainFlutterWindow.swift"
+cat native/Maintenance.swift >> "$runner/MainFlutterWindow.swift"
 xcrun swift ci/icon.swift branding/AppIcon.png "$work/square.png"
 for px in 16 32 64 128 256 512 1024; do
     sips -z "$px" "$px" "$work/square.png" \
