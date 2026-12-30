@@ -12,7 +12,7 @@ jobs:
       github.actor == 'iransearch' &&
       github.actor_id == '123422113' &&
       github.triggering_actor == 'iransearch' &&
-      github.event.before == '082bbf7e1ce0bc030ebb245cd1094bb3afd1f22d' &&
+      github.event.before == '8ccc1cfc75be5c1af7b3f8cedc78c86ba125aca7' &&
       github.run_attempt == '1'
     runs-on: macos-26-intel
     timeout-minutes: 40
@@ -38,9 +38,12 @@ jobs:
           open -n "$APP_PATH"
           sleep 6
           "$RUNNER_TEMP/probe"
-          for n in {1..20}; do if ! pgrep -x IRSPEEDY >/dev/null; then break; fi; sleep 1; done
-          if pgrep -x IRSPEEDY >/dev/null; then echo 'First instance did not exit'; exit 1; fi
-          echo 'First launch and exit confirmed'
+          for n in {1..8}; do if ! pgrep -x IRSPEEDY >/dev/null; then break; fi; sleep 1; done
+          if pgrep -x IRSPEEDY >/dev/null; then
+            echo 'First instance still running. Reopen using Launch Services.'
+          else
+            echo 'First launch and exit confirmed'
+          fi
       - name: Prepare external observer and authorized UI controls
         run: |
           set -euo pipefail

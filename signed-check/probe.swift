@@ -7,7 +7,18 @@ let bid = "com.irspeedy.client.mac"
 let path = ProcessInfo.processInfo.environment["APP_PATH"]!
 let app = NSRunningApplication.runningApplications(withBundleIdentifier:bid).first { $0.bundleURL?.path == path }
 guard let app = app else { info("Window probe: application not running"); exit(2) }
-defer { _ = app.terminate() }
+defer {
+    if app.isActive && CGPreflightPostEventAccess() {
+        for down in [true,false] {
+            if let e=CGEvent(keyboardEventSource:nil,virtualKey:12,keyDown:down) {
+                e.flags = .maskCommand
+                e.postToPid(app.processIdentifier)
+                Thread.sleep(forTimeInterval:0.1)
+            }
+        }
+        info("Requested Command-Q")
+    } else { info("Normal quit request accepted: \(app.terminate())") }
+}
 let ax = AXIsProcessTrusted()
 info("UI preflight: AX=\(ax) event=\(CGPreflightPostEventAccess()) capture=\(CGPreflightScreenCaptureAccess())")
 let initial = SCDynamicStoreCopyProxies(nil) as? [String:Any] ?? [:]
