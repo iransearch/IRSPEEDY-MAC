@@ -102,6 +102,48 @@ struct UpdateStage {
     }
 }
 
+// First launch from a disk image or Downloads. The caller cannot supply a
+// path. Unlike an update, installation must never replace a destination.
+enum MacInstallation {
+    static let directory = URL(fileURLWithPath: "/Applications", isDirectory: true)
+    static let target = directory.appendingPathComponent("IRSPEEDY.app", isDirectory: true)
+
+    static func installed(_ app: URL) -> Bool {
+        let bundle = app.standardizedFileURL.resolvingSymlinksInPath()
+        guard bundle.pathExtension == "app" else { return false }
+        let home = FileManager.default.homeDirectoryForCurrentUser.resolvingSymlinksInPath()
+        return [directory, home.appendingPathComponent("Applications", isDirectory: true)].contains {
+            bundle.path.hasPrefix($0.path + "/")
+        }
+    }
+
+    static func publish(_ copy: URL, to destination: URL) -> Bool {
+        renamex_np(copy.path, destination.path, UInt32(RENAME_EXCL)) == 0
+    }
+
+    // Validate the source, the private copy and the final launch target. Keep
+    // quarantine and Gatekeeper in effect and leave any existing app intact.
+    static func prepare() -> String? {
+        let source = Bundle.main.bundleURL
+        guard !installed(source), let version = MacUpdate.validApp(source) else { return "untrusted" }
+        var metadata = stat()
+        if lstat(target.path, &metadata) == 0 {
+            guard (metadata.st_mode & mode_t(S_IFMT)) == mode_t(S_IFDIR),
+                  let existing = MacUpdate.validApp(target) else { return "untrusted" }
+            return existing == version || existing.upgrades(version) ? nil : "conflict"
+        }
+        guard errno == ENOENT, let stage = UpdateStage(target, uuid: UUID()),
+              mkdir(stage.folder.path, 0o700) == 0 else { return "manual" }
+        defer { stage.clear() }
+        guard stage.privateFolder,
+              MacUpdate.invoke("/usr/bin/ditto", [source.path, stage.candidate.path]) != nil
+        else { return "manual" }
+        guard MacUpdate.validApp(stage.candidate) == version else { return "untrusted" }
+        guard publish(stage.candidate, to: target) else { return errno == EEXIST ? "conflict" : "manual" }
+        return MacUpdate.validApp(target) == version ? nil : "untrusted"
+    }
+}
+
 enum MacUpdate {
     static let identifier = "com.irspeedy.client.mac"
     static let limit = 512 * 1024 * 1024

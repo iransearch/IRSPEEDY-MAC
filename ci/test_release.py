@@ -1,4 +1,5 @@
 import os
+import plistlib
 import shutil
 import subprocess
 import tempfile
@@ -9,6 +10,17 @@ from version import parse, validate
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_tunnel_service_matches_packaged_daemon(self):
+        root = Path(__file__).resolve().parents[1]
+        native = root / "native"
+        label = "com.irspeedy.client.mac.tunnel"
+        plist = plistlib.loads((native / (label + ".plist")).read_bytes())
+        self.assertEqual(plist["Label"], label)
+        self.assertEqual(plist["MachServices"], {label: True})
+        self.assertEqual(plist["BundleProgram"], "Contents/Library/LaunchServices/" + label)
+        self.assertIn(f'let tunnelLabel = "{label}"', (native / "Peer.swift").read_text())
+        self.assertIn(plist["BundleProgram"].removeprefix("Contents/"), (root / "ci/inspect.sh").read_text())
+
     def test_initial_release_and_numeric_order(self):
         validate(parse("name: mac\nversion: 1.0.0+1\n"), None, [])
         validate(("1.0.10", "10"), "version: 1.0.9+9", ["v1.0.9", "other"])

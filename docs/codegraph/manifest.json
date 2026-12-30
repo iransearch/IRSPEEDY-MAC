@@ -8,7 +8,7 @@
     },
     {
       "path": "ci/bootstrap.sh",
-      "sha256": "d00fa0b665480a1bb3f77b662f0371b8837b11e1091805fda9d9fc05d33b9e0f",
+      "sha256": "f291d92b5813e86b543c8531898121e4cfb10594fda84ecc0627e3572e21668d",
       "symbols": []
     },
     {
@@ -101,42 +101,63 @@
     },
     {
       "path": "ci/test_release.py",
-      "sha256": "6464132ca522e24154a262e3b71cb80c978070e4b5cbb95d31cc14677e1effb4",
+      "sha256": "926d8acc9be6db84628154afdc141309bf9080a09f69de11001d300aa21917cf",
       "symbols": [
         {
-          "line": 11,
+          "line": 12,
           "kind": "class",
           "name": "ReleaseTests"
         },
         {
-          "line": 12,
+          "line": 13,
+          "kind": "function",
+          "name": "test_tunnel_service_matches_packaged_daemon"
+        },
+        {
+          "line": 24,
           "kind": "function",
           "name": "test_initial_release_and_numeric_order"
         },
         {
-          "line": 16,
+          "line": 28,
           "kind": "function",
           "name": "test_reject_reuse_and_downgrade"
         },
         {
-          "line": 23,
+          "line": 35,
           "kind": "function",
           "name": "test_invalid_version_not_passed_to_shell"
         },
         {
-          "line": 28,
+          "line": 40,
           "kind": "function",
           "name": "test_signing_requires_credentials"
         },
         {
-          "line": 36,
+          "line": 48,
           "kind": "function",
           "name": "test_api_config_rejected_without_logging_values"
         },
         {
-          "line": 54,
+          "line": 66,
           "kind": "function",
           "name": "test_identity_visible_to_codesign_and_search_list_restored"
+        }
+      ]
+    },
+    {
+      "path": "ci/test_tunnel_service.swift",
+      "sha256": "87a0587e9dcd2b9ffb70d9a1aeb7bd3f8d6e8ec44942613dd7013f993dc69eaf",
+      "symbols": [
+        {
+          "line": 4,
+          "kind": "func",
+          "name": "testRegistration"
+        },
+        {
+          "line": 13,
+          "kind": "func",
+          "name": "attempt"
         }
       ]
     },
@@ -1464,7 +1485,7 @@
     },
     {
       "path": "lib/connection.dart",
-      "sha256": "8fb2a55cae485ba7a75d24f4dc48d8398845add7cc8fcf68e2370273ed8bf36f",
+      "sha256": "86ece07224bc5ff3afcdebf5d243b05f84702f07650cbc57599af9f167d5efd1",
       "symbols": [
         {
           "line": 14,
@@ -1507,147 +1528,147 @@
           "name": "Connection"
         },
         {
-          "line": 74,
+          "line": 76,
           "kind": "get",
           "name": "automatic"
         },
         {
-          "line": 75,
+          "line": 77,
           "kind": "get",
           "name": "shareBusy"
         },
         {
-          "line": 84,
+          "line": 86,
           "kind": "function",
           "name": "stillAllowed"
         },
         {
-          "line": 93,
+          "line": 95,
           "kind": "function",
           "name": "setOnline"
         },
         {
-          "line": 109,
+          "line": 111,
           "kind": "function",
           "name": "saveUsage"
         },
         {
-          "line": 117,
+          "line": 119,
           "kind": "function",
           "name": "resetUsage"
         },
         {
-          "line": 142,
+          "line": 144,
           "kind": "function",
           "name": "_command"
         },
         {
-          "line": 150,
+          "line": 152,
           "kind": "function",
           "name": "locate"
         },
         {
-          "line": 167,
+          "line": 169,
           "kind": "function",
           "name": "checkServices"
         },
         {
-          "line": 185,
+          "line": 187,
           "kind": "function",
           "name": "toggleZone"
         },
         {
-          "line": 207,
+          "line": 215,
           "kind": "function",
           "name": "liveShare"
         },
         {
-          "line": 240,
+          "line": 248,
           "kind": "function",
           "name": "_update"
         },
         {
-          "line": 263,
+          "line": 271,
           "kind": "function",
           "name": "_notify"
         },
         {
-          "line": 267,
+          "line": 275,
           "kind": "function",
           "name": "recover"
         },
         {
-          "line": 286,
+          "line": 299,
           "kind": "function",
           "name": "configure"
         },
         {
-          "line": 298,
+          "line": 311,
           "kind": "function",
           "name": "updateAccount"
         },
         {
-          "line": 310,
+          "line": 323,
           "kind": "function",
           "name": "_health"
         },
         {
-          "line": 346,
+          "line": 359,
           "kind": "function",
           "name": "_lost"
         },
         {
-          "line": 364,
+          "line": 377,
           "kind": "function",
           "name": "_reconnect"
         },
         {
-          "line": 391,
+          "line": 404,
           "kind": "function",
           "name": "start"
         },
         {
-          "line": 420,
+          "line": 438,
           "kind": "function",
           "name": "_attempt"
         },
         {
-          "line": 479,
+          "line": 501,
           "kind": "function",
           "name": "_idle"
         },
         {
-          "line": 490,
+          "line": 512,
           "kind": "function",
           "name": "_release"
         },
         {
-          "line": 518,
+          "line": 540,
           "kind": "function",
           "name": "_cancelTimers"
         },
         {
-          "line": 525,
+          "line": 547,
           "kind": "function",
           "name": "stop"
         },
         {
-          "line": 535,
+          "line": 557,
           "kind": "function",
           "name": "_stop"
         },
         {
-          "line": 543,
+          "line": 565,
           "kind": "function",
           "name": "dispose"
         },
         {
-          "line": 552,
+          "line": 574,
           "kind": "class",
           "name": "SocketChanged"
         },
         {
-          "line": 556,
+          "line": 578,
           "kind": "class",
           "name": "QuotaExhausted"
         }
@@ -1914,7 +1935,7 @@
     },
     {
       "path": "lib/main.dart",
-      "sha256": "ec00aea1398d303df90bb6cbe19a8178322f611c842ad94844e0d724012bbbcb",
+      "sha256": "08b38c31b23c272bc55ab0a552491a4ad15ac0be92e9b13c4a44460373acf626",
       "symbols": [
         {
           "line": 15,
@@ -1982,47 +2003,47 @@
           "name": "_prepare"
         },
         {
-          "line": 155,
+          "line": 159,
           "kind": "function",
           "name": "_choose"
         },
         {
-          "line": 174,
+          "line": 178,
           "kind": "function",
           "name": "signIn"
         },
         {
-          "line": 229,
+          "line": 233,
           "kind": "function",
           "name": "_schedule"
         },
         {
-          "line": 239,
+          "line": 243,
           "kind": "function",
           "name": "_expire"
         },
         {
-          "line": 245,
+          "line": 249,
           "kind": "function",
           "name": "_validate"
         },
         {
-          "line": 281,
+          "line": 285,
           "kind": "function",
           "name": "_maintenance"
         },
         {
-          "line": 299,
+          "line": 303,
           "kind": "function",
           "name": "logout"
         },
         {
-          "line": 326,
+          "line": 330,
           "kind": "function",
           "name": "dispose"
         },
         {
-          "line": 342,
+          "line": 346,
           "kind": "function",
           "name": "build"
         }
@@ -2539,7 +2560,7 @@
     },
     {
       "path": "lib/views.dart",
-      "sha256": "4ac54439a05dd2e088cdffa079d1c88a4fd2a5b3d27dcbda144c2288d645e66b",
+      "sha256": "a07532e8847a423780983bc71114deccfdcc21863173d98be51b11dbd5d9e05b",
       "symbols": [
         {
           "line": 21,
@@ -2558,231 +2579,241 @@
         },
         {
           "line": 39,
+          "kind": "function",
+          "name": "offerInstallation"
+        },
+        {
+          "line": 100,
           "kind": "class",
           "name": "_Notice"
         },
         {
-          "line": 43,
+          "line": 104,
           "kind": "function",
           "name": "build"
         },
         {
-          "line": 49,
+          "line": 110,
           "kind": "class",
           "name": "_Orbits"
         },
         {
-          "line": 53,
+          "line": 114,
           "kind": "function",
           "name": "paint"
         },
         {
-          "line": 66,
+          "line": 127,
           "kind": "function",
           "name": "shouldRepaint"
         },
         {
-          "line": 69,
+          "line": 130,
           "kind": "class",
           "name": "LoginView"
         },
         {
-          "line": 79,
+          "line": 140,
           "kind": "function",
           "name": "createState"
         },
         {
-          "line": 82,
+          "line": 143,
           "kind": "class",
           "name": "_LoginViewState"
         },
         {
-          "line": 85,
+          "line": 146,
           "kind": "function",
           "name": "build"
         },
         {
-          "line": 148,
+          "line": 209,
           "kind": "class",
           "name": "_Segments"
         },
         {
-          "line": 154,
+          "line": 215,
           "kind": "function",
           "name": "build"
         },
         {
-          "line": 176,
+          "line": 237,
           "kind": "function",
           "name": "_validity"
         },
         {
-          "line": 186,
+          "line": 247,
           "kind": "class",
           "name": "Dashboard"
         },
         {
-          "line": 209,
+          "line": 270,
           "kind": "function",
           "name": "createState"
         },
         {
-          "line": 212,
+          "line": 273,
           "kind": "class",
           "name": "_DashboardState"
         },
         {
-          "line": 222,
+          "line": 283,
           "kind": "get",
           "name": "link"
         },
         {
-          "line": 223,
+          "line": 284,
           "kind": "get",
           "name": "catalog"
         },
         {
-          "line": 224,
+          "line": 285,
+          "kind": "get",
+          "name": "_working"
+        },
+        {
+          "line": 286,
           "kind": "get",
           "name": "_loading"
         },
         {
-          "line": 225,
+          "line": 287,
           "kind": "get",
           "name": "_hasHome"
         },
         {
-          "line": 226,
+          "line": 288,
           "kind": "get",
           "name": "_hasRegular"
         },
         {
-          "line": 227,
+          "line": 289,
           "kind": "get",
           "name": "_choices"
         },
         {
-          "line": 231,
+          "line": 293,
           "kind": "function",
           "name": "initState"
         },
         {
-          "line": 245,
+          "line": 307,
           "kind": "function",
           "name": "didUpdateWidget"
         },
         {
-          "line": 254,
+          "line": 316,
           "kind": "function",
           "name": "_networkChanged"
         },
         {
-          "line": 260,
+          "line": 322,
           "kind": "function",
           "name": "_scheduleCheck"
         },
         {
-          "line": 270,
+          "line": 332,
           "kind": "function",
           "name": "_refresh"
         },
         {
-          "line": 284,
+          "line": 346,
           "kind": "function",
           "name": "_logout"
         },
         {
-          "line": 292,
+          "line": 354,
           "kind": "function",
           "name": "dispose"
         },
         {
-          "line": 299,
+          "line": 361,
           "kind": "get",
           "name": "_picked"
         },
         {
-          "line": 301,
+          "line": 363,
           "kind": "function",
           "name": "_settings"
         },
         {
-          "line": 319,
+          "line": 381,
           "kind": "function",
           "name": "_chooseMode"
         },
         {
-          "line": 331,
+          "line": 393,
           "kind": "function",
           "name": "_connect"
         },
         {
-          "line": 342,
+          "line": 413,
           "kind": "function",
           "name": "_toolbar"
         },
         {
-          "line": 377,
+          "line": 448,
           "kind": "function",
           "name": "_usage"
         },
         {
-          "line": 412,
+          "line": 483,
           "kind": "function",
           "name": "_row"
         },
         {
-          "line": 451,
+          "line": 522,
           "kind": "function",
           "name": "_locations"
         },
         {
-          "line": 505,
+          "line": 576,
           "kind": "get",
           "name": "_hint"
         },
         {
-          "line": 517,
+          "line": 589,
           "kind": "function",
           "name": "_power"
         },
         {
-          "line": 566,
+          "line": 638,
           "kind": "function",
           "name": "_modes"
         },
         {
-          "line": 570,
+          "line": 642,
           "kind": "function",
           "name": "_ready"
         },
         {
-          "line": 599,
+          "line": 671,
           "kind": "function",
           "name": "_metric"
         },
         {
-          "line": 607,
+          "line": 679,
           "kind": "function",
           "name": "_timeZone"
         },
         {
-          "line": 618,
+          "line": 690,
           "kind": "function",
           "name": "_services"
         },
         {
-          "line": 646,
+          "line": 718,
           "kind": "function",
           "name": "_status"
         },
         {
-          "line": 716,
+          "line": 788,
           "kind": "function",
           "name": "_session"
         },
         {
-          "line": 722,
+          "line": 794,
           "kind": "function",
           "name": "build"
         }
@@ -2993,7 +3024,7 @@
     },
     {
       "path": "native/MainFlutterWindow.swift",
-      "sha256": "b12c1defe2a3b7c5967944ae3d8775c2a642378beab0315aafe1f8e65315c46d",
+      "sha256": "a9da57a0423ee265d0934ca921f02f6e61defa937c054850f451b5d5e9afa895",
       "symbols": [
         {
           "line": 10,
@@ -3006,42 +3037,57 @@
           "name": "MainFlutterWindow"
         },
         {
-          "line": 34,
+          "line": 36,
           "kind": "func",
           "name": "awakeFromNib"
         },
         {
-          "line": 57,
+          "line": 59,
           "kind": "func",
           "name": "windowShouldClose"
         },
         {
-          "line": 62,
+          "line": 64,
           "kind": "func",
           "name": "keychain"
         },
         {
-          "line": 98,
+          "line": 100,
+          "kind": "func",
+          "name": "installApplication"
+        },
+        {
+          "line": 116,
+          "kind": "func",
+          "name": "openInstalledApplication"
+        },
+        {
+          "line": 139,
           "kind": "func",
           "name": "handle"
         },
         {
-          "line": 232,
+          "line": 268,
           "kind": "func",
-          "name": "ensureService"
+          "name": "sendZone"
         },
         {
-          "line": 260,
+          "line": 284,
+          "kind": "func",
+          "name": "withService"
+        },
+        {
+          "line": 311,
           "kind": "func",
           "name": "invoke"
         },
         {
-          "line": 280,
+          "line": 331,
           "kind": "func",
           "name": "applicationPath"
         },
         {
-          "line": 288,
+          "line": 339,
           "kind": "func",
           "name": "applicationPaths"
         }
@@ -3195,8 +3241,29 @@
       ]
     },
     {
+      "path": "native/TunnelService.swift",
+      "sha256": "f2731de4f476addcef817b1dbebe4cd8084b8748f331e16b3e4980a022b33256",
+      "symbols": [
+        {
+          "line": 8,
+          "kind": "enum",
+          "name": "TunnelService"
+        },
+        {
+          "line": 9,
+          "kind": "enum",
+          "name": "Issue"
+        },
+        {
+          "line": 13,
+          "kind": "func",
+          "name": "prepare"
+        }
+      ]
+    },
+    {
       "path": "native/UpdateAgent.swift",
-      "sha256": "8f0b79f48d825af44aa9248cad51e15aa3b1d539338489b172ffd35fab8ebcc2",
+      "sha256": "1b19ca7587e392e9daa8cbff821b39ac8f22bf06e3f5c3f2b33f4997001cbfed",
       "symbols": [
         {
           "line": 8,
@@ -3237,7 +3304,7 @@
     },
     {
       "path": "native/UpdateKit.swift",
-      "sha256": "0ad344e4106b00d561685129edad982d7b78f22f91178ab47d44843e8ad2c465",
+      "sha256": "18eadab32d7b326a266bdcaced581e32a916f2ce353ec1843190bd4865c88532",
       "symbols": [
         {
           "line": 7,
@@ -3295,47 +3362,67 @@
           "name": "clear"
         },
         {
-          "line": 105,
+          "line": 107,
+          "kind": "enum",
+          "name": "MacInstallation"
+        },
+        {
+          "line": 111,
+          "kind": "func",
+          "name": "installed"
+        },
+        {
+          "line": 120,
+          "kind": "func",
+          "name": "publish"
+        },
+        {
+          "line": 126,
+          "kind": "func",
+          "name": "prepare"
+        },
+        {
+          "line": 147,
           "kind": "enum",
           "name": "MacUpdate"
         },
         {
-          "line": 109,
+          "line": 151,
           "kind": "func",
           "name": "trusted"
         },
         {
-          "line": 124,
+          "line": 166,
           "kind": "func",
           "name": "invoke"
         },
         {
-          "line": 165,
+          "line": 207,
           "kind": "func",
           "name": "gatekeeper"
         },
         {
-          "line": 172,
+          "line": 214,
           "kind": "func",
           "name": "validImage"
         },
         {
-          "line": 182,
+          "line": 224,
           "kind": "func",
           "name": "universal"
         },
         {
-          "line": 184,
+          "line": 226,
           "kind": "func",
           "name": "word"
         },
         {
-          "line": 195,
+          "line": 237,
           "kind": "func",
           "name": "validApp"
         },
         {
-          "line": 224,
+          "line": 266,
           "kind": "func",
           "name": "swap"
         }
@@ -3353,7 +3440,7 @@
     },
     {
       "path": "pubspec.yaml",
-      "sha256": "bb9d5b7adcf4c97bb3e33fff197d92bb2d548970513401296c5eee227c824a3a",
+      "sha256": "ade5c6d72af7bea7392563b9f38348655b9cf9074b63594e254d8701a466b8ca",
       "symbols": []
     },
     {
@@ -3411,7 +3498,7 @@
     },
     {
       "path": "test/connection_test.dart",
-      "sha256": "0ddd7f59136a26e63f4cc3e49f0f80356b0097c458c7b90cd86ad27c21fef545",
+      "sha256": "ea3b74d73e0df2884ac2850a030070b37b3ae21bcabc8294fe35d0a15d9b09c8",
       "symbols": [
         {
           "line": 8,
@@ -3523,55 +3610,55 @@
     },
     {
       "path": "test/views_test.dart",
-      "sha256": "28a98b2929e053eaf5243547fe04d3a516ac45f7d7a5c7808577986771778b3c",
+      "sha256": "edda692f9dd73e8d068947c2ffbe94d763ef6b11f0cfff10e20f962fcd08259d",
       "symbols": [
         {
-          "line": 10,
+          "line": 13,
           "kind": "class",
           "name": "_LocalCore"
         },
         {
-          "line": 15,
+          "line": 18,
           "kind": "function",
           "name": "test"
         },
         {
-          "line": 21,
+          "line": 24,
           "kind": "class",
           "name": "_LocalConnection"
         },
         {
-          "line": 23,
+          "line": 26,
           "kind": "get",
           "name": "calls"
         },
         {
-          "line": 26,
+          "line": 29,
           "kind": "function",
           "name": "start"
         },
         {
-          "line": 34,
+          "line": 37,
           "kind": "function",
           "name": "recover"
         },
         {
-          "line": 37,
+          "line": 40,
           "kind": "function",
           "name": "stop"
         },
         {
-          "line": 50,
+          "line": 53,
           "kind": "function",
           "name": "_app"
         },
         {
-          "line": 57,
+          "line": 60,
           "kind": "function",
           "name": "_size"
         },
         {
-          "line": 64,
+          "line": 67,
           "kind": "function",
           "name": "main"
         }
@@ -3579,7 +3666,7 @@
     },
     {
       "path": "tools/graph.py",
-      "sha256": "cc44f833135d380c4b31ef0fe27e2e15c38ea3157538378fe243b429c2150e5e",
+      "sha256": "c8713872388ae1e7f93ac7b05e5c60540c90f3e2b9846211e879502d58a097a6",
       "symbols": [
         {
           "line": 35,
@@ -3607,37 +3694,37 @@
           "name": "wiring"
         },
         {
-          "line": 162,
+          "line": 166,
           "kind": "function",
           "name": "generate"
         },
         {
-          "line": 191,
+          "line": 195,
           "kind": "function",
           "name": "records"
         },
         {
-          "line": 198,
+          "line": 202,
           "kind": "function",
           "name": "impact"
         },
         {
-          "line": 209,
+          "line": 213,
           "kind": "function",
           "name": "diagram"
         },
         {
-          "line": 223,
+          "line": 227,
           "kind": "function",
           "name": "overview"
         },
         {
-          "line": 241,
+          "line": 245,
           "kind": "function",
           "name": "write"
         },
         {
-          "line": 257,
+          "line": 261,
           "kind": "function",
           "name": "main"
         }
@@ -3666,7 +3753,7 @@
     },
     {
       "path": "tools/test_graph.py",
-      "sha256": "252952355675643f8407c5fb232f903ca88a8c7d138c807825e3648d356f8e50",
+      "sha256": "e28b674ce38bfce893f358b794f91ca82486c19144c8e21315ad457726d75aa1",
       "symbols": [
         {
           "line": 8,
@@ -3696,10 +3783,15 @@
         {
           "line": 51,
           "kind": "function",
+          "name": "test_window_installation_and_background_service"
+        },
+        {
+          "line": 61,
+          "kind": "function",
           "name": "test_stale_content_and_generated_exclusions"
         },
         {
-          "line": 62,
+          "line": 72,
           "kind": "function",
           "name": "test_broken_local_import_and_unknown_path"
         }
@@ -3850,43 +3942,61 @@
     },
     {
       "from": "ci/bootstrap.sh",
-      "line": 30,
+      "line": 11,
       "kind": "build",
-      "to": "native/AppDelegate.swift"
+      "to": "ci/test_tunnel_service.swift"
     },
     {
       "from": "ci/bootstrap.sh",
-      "line": 30,
+      "line": 11,
       "kind": "build",
-      "to": "native/MainFlutterWindow.swift"
+      "to": "native/TunnelService.swift"
     },
     {
       "from": "ci/bootstrap.sh",
       "line": 32,
       "kind": "build",
-      "to": "native/Peer.swift"
+      "to": "native/AppDelegate.swift"
+    },
+    {
+      "from": "ci/bootstrap.sh",
+      "line": 32,
+      "kind": "build",
+      "to": "native/MainFlutterWindow.swift"
     },
     {
       "from": "ci/bootstrap.sh",
       "line": 34,
       "kind": "build",
+      "to": "native/Peer.swift"
+    },
+    {
+      "from": "ci/bootstrap.sh",
+      "line": 36,
+      "kind": "build",
       "to": "native/Maintenance.swift"
     },
     {
       "from": "ci/bootstrap.sh",
-      "line": 35,
+      "line": 37,
       "kind": "build",
       "to": "native/Desktop.swift"
     },
     {
       "from": "ci/bootstrap.sh",
-      "line": 35,
+      "line": 37,
+      "kind": "build",
+      "to": "native/TunnelService.swift"
+    },
+    {
+      "from": "ci/bootstrap.sh",
+      "line": 37,
       "kind": "build",
       "to": "native/UpdateKit.swift"
     },
     {
       "from": "ci/bootstrap.sh",
-      "line": 39,
+      "line": 41,
       "kind": "build",
       "to": "ci/icon.swift"
     },
@@ -3976,9 +4086,27 @@
     },
     {
       "from": "ci/test_release.py",
-      "line": 8,
+      "line": 9,
       "kind": "import",
       "to": "ci/version.py"
+    },
+    {
+      "from": "ci/test_tunnel_service.swift",
+      "line": 13,
+      "kind": "call",
+      "to": "native/TunnelService.swift"
+    },
+    {
+      "from": "ci/test_tunnel_service.swift",
+      "line": 14,
+      "kind": "call",
+      "to": "native/TunnelService.swift"
+    },
+    {
+      "from": "ci/test_tunnel_service.swift",
+      "line": 37,
+      "kind": "call",
+      "to": "native/TunnelService.swift"
     },
     {
       "from": "core/build.sh",
@@ -4912,91 +5040,145 @@
     },
     {
       "from": "native/MainFlutterWindow.swift",
-      "line": 32,
+      "line": 34,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
     {
       "from": "native/MainFlutterWindow.swift",
-      "line": 32,
+      "line": 34,
       "kind": "service",
       "to": "native/com.irspeedy.client.mac.tunnel.plist"
     },
     {
       "from": "native/MainFlutterWindow.swift",
-      "line": 145,
+      "line": 102,
+      "kind": "call",
+      "to": "native/UpdateKit.swift"
+    },
+    {
+      "from": "native/MainFlutterWindow.swift",
+      "line": 105,
+      "kind": "call",
+      "to": "native/UpdateKit.swift"
+    },
+    {
+      "from": "native/MainFlutterWindow.swift",
+      "line": 117,
+      "kind": "call",
+      "to": "native/UpdateKit.swift"
+    },
+    {
+      "from": "native/MainFlutterWindow.swift",
+      "line": 144,
+      "kind": "call",
+      "to": "native/UpdateKit.swift"
+    },
+    {
+      "from": "native/MainFlutterWindow.swift",
+      "line": 148,
+      "kind": "call",
+      "to": "native/UpdateKit.swift"
+    },
+    {
+      "from": "native/MainFlutterWindow.swift",
+      "line": 192,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
     {
       "from": "native/MainFlutterWindow.swift",
-      "line": 153,
+      "line": 197,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
     {
       "from": "native/MainFlutterWindow.swift",
-      "line": 153,
+      "line": 197,
       "kind": "xpc",
       "to": "native/Daemon.swift"
     },
     {
       "from": "native/MainFlutterWindow.swift",
-      "line": 154,
+      "line": 198,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
     {
       "from": "native/MainFlutterWindow.swift",
-      "line": 177,
+      "line": 223,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
     {
       "from": "native/MainFlutterWindow.swift",
-      "line": 188,
+      "line": 235,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
     {
       "from": "native/MainFlutterWindow.swift",
-      "line": 189,
+      "line": 237,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
     {
       "from": "native/MainFlutterWindow.swift",
-      "line": 189,
+      "line": 237,
       "kind": "xpc",
       "to": "native/Daemon.swift"
     },
     {
       "from": "native/MainFlutterWindow.swift",
-      "line": 190,
+      "line": 238,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
     {
       "from": "native/MainFlutterWindow.swift",
-      "line": 216,
+      "line": 261,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
     {
       "from": "native/MainFlutterWindow.swift",
-      "line": 225,
+      "line": 279,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
     {
       "from": "native/MainFlutterWindow.swift",
-      "line": 262,
+      "line": 287,
+      "kind": "call",
+      "to": "native/UpdateKit.swift"
+    },
+    {
+      "from": "native/MainFlutterWindow.swift",
+      "line": 292,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
     {
       "from": "native/MainFlutterWindow.swift",
-      "line": 274,
+      "line": 293,
+      "kind": "peer",
+      "to": "native/Peer.swift"
+    },
+    {
+      "from": "native/MainFlutterWindow.swift",
+      "line": 299,
+      "kind": "call",
+      "to": "native/TunnelService.swift"
+    },
+    {
+      "from": "native/MainFlutterWindow.swift",
+      "line": 313,
+      "kind": "peer",
+      "to": "native/Peer.swift"
+    },
+    {
+      "from": "native/MainFlutterWindow.swift",
+      "line": 325,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
@@ -5007,20 +5189,62 @@
       "to": "native/Peer.swift"
     },
     {
+      "from": "native/UpdateAgent.swift",
+      "line": 106,
+      "kind": "call",
+      "to": "native/UpdateKit.swift"
+    },
+    {
+      "from": "native/UpdateAgent.swift",
+      "line": 108,
+      "kind": "call",
+      "to": "native/UpdateKit.swift"
+    },
+    {
+      "from": "native/UpdateAgent.swift",
+      "line": 109,
+      "kind": "call",
+      "to": "native/UpdateKit.swift"
+    },
+    {
+      "from": "native/UpdateAgent.swift",
+      "line": 141,
+      "kind": "call",
+      "to": "native/UpdateKit.swift"
+    },
+    {
+      "from": "native/UpdateAgent.swift",
+      "line": 142,
+      "kind": "call",
+      "to": "native/UpdateKit.swift"
+    },
+    {
+      "from": "native/UpdateAgent.swift",
+      "line": 143,
+      "kind": "call",
+      "to": "native/UpdateKit.swift"
+    },
+    {
+      "from": "native/UpdateAgent.swift",
+      "line": 144,
+      "kind": "call",
+      "to": "native/UpdateKit.swift"
+    },
+    {
       "from": "native/UpdateKit.swift",
-      "line": 112,
+      "line": 154,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
     {
       "from": "native/UpdateKit.swift",
-      "line": 201,
+      "line": 243,
       "kind": "executable",
       "to": "core/main.go"
     },
     {
       "from": "native/UpdateKit.swift",
-      "line": 202,
+      "line": 244,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
@@ -5224,31 +5448,31 @@
     },
     {
       "from": "test/views_test.dart",
-      "line": 4,
+      "line": 7,
       "kind": "import",
       "to": "lib/account.dart"
     },
     {
       "from": "test/views_test.dart",
-      "line": 5,
+      "line": 8,
       "kind": "import",
       "to": "lib/appearance.dart"
     },
     {
       "from": "test/views_test.dart",
-      "line": 6,
+      "line": 9,
       "kind": "import",
       "to": "lib/connection.dart"
     },
     {
       "from": "test/views_test.dart",
-      "line": 7,
+      "line": 10,
       "kind": "import",
       "to": "lib/core.dart"
     },
     {
       "from": "test/views_test.dart",
-      "line": 8,
+      "line": 11,
       "kind": "import",
       "to": "lib/views.dart"
     },
@@ -5294,29 +5518,35 @@
       "from": "ci/test_release.py",
       "line": 2,
       "kind": "import",
-      "to": "shutil"
+      "to": "plistlib"
     },
     {
       "from": "ci/test_release.py",
       "line": 3,
       "kind": "import",
-      "to": "subprocess"
+      "to": "shutil"
     },
     {
       "from": "ci/test_release.py",
       "line": 4,
       "kind": "import",
-      "to": "tempfile"
+      "to": "subprocess"
     },
     {
       "from": "ci/test_release.py",
       "line": 5,
       "kind": "import",
-      "to": "unittest"
+      "to": "tempfile"
     },
     {
       "from": "ci/test_release.py",
       "line": 6,
+      "kind": "import",
+      "to": "unittest"
+    },
+    {
+      "from": "ci/test_release.py",
+      "line": 7,
       "kind": "import",
       "to": "pathlib"
     },
@@ -6899,6 +7129,24 @@
       "to": "Security"
     },
     {
+      "from": "native/TunnelService.swift",
+      "line": 1,
+      "kind": "import",
+      "to": "Foundation"
+    },
+    {
+      "from": "native/TunnelService.swift",
+      "line": 2,
+      "kind": "import",
+      "to": "Darwin"
+    },
+    {
+      "from": "native/TunnelService.swift",
+      "line": 3,
+      "kind": "import",
+      "to": "ServiceManagement"
+    },
+    {
       "from": "native/UpdateAgent.swift",
       "line": 1,
       "kind": "import",
@@ -7166,17 +7414,29 @@
       "from": "test/views_test.dart",
       "line": 1,
       "kind": "import",
+      "to": "dart:async"
+    },
+    {
+      "from": "test/views_test.dart",
+      "line": 3,
+      "kind": "import",
       "to": "package:flutter/material.dart"
     },
     {
       "from": "test/views_test.dart",
-      "line": 2,
+      "line": 4,
+      "kind": "import",
+      "to": "package:flutter/services.dart"
+    },
+    {
+      "from": "test/views_test.dart",
+      "line": 5,
       "kind": "import",
       "to": "package:flutter_localizations/flutter_localizations.dart"
     },
     {
       "from": "test/views_test.dart",
-      "line": 3,
+      "line": 6,
       "kind": "import",
       "to": "package:flutter_test/flutter_test.dart"
     },

@@ -101,6 +101,13 @@ enum UpdateAgent {
     }
 
     private static func selfTest() -> Bool {
+        for path in ["/Volumes/IRSPEEDY/IRSPEEDY.app", NSHomeDirectory() + "/Downloads/IRSPEEDY.app",
+                     "/Applications-old/IRSPEEDY.app", "/private/tmp/AppTranslocation/X/d/IRSPEEDY.app"] {
+            if MacInstallation.installed(URL(fileURLWithPath: path)) { return false }
+        }
+        guard MacInstallation.installed(MacInstallation.target),
+              MacInstallation.installed(URL(fileURLWithPath: NSHomeDirectory() + "/Applications/IRSPEEDY.app"))
+        else { return false }
         let old = MacVersion(name: "1.2.9", build: 42)
         guard MacVersion(name: "1.2.10", build: 43).upgrades(old),
               !MacVersion(name: "1.2.10", build: 42).upgrades(old),
@@ -130,6 +137,11 @@ enum UpdateAgent {
             try fs.createDirectory(at: a, withIntermediateDirectories: false)
             try fs.createDirectory(at: b, withIntermediateDirectories: false)
             try Data([1]).write(to: a.appendingPathComponent(name))
+            let installed = folder.appendingPathComponent("installed")
+            guard !MacInstallation.publish(a, to: b), fs.fileExists(atPath: a.appendingPathComponent(name).path),
+                  MacInstallation.publish(b, to: installed),
+                  !MacInstallation.publish(a, to: installed),
+                  MacInstallation.publish(installed, to: b) else { return false }
             return MacUpdate.swap(a, b) && fs.fileExists(atPath: b.appendingPathComponent(name).path) &&
                 MacUpdate.swap(a, b) && fs.fileExists(atPath: a.appendingPathComponent(name).path)
         } catch { return false }

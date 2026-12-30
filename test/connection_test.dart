@@ -46,6 +46,48 @@ void main() {
     await link.start([pool], pool, Mode.tunnel);
     expect(link.phase, Phase.idle);
     expect(link.message, contains('تأیید'));
+    expect(link.needsInstallation, isFalse);
+    expect(link.message, isNot(contains('Applications')));
+  });
+
+  test('only a location failure asks to reopen the installed copy', () async {
+    for (final code in ['registration', 'incomplete', 'installation']) {
+      messenger.setMockMethodCallHandler(control, (call) async {
+        if (call.method == 'start') throw PlatformException(code: code, message: 'do not display');
+        return true;
+      });
+      await link.start([pool], pool, Mode.tunnel);
+      expect(link.phase, Phase.idle);
+      expect(link.active, isNull);
+      expect(link.needsInstallation, code == 'installation');
+      expect(link.message == Connection.installationMessage, code == 'installation');
+      expect(link.message, isNot(contains('do not display')));
+    }
+  });
+
+  test('a temporary launch cannot register either privileged mode', () async {
+    link.needsInstallation = true;
+    for (final mode in [Mode.tunnel, Mode.perApp]) {
+      await link.start([pool], pool, mode);
+      expect(link.phase, Phase.idle);
+      expect(link.message, Connection.installationMessage);
+    }
+    expect(calls, isEmpty);
+  });
+
+  test('a second attempt can connect after background approval', () async {
+    var starts = 0;
+    messenger.setMockMethodCallHandler(control, (call) async {
+      if (call.method == 'start' && ++starts == 1) throw PlatformException(code: 'approval');
+      return true;
+    });
+    await link.start([pool], pool, Mode.tunnel);
+    expect(link.phase, Phase.idle);
+    expect(starts, 1);
+    await link.start([pool], pool, Mode.tunnel);
+    expect(link.phase, Phase.connected);
+    expect(link.message, isNull);
+    expect(starts, 2);
   });
 
   test('late reply after cancellation cannot revive a tunnel', () async {

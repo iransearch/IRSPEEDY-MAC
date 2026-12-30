@@ -48,6 +48,16 @@ class GraphTests(unittest.TestCase):
         self.assertIn(("build", "core/proxy.m", 1), edges)
         self.assertIn("net", {ext["to"] for ext in model["external"]})
 
+    def test_window_installation_and_background_service(self):
+        self.put("native/MainFlutterWindow.swift", "MacInstallation.prepare()\nTunnelService.prepare()\n")
+        self.put("native/UpdateKit.swift", "enum MacInstallation {}")
+        self.put("native/TunnelService.swift", "enum TunnelService {}")
+        self.put("ci/test_tunnel_service.swift", "TunnelService.prepare()")
+        model = graph.generate(self.root)
+        self.assertEqual(graph.impact(model, "native/UpdateKit.swift"), ["native/MainFlutterWindow.swift"])
+        self.assertEqual(graph.impact(model, "native/TunnelService.swift"),
+                         ["ci/test_tunnel_service.swift", "native/MainFlutterWindow.swift"])
+
     def test_stale_content_and_generated_exclusions(self):
         original = graph.generate(self.root)
         graph.write(self.root, original)

@@ -137,6 +137,10 @@ class _HomeState extends State<Home> {
       appearance.value = ThemeMode.values.where((item) => item.name == mode).firstOrNull ?? ThemeMode.system;
     } catch (_) {}
     await connection.recover();
+    if (!mounted || ending) return;
+    // Let the installed copy handle sign-in when the user chooses to reopen.
+    if (connection.needsInstallation && await offerInstallation(context)) return;
+    if (!live) return;
     try {
       final saved = await MacAccount.read();
       if (saved != null && live) {

@@ -8,6 +8,8 @@ if [[ -e macos ]]; then
 fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+cat native/TunnelService.swift ci/test_tunnel_service.swift > "$work/service-check.swift"
+MACOSX_DEPLOYMENT_TARGET=13.0 xcrun swift "$work/service-check.swift"
 flutter create --no-pub --platforms=macos --org=com.irspeedy --project-name=irspeedy_mac "$work/irspeedy_mac"
 mac="$work/irspeedy_mac/macos"
 runner="$mac/Runner"
@@ -32,7 +34,7 @@ printf '\n' >> "$runner/MainFlutterWindow.swift"
 cat native/Peer.swift >> "$runner/MainFlutterWindow.swift"
 printf '\n' >> "$runner/MainFlutterWindow.swift"
 cat native/Maintenance.swift >> "$runner/MainFlutterWindow.swift"
-for source in native/UpdateKit.swift native/Desktop.swift; do
+for source in native/UpdateKit.swift native/Desktop.swift native/TunnelService.swift; do
     printf '\n' >> "$runner/MainFlutterWindow.swift"
     cat "$source" >> "$runner/MainFlutterWindow.swift"
 done

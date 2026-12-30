@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:irspeedy_mac/account.dart';
@@ -62,6 +65,87 @@ void _size(WidgetTester tester, Size size) {
 }
 
 void main() {
+  testWidgets('a temporary launch asks before connecting and leaves system proxy available', (tester) async {
+    _size(tester, const Size(420, 610));
+    final link = _LocalConnection()
+      ..needsInstallation = true
+      ..message = Connection.installationMessage;
+    addTearDown(link.dispose);
+    final methods = <String>[];
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(control, (call) async {
+      methods.add(call.method);
+      return call.method == 'installApplication' ? 'manual' : true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(control, null));
+    await tester.pumpWidget(_app(Dashboard(
+      account: AccountSession(username: 'demo', plan: 'PLUS+', pools: _pools),
+      link: link, busy: false, notice: null, onLogout: () {}, onRefresh: () async {},
+    )));
+    await tester.pumpAndSettle();
+    expect(find.text(Connection.installationMessage), findsOneWidget);
+    Future<void> tap(String label) async {
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+    await tap('اتصال');
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    await tap('فعلاً نه');
+    expect(methods, isEmpty);
+    expect(link.phase, Phase.idle);
+    await tap('اتصال');
+    await tap('نصب و اجرا');
+    expect(methods, ['installApplication']);
+    expect(link.phase, Phase.idle);
+    await tap('باز کردن Applications');
+    await tap('پروکسی سیستم');
+    expect(find.text(Connection.installationMessage), findsNothing);
+    await tap('اتصال');
+    expect(link.phase, Phase.connected);
+    expect(link.mode, Mode.proxy);
+    expect(methods, ['installApplication', 'openApplications']);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('installation is single-flight, rejects unsafe copies and only reports a verified launch', (tester) async {
+    _size(tester, const Size(420, 610));
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final calls = <MethodCall>[];
+    final pending = Completer<String>();
+    messenger.setMockMethodCallHandler(control, (call) async {
+      calls.add(call);
+      return calls.length == 1 ? await pending.future : 'opened';
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(control, null));
+    final results = <bool>[];
+    await tester.pumpWidget(_app(Builder(builder: (context) => Scaffold(body: TextButton(
+      onPressed: () async => results.add(await offerInstallation(context)), child: const Text('Open'),
+    )))));
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(calls, isEmpty);
+    await tester.tap(find.text('نصب و اجرا'));
+    await tester.pump();
+    expect(calls.single.method, 'installApplication');
+    expect(calls.single.arguments, isNull);
+    expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
+    pending.complete('untrusted');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('نسخهٔ رسمی'), findsOneWidget);
+    expect(find.text('باز کردن Applications'), findsNothing);
+    await tester.tap(find.text('بستن'));
+    await tester.pumpAndSettle();
+    expect(results, [false]);
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('نصب و اجرا'));
+    await tester.pumpAndSettle();
+    expect(results, [false, true]);
+    expect(calls, hasLength(2));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('login fits minimum window, keeps password private and submits', (tester) async {
     _size(tester, const Size(420, 610));
     final user = TextEditingController();

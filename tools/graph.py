@@ -142,6 +142,10 @@ def wiring(name, text, files, channels, go_functions):
                     if fnmatch.fnmatchcase(case, m[1] + "/test*.py"):
                         yield number, "test", case
         if name.endswith(".swift"):
+            for symbol, target in (("TunnelService", "native/TunnelService.swift"),
+                                   ("MacInstallation", "native/UpdateKit.swift")):
+                if target in files and re.search(r"\b" + symbol + r"\.", line):
+                    yield number, "call", target
             if re.search(r"\b(?:TunnelPeer|peerRequirement|tunnelLabel)\b", line):
                 yield number, "peer", "native/Peer.swift"
             if "NSXPCConnection(" in line and "tunnelLabel" in text:

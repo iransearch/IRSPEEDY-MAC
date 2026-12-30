@@ -29,7 +29,9 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
     private lazy var desktop = Desktop(self)
     private var stopping = false
     private let keychainQueue = DispatchQueue(label: "com.irspeedy.client.mac.keychain", qos: .userInitiated)
-    private let service = SMAppService.daemon(plistName: tunnelLabel + ".plist")
+    private var preparing: Task<Void, Never>?
+    private var installing = false
+    private lazy var service = SMAppService.daemon(plistName: tunnelLabel + ".plist")
 
     override func awakeFromNib() {
         let controller = FlutterViewController()
@@ -95,10 +97,55 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
         }
     }
 
+    private func installApplication(_ result: @escaping FlutterResult) {
+        guard !installing, preparing == nil, client == nil, clock == nil,
+              !MacInstallation.installed(Bundle.main.bundleURL) else { return result("manual") }
+        installing = true
+        DispatchQueue.global(qos: .userInitiated).async {
+            let failure = MacInstallation.prepare()
+            DispatchQueue.main.async {
+                if let failure {
+                    self.installing = false
+                    return result(failure)
+                }
+                self.openInstalledApplication(result)
+            }
+        }
+    }
+
+    private func openInstalledApplication(_ result: @escaping FlutterResult) {
+        let target = MacInstallation.target
+        let options = NSWorkspace.OpenConfiguration()
+        // Reopen a hidden installed window if one exists. Otherwise request
+        // a separate process so the DMG copy cannot be reactivated instead.
+        let running = NSRunningApplication.runningApplications(withBundleIdentifier: MacUpdate.identifier)
+        options.createsNewApplicationInstance = !running.contains {
+            !$0.isTerminated && $0.processIdentifier != getpid() && $0.bundleURL?.path == target.path
+        }
+        options.activates = true
+        NSWorkspace.shared.openApplication(at: target, configuration: options) { app, _ in
+            DispatchQueue.main.async {
+                guard let app, !app.isTerminated, app.processIdentifier != getpid(),
+                      app.bundleURL?.path == target.path else {
+                    self.installing = false
+                    return result("launchFailed")
+                }
+                result("opened")
+                NSApp.terminate(nil)
+            }
+        }
+    }
+
     private func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
         if let bridge, desktop.handle(call, result, bridge) { return }
         if Maintenance.handle(call, result) { return }
         switch call.method {
+        case "needsInstallation":
+            result(!MacInstallation.installed(Bundle.main.bundleURL))
+        case "installApplication":
+            installApplication(result)
+        case "openApplications":
+            result(NSWorkspace.shared.open(MacInstallation.directory))
         case "preferences":
             result(UserDefaults.standard.string(forKey: "routePreferences.v1"))
         case "savePreferences":
@@ -146,26 +193,25 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
             guard let request = try? JSONDecoder().decode(SessionRequest.self, from: data),
                   (request.policy.apps ?? []).allSatisfy({ selectedPath(URL(fileURLWithPath: $0)) == $0 })
             else { return result(FlutterError(code: "apps", message: nil, details: nil)) }
-            guard ensureService() else {
-                return result(FlutterError(code: service.status == .requiresApproval ? "approval" : "installation",
-                                           message: nil, details: nil))
-            }
-            let link = NSXPCConnection(machServiceName: tunnelLabel, options: .privileged)
-            link.remoteObjectInterface = NSXPCInterface(with: TunnelPeer.self)
-            link.setCodeSigningRequirement(requirement)
-            link.invalidationHandler = { [weak self, weak link] in
-                DispatchQueue.main.async {
-                    guard let self, let link, self.client === link else { return }
-                    self.client = nil
-                    self.stopping = false
+            withService(result) { [self] in
+                let link = NSXPCConnection(machServiceName: tunnelLabel, options: .privileged)
+                link.remoteObjectInterface = NSXPCInterface(with: TunnelPeer.self)
+                link.setCodeSigningRequirement(requirement)
+                link.invalidationHandler = { [weak self, weak link] in
+                    DispatchQueue.main.async {
+                        guard let self, let link, self.client === link else { return }
+                        self.client = nil
+                        self.stopping = false
+                    }
+                }
+                client = link
+                link.resume()
+                invoke(link, result, close: false, start: true) { peer, callback in
+                    peer.start(data, reply: callback)
                 }
             }
-            client = link
-            link.resume()
-            invoke(link, result, close: false, start: true) { peer, callback in
-                peer.start(data, reply: callback)
-            }
         case "stop":
+            preparing?.cancel()
             guard let link = client else { return result(true) }
             stopping = true
             invoke(link, result, close: true) { peer, callback in peer.stop(callback) }
@@ -179,13 +225,15 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
             peer.command(line, reply: reply.receive)
         case "timeZone":
             guard let zone = call.arguments as? String else { return result(false) }
-            if zone.isEmpty && clock == nil {
+            if clock != nil { return sendZone(zone, result) }
+            if zone.isEmpty {
+                preparing?.cancel()
                 let clean = !clockInterrupted
                 clockInterrupted = false
                 return result(clean)
             }
-            if clock == nil {
-                guard let rule = peerRequirement(tunnelLabel), ensureService() else { return result(false) }
+            guard let rule = peerRequirement(tunnelLabel) else { return result(false) }
+            withService(result) { [self] in
                 let link = NSXPCConnection(machServiceName: tunnelLabel, options: .privileged)
                 link.remoteObjectInterface = NSXPCInterface(with: TunnelPeer.self)
                 link.setCodeSigningRequirement(rule)
@@ -202,20 +250,8 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
                 clockInterrupted = false
                 clock = link
                 link.resume()
+                sendZone(zone, result)
             }
-            guard let link = clock else { return result(false) }
-            let reply = TunnelResponse<Bool> { [weak self] value in
-                guard let self, self.clock === link else { return result(false) }
-                if zone.isEmpty || !value {
-                    self.clock = nil
-                    link.invalidate()
-                }
-                result(value)
-            }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 12) { reply.receive(false) }
-            guard let peer = link.remoteObjectProxyWithErrorHandler({ _ in reply.receive(false) }) as? TunnelPeer
-            else { return reply.receive(false) }
-            peer.timeZone(zone, reply: reply.receive)
         case "traffic":
             guard let link = client else { return result("") }
             let response = TunnelResponse<String> { [weak self] value in
@@ -229,32 +265,47 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
         }
     }
 
-    private func ensureService() -> Bool {
-            do {
-                // Reload an earlier daemon once when its XPC contract changes.
-                // Upgrade on the first explicit tunnel start, respecting denial.
-                let defaults = UserDefaults.standard
-                let serviceVersion = "irspeedyServiceProtocol"
-                if service.status == .enabled && defaults.integer(forKey: serviceVersion) < 3 {
-                    try service.unregister()
-                }
-                if service.status == .notRegistered { try service.register() }
-                defaults.set(3, forKey: serviceVersion)
-                guard service.status == .enabled else {
-                    guard service.status == .requiresApproval else {
-                        return false
-                    }
-                    SMAppService.openSystemSettingsLoginItems()
-                    return false
-                }
-            } catch {
-                if service.status == .requiresApproval {
-                    SMAppService.openSystemSettingsLoginItems()
-                    return false
-                }
-                return false
+    private func sendZone(_ zone: String, _ result: @escaping FlutterResult) {
+        guard let link = clock else { return result(false) }
+        let reply = TunnelResponse<Bool> { [weak self] value in
+            guard let self, self.clock === link else { return result(false) }
+            if zone.isEmpty || !value {
+                self.clock = nil
+                link.invalidate()
             }
-        return true
+            result(value)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 12) { reply.receive(false) }
+        guard let peer = link.remoteObjectProxyWithErrorHandler({ _ in reply.receive(false) }) as? TunnelPeer
+        else { return reply.receive(false) }
+        peer.timeZone(zone, reply: reply.receive)
+    }
+
+    private func withService(_ result: @escaping FlutterResult, run: @escaping () -> Void) {
+        guard !installing, preparing == nil else { return result(false) }
+        let bundle = Bundle.main.bundleURL
+        guard MacInstallation.installed(bundle) else {
+            return result(FlutterError(code: "installation", message: nil, details: nil))
+        }
+        let library = bundle.appendingPathComponent("Contents/Library")
+        let fs = FileManager.default
+        guard fs.isReadableFile(atPath: library.appendingPathComponent("LaunchDaemons/\(tunnelLabel).plist").path),
+              fs.isExecutableFile(atPath: library.appendingPathComponent("LaunchServices/\(tunnelLabel)").path)
+        else { return result(FlutterError(code: "incomplete", message: nil, details: nil)) }
+
+        preparing = Task { @MainActor [self] in
+            defer { preparing = nil }
+            guard !Task.isCancelled else { return result(false) }
+            let issue = await TunnelService.prepare(status: { self.service.status },
+                register: { try self.service.register() },
+                unregister: { try await self.service.unregister() })
+            guard !Task.isCancelled else { return result(false) }
+            if let issue {
+                if issue == .approval { SMAppService.openSystemSettingsLoginItems() }
+                return result(FlutterError(code: issue.rawValue, message: nil, details: nil))
+            }
+            run()
+        }
     }
 
     private func invoke(_ link: NSXPCConnection, _ result: @escaping FlutterResult,

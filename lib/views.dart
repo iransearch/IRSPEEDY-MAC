@@ -36,6 +36,67 @@ Future<bool> confirm(BuildContext context, String title, String body, String act
   ) ?? false;
 }
 
+Future<bool> offerInstallation(BuildContext context) async {
+  var busy = false;
+  String? outcome;
+  return await showDialog<bool>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => StatefulBuilder(builder: (dialog, refresh) {
+      final finder = const {'manual', 'conflict', 'launchFailed'}.contains(outcome);
+      Future<void> proceed() async {
+        if (busy) return;
+        refresh(() => busy = true);
+        String? reply;
+        try {
+          if (finder) {
+            if (await control.invokeMethod<bool>('openApplications') == true) reply = 'finder';
+          } else {
+            reply = await control.invokeMethod<String>('installApplication');
+          }
+        } catch (_) {}
+        if (!dialog.mounted || ModalRoute.of(dialog)?.isCurrent != true) return;
+        if (reply == 'opened' || reply == 'finder') {
+          Navigator.pop(dialog, reply == 'opened');
+          return;
+        }
+        refresh(() {
+          busy = false;
+          outcome = finder ? 'finderFailed' : reply ?? 'failed';
+        });
+      }
+
+      final message = switch (outcome) {
+        null => 'برای اتصال کامل یا اتصال برنامه‌های انتخابی، IRSPEEDY را در Applications نصب کنید. '
+            'نسخهٔ نصب‌شده باز می‌شود و ممکن است لازم باشد دوباره وارد حساب شوید.\n\n'
+            'بدون نصب هم می‌توانید از پروکسی سیستم استفاده کنید.',
+        'manual' => 'در Finder برنامهٔ IRSPEEDY را به پوشهٔ Applications بکشید و از همان‌جا باز کنید.',
+        'conflict' => 'در Applications فایلی با همین نام وجود دارد. پیش از جایگزینی، آن را در Finder بررسی کنید.',
+        'launchFailed' => 'نسخهٔ نصب‌شده باز نشد. IRSPEEDY را از پوشهٔ Applications باز کنید.',
+        'untrusted' => 'اصالت برنامه تأیید نشد. نسخهٔ رسمی IRSPEEDY را دوباره دانلود کنید.',
+        'finderFailed' => 'پوشهٔ Applications را در Finder باز کنید و نصب را از آنجا ادامه دهید.',
+        _ => 'نصب انجام نشد. دوباره تلاش کنید.',
+      };
+      return PopScope<bool>(
+        canPop: !busy,
+        child: AlertDialog(
+          scrollable: true,
+          icon: const Icon(Icons.install_desktop_rounded),
+          title: const Text('نصب IRSPEEDY', style: TextStyle(fontWeight: _bold, fontSize: 18)),
+          content: Semantics(liveRegion: true, child: Text(message)),
+          actions: [
+            TextButton(onPressed: busy ? null : () => Navigator.pop(dialog, false),
+                child: Text(outcome == null ? 'فعلاً نه' : 'بستن')),
+            if (outcome != 'untrusted' && outcome != 'finderFailed')
+              FilledButton(onPressed: busy ? null : proceed,
+                  child: Text(busy ? 'لطفاً صبر کنید…' : finder ? 'باز کردن Applications' : 'نصب و اجرا')),
+          ],
+        ),
+      );
+    }),
+  ) ?? false;
+}
+
 class _Notice extends StatelessWidget {
   const _Notice(this.text);
   final String? text;
@@ -212,7 +273,7 @@ class Dashboard extends StatefulWidget {
 class _DashboardState extends State<Dashboard> {
   final _query = TextEditingController();
   bool _residential = false;
-  bool _refreshing = false, _reserving = false;
+  bool _refreshing = false, _reserving = false, _promptingInstall = false;
   late bool _online;
   String? _selected;
   int _revision = 0;
@@ -221,7 +282,8 @@ class _DashboardState extends State<Dashboard> {
 
   Connection get link => widget.link;
   ServerCatalog get catalog => link.catalog;
-  bool get _loading => widget.busy || _refreshing || _reserving || Maintenance.updates.installing;
+  bool get _working => widget.busy || _refreshing || _reserving || Maintenance.updates.installing;
+  bool get _loading => _working || _promptingInstall;
   bool get _hasHome => widget.account.pools.any((p) => p.residential);
   bool get _hasRegular => widget.account.pools.any((p) => !p.residential);
   List<ServerPool> get _choices =>
@@ -330,6 +392,15 @@ class _DashboardState extends State<Dashboard> {
 
   Future<void> _connect() async {
     if (_loading || widget.account.expired || !link.online || link.phase != Phase.idle) return;
+    if (_mode != Mode.proxy && link.needsInstallation) {
+      setState(() => _promptingInstall = true);
+      try {
+        await offerInstallation(context);
+      } finally {
+        if (mounted) setState(() => _promptingInstall = false);
+      }
+      return;
+    }
     if (_residential) {
       setState(() => _reserving = true);
       try { await widget.onUsage?.call(); }
@@ -492,7 +563,7 @@ class _DashboardState extends State<Dashboard> {
           icon: const Icon(Icons.refresh_rounded, size: 20)),
       ]),
       const SizedBox(height: 7),
-      if (catalog.busy || _loading) const LinearProgressIndicator(minHeight: 2)
+      if (catalog.busy || _working) const LinearProgressIndicator(minHeight: 2)
       else const SizedBox(height: 2),
       const SizedBox(height: 3),
       if (query.isEmpty && !_residential) _row(null, locked: locked),
@@ -505,6 +576,7 @@ class _DashboardState extends State<Dashboard> {
   String get _hint {
     if (!link.online) return 'در انتظار اینترنت';
     if (_residential && _picked == null) return 'یکی از موقعیت‌های خانگی را انتخاب کنید.';
+    if (_mode != Mode.proxy && link.needsInstallation) return Connection.installationMessage;
     if (link.sharing?.hotspot == true) return 'هات‌اسپات برای اتصال بعدی انتخاب شده است.';
     if (link.sharing != null) return 'اشتراک پروکسی برای اتصال بعدی روشن است.';
     if (_mode == Mode.perApp) return 'فقط برنامه‌های انتخابی و ارتباط‌های ناشناس از اتصال امن استفاده می‌کنند.';
@@ -591,7 +663,7 @@ class _DashboardState extends State<Dashboard> {
       if (_mode == Mode.perApp || (wide && link.preferences.split))
         TextButton(onPressed: () => _settings(applications: true),
           child: Text('ویرایش برنامه‌ها  ·  ' + faDigits(link.preferences.apps.length))),
-      _Notice(link.message ?? widget.notice),
+      _Notice(link.message == Connection.installationMessage ? widget.notice : link.message ?? widget.notice),
       if (!wide) ...[const SizedBox(height: 9), _power(wide: false)],
     ]);
   }

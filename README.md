@@ -6,8 +6,13 @@ for the independently executed Throne 1.5.0 core adaptation.
 
 ## Installation
 
-Open the signed DMG and drag IRSPEEDY into Applications. Sign in with an
-IRSPEEDY account. Choose a country or smart selection. Password storage in
+Open the signed DMG and drag IRSPEEDY into Applications. If you launch from
+the image or Downloads, choose **نصب و اجرا** to copy and open the verified
+app in Applications. An existing app is never overwritten. For manual
+installation, quit the temporary copy with Command-Q and open the installed
+one. You can postpone installation to use system proxy mode.
+
+Sign in with an IRSPEEDY account. Choose a country or smart selection. Password storage in
 the macOS Keychain is opt-in. The account is rechecked every 30 minutes.
 
 - Full tunnel registers a signed background daemon on first use. Approve

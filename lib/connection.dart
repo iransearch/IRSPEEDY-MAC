@@ -55,6 +55,8 @@ class Connection extends ChangeNotifier {
   Phase phase = Phase.idle;
   ServerPool? active;
   String? message;
+  static const installationMessage = 'برای این اتصال، IRSPEEDY را از پوشهٔ Applications باز کنید.';
+  bool needsInstallation = false;
   RoutePreferences preferences = const RoutePreferences();
   Sharing? sharing;
   Traffic traffic = Traffic.zero;
@@ -194,8 +196,14 @@ class Connection extends ChangeNotifier {
       if (ok != true) throw StateError('denied');
       zoneChanged = !restore;
       message = null;
-    } catch (_) {
-      if (id == _revision) message = 'تغییر منطقهٔ زمانی انجام نشد. مجوز و تنظیمات ساعت مک را بررسی کنید.';
+    } catch (error) {
+      if (id == _revision) {
+        message = switch (error) {
+          PlatformException(code: 'installation') => 'برای تغییر ساعت، IRSPEEDY را از پوشهٔ Applications باز کنید.',
+          PlatformException(code: 'approval') => 'در تنظیمات مک، فعالیت IRSPEEDY در پس‌زمینه را تأیید کنید.',
+          _ => 'تغییر منطقهٔ زمانی انجام نشد. مجوز و تنظیمات ساعت مک را بررسی کنید.',
+        };
+      }
     } finally {
       if (id == _revision) {
         zoneBusy = false;
@@ -265,6 +273,11 @@ class Connection extends ChangeNotifier {
   }
 
   Future<void> recover() async {
+    try {
+      needsInstallation = await control.invokeMethod<bool>('needsInstallation') == true;
+    } catch (_) {
+      // The native service also checks the running bundle before registration.
+    }
     try {
       final stored = await control.invokeMethod<String>('preferences');
       if (stored != null) preferences = RoutePreferences.parse(stored);
@@ -390,6 +403,11 @@ class Connection extends ChangeNotifier {
 
   Future<void> start(List<ServerPool> choices, ServerPool? manual, Mode selected) {
     if (phase != Phase.idle || choices.isEmpty || _disposed) return Future.value();
+    if (needsInstallation && selected != Mode.proxy) {
+      message = installationMessage;
+      _notify();
+      return Future.value();
+    }
     if (!online || manual?.quotaExhausted == true || (manual == null && choices.any((p) => p.residential))) {
       message = !online ? 'در انتظار اینترنت' : manual == null ? 'یک موقعیت خانگی انتخاب کنید.' : 'حجم آی‌پی خانگی تمام شده است.';
       _notify();
@@ -456,12 +474,16 @@ class Connection extends ChangeNotifier {
       return true;
     } catch (error) {
       if (id != _revision) return true;
+      if (error is PlatformException && error.code == 'installation') needsInstallation = true;
       final reason = switch (error) {
         PlatformException(code: 'apps') => 'یک برنامه جابه‌جا یا حذف شده است. فهرست برنامه‌ها را دوباره انتخاب کنید.',
         PlatformException(code: 'approval') =>
-          'در تنظیمات مک، فعالیت IRSPEEDY در پس‌زمینه را تأیید کنید و دوباره وصل شوید.',
-        PlatformException(code: 'installation') =>
-          'برنامه را به پوشهٔ Applications منتقل کنید و مجوز اجرا را بررسی کنید.',
+          'در تنظیمات مک، اجازهٔ فعالیت IRSPEEDY در پس‌زمینه را تأیید کنید و دوباره وصل شوید.',
+        PlatformException(code: 'installation') => installationMessage,
+        PlatformException(code: 'registration') =>
+          'مک نتوانست اتصال را فعال کند. برنامه را کامل ببندید و دوباره باز کنید.',
+        PlatformException(code: 'incomplete') =>
+          'فایل‌های برنامه کامل نیستند. نسخهٔ رسمی را دوباره نصب کنید.',
         QuotaExhausted() => 'حجم آی‌پی خانگی تمام شده است.',
         SocketChanged() => 'شبکهٔ انتخاب‌شده در دسترس نیست. اشتراک را دوباره تنظیم کنید.',
         ProxyUnavailable() => 'مجوز شبکه و تنظیمات پروکسی قبلی را بررسی کنید.',
