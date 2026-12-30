@@ -8,7 +8,7 @@
     },
     {
       "path": "ci/bootstrap.sh",
-      "sha256": "f291d92b5813e86b543c8531898121e4cfb10594fda84ecc0627e3572e21668d",
+      "sha256": "59183000232be9dc36b58009bc9ab35776f4417f5407c3d59462c524cf2685b7",
       "symbols": []
     },
     {
@@ -173,7 +173,7 @@
     },
     {
       "path": "ci/test_tunnel_service.swift",
-      "sha256": "87a0587e9dcd2b9ffb70d9a1aeb7bd3f8d6e8ec44942613dd7013f993dc69eaf",
+      "sha256": "a1b8bb52a23f735392c7c9ed721bf0f0b2cc175949591b2011925009de3b7e5b",
       "symbols": [
         {
           "line": 4,
@@ -225,6 +225,17 @@
       ]
     },
     {
+      "path": "core/adapt_pool.py",
+      "sha256": "876f3f35fe00566b8abad27dbaffc81597a4ce87ec6334b7a4068883c9f41bd9",
+      "symbols": [
+        {
+          "line": 7,
+          "kind": "function",
+          "name": "adapt"
+        }
+      ]
+    },
+    {
       "path": "core/app_usage.go",
       "sha256": "819408e851459a45c074141d67c43c4196f3058a2180ca9fa2f7d36dd67d4577",
       "symbols": [
@@ -262,7 +273,7 @@
     },
     {
       "path": "core/build.sh",
-      "sha256": "07e0a9ca0b5deafbe62956ecd182c9c56a479cc360f05ee495c7f44551364e07",
+      "sha256": "bef97e8eb7fd8fbaa222a309e18d5e16ea59544d3f20253a512b7acab54d2572",
       "symbols": []
     },
     {
@@ -354,6 +365,78 @@
           "line": 125,
           "kind": "func",
           "name": "TestAppTotalsBoundedPrivateAndConcurrent"
+        }
+      ]
+    },
+    {
+      "path": "core/latency.go",
+      "sha256": "a19bb312b1381dbbe088063bd02b2632caf182e225dcb44dee9288180b1461de",
+      "symbols": [
+        {
+          "line": 14,
+          "kind": "const",
+          "name": "probeURL"
+        },
+        {
+          "line": 15,
+          "kind": "const",
+          "name": "backupURL"
+        },
+        {
+          "line": 17,
+          "kind": "var",
+          "name": "errNoLatency"
+        },
+        {
+          "line": 21,
+          "kind": "func",
+          "name": "measureRoutes"
+        },
+        {
+          "line": 64,
+          "kind": "func",
+          "name": "measure204"
+        }
+      ]
+    },
+    {
+      "path": "core/latency_test.go",
+      "sha256": "b4910c04345440f45a8d7101286f44b8a07c1bbf79ba8a23e9b804beb52992d5",
+      "symbols": [
+        {
+          "line": 16,
+          "kind": "func",
+          "name": "TestMeasureRoutesThroughTLS"
+        },
+        {
+          "line": 51,
+          "kind": "type",
+          "name": "latencyTransport"
+        },
+        {
+          "line": 53,
+          "kind": "func",
+          "name": "RoundTrip"
+        },
+        {
+          "line": 55,
+          "kind": "func",
+          "name": "TestMeasureRoutesOnlyTrustsSameWarmConnection"
+        },
+        {
+          "line": 96,
+          "kind": "func",
+          "name": "TestMeasureRoutesLimitsDestinationsAndTime"
+        },
+        {
+          "line": 126,
+          "kind": "func",
+          "name": "TestMeasureRoutesCancellation"
+        },
+        {
+          "line": 142,
+          "kind": "func",
+          "name": "TestMeasureRoutesRejectsUnsafeTargets"
         }
       ]
     },
@@ -456,7 +539,7 @@
     },
     {
       "path": "core/main.go",
-      "sha256": "bb2298c1a3f1234b1597e99a60039f70d3fc252a59bd88b0ca079715ff53b28e",
+      "sha256": "c0966c9af8bf4526a3dbb83832d1c8692696819f1dcee14cbca5cf42a087f76c",
       "symbols": [
         {
           "line": 30,
@@ -469,42 +552,52 @@
           "name": "loopback"
         },
         {
-          "line": 33,
-          "kind": "const",
-          "name": "probeURL"
-        },
-        {
-          "line": 35,
+          "line": 34,
           "kind": "var",
           "name": "failed"
         },
         {
+          "line": 35,
+          "kind": "var",
+          "name": "errNoInterface"
+        },
+        {
           "line": 39,
+          "kind": "func",
+          "name": "routePool"
+        },
+        {
+          "line": 55,
+          "kind": "func",
+          "name": "waitForNetwork"
+        },
+        {
+          "line": 75,
           "kind": "type",
           "name": "reservations"
         },
         {
-          "line": 41,
+          "line": 77,
           "kind": "func",
           "name": "allocate"
         },
         {
-          "line": 50,
+          "line": 86,
           "kind": "func",
           "name": "release"
         },
         {
-          "line": 59,
+          "line": 95,
           "kind": "func",
           "name": "serve"
         },
         {
-          "line": 272,
+          "line": 310,
           "kind": "func",
           "name": "run"
         },
         {
-          "line": 317,
+          "line": 355,
           "kind": "func",
           "name": "main"
         }
@@ -670,7 +763,7 @@
     },
     {
       "path": "core/policy_stats.go",
-      "sha256": "d56cbc3522ea297a4482d820d427967394e8b2dc852729f6b012442deb4ca8d8",
+      "sha256": "5ab72d981512441a812a905eb943ab90d6a7d8006e8a71e21d6edc312c859b49",
       "symbols": [
         {
           "line": 23,
@@ -1007,62 +1100,88 @@
     },
     {
       "path": "core/proxy.m",
-      "sha256": "3b33d26644bd74f503567f50f29ad9105c2fb3cdfd3316f3200a929367829825",
+      "sha256": "f0250b35e4d5aba23a2da8740ad0c87305d8b59f340857f32a91120b101c4537",
       "symbols": [
         {
-          "line": 13,
+          "line": 16,
           "kind": "function",
           "name": "stopSignal"
         },
         {
-          "line": 15,
+          "line": 18,
           "kind": "function",
           "name": "primaryService"
         },
         {
-          "line": 25,
+          "line": 28,
           "kind": "function",
           "name": "groups"
         },
         {
-          "line": 31,
+          "line": 34,
           "kind": "function",
           "name": "matches"
         },
         {
-          "line": 36,
+          "line": 39,
           "kind": "function",
           "name": "inUse"
         },
         {
-          "line": 43,
+          "line": 46,
           "kind": "function",
           "name": "applyRecord"
         },
         {
-          "line": 65,
+          "line": 68,
           "kind": "function",
           "name": "savePreferences"
         },
         {
-          "line": 102,
+          "line": 105,
           "kind": "function",
           "name": "update"
         },
         {
-          "line": 115,
+          "line": 120,
+          "kind": "function",
+          "name": "readLeaseCommand"
+        },
+        {
+          "line": 147,
+          "kind": "function",
+          "name": "replyToApp"
+        },
+        {
+          "line": 151,
           "kind": "function",
           "name": "supervise"
         },
         {
-          "line": 146,
+          "line": 185,
           "kind": "function",
           "name": "selfTest"
         },
         {
-          "line": 159,
+          "line": 205,
           "kind": "function",
           "name": "main"
+        }
+      ]
+    },
+    {
+      "path": "core/route_pool_test.go",
+      "sha256": "f6d0c2da29eb57a23bbc552852e2a864ca865888eeff5acbacc7afbddcd6972f",
+      "symbols": [
+        {
+          "line": 13,
+          "kind": "func",
+          "name": "TestStablePoolAndIsolatedMeasurements"
+        },
+        {
+          "line": 40,
+          "kind": "func",
+          "name": "TestWaitForNetworkCanHandleLatePublicationOrCancel"
         }
       ]
     },
@@ -1486,7 +1605,7 @@
     },
     {
       "path": "lib/catalog.dart",
-      "sha256": "4eb3c52ea661b0f014e2630e5eeeb95e2ed26ade512c8fa0811fd4aea2cf3276",
+      "sha256": "b635a3f60053092065dacb910ccd926e9090ebb9063dead08b5c1d23423c99e4",
       "symbols": [
         {
           "line": 9,
@@ -1519,72 +1638,97 @@
           "name": "LinkProbe"
         },
         {
-          "line": 78,
+          "line": 77,
+          "kind": "class",
+          "name": "_RouteHealth"
+        },
+        {
+          "line": 82,
+          "kind": "function",
+          "name": "record"
+        },
+        {
+          "line": 112,
           "kind": "class",
           "name": "ServerCatalog"
         },
         {
-          "line": 88,
+          "line": 119,
+          "kind": "get",
+          "name": "_now"
+        },
+        {
+          "line": 127,
           "kind": "get",
           "name": "busy"
         },
         {
-          "line": 89,
+          "line": 128,
           "kind": "function",
           "name": "latency"
         },
         {
-          "line": 90,
+          "line": 129,
           "kind": "function",
           "name": "failed"
         },
         {
-          "line": 92,
+          "line": 131,
+          "kind": "function",
+          "name": "_eligible"
+        },
+        {
+          "line": 134,
+          "kind": "function",
+          "name": "_score"
+        },
+        {
+          "line": 136,
           "kind": "function",
           "name": "fastest"
         },
         {
-          "line": 101,
+          "line": 145,
           "kind": "function",
           "name": "ordered"
         },
         {
-          "line": 111,
+          "line": 155,
           "kind": "function",
           "name": "preferredLinks"
         },
         {
-          "line": 119,
+          "line": 164,
           "kind": "function",
           "name": "automaticLinks"
         },
         {
-          "line": 133,
+          "line": 182,
           "kind": "function",
           "name": "_reap"
         },
         {
-          "line": 141,
+          "line": 190,
           "kind": "function",
           "name": "_invalidate"
         },
         {
-          "line": 149,
+          "line": 198,
           "kind": "function",
           "name": "cancel"
         },
         {
-          "line": 157,
+          "line": 206,
           "kind": "function",
           "name": "clear"
         },
         {
-          "line": 166,
+          "line": 216,
           "kind": "function",
           "name": "dispose"
         },
         {
-          "line": 177,
+          "line": 228,
           "kind": "function",
           "name": "check"
         }
@@ -1678,7 +1822,7 @@
     },
     {
       "path": "lib/connection.dart",
-      "sha256": "86ece07224bc5ff3afcdebf5d243b05f84702f07650cbc57599af9f167d5efd1",
+      "sha256": "bca2c99a64e5ae24eb46048f8de9ca05ac0576cdd2f4ce1fdfd353c30ab5723d",
       "symbols": [
         {
           "line": 14,
@@ -1826,42 +1970,42 @@
           "name": "_attempt"
         },
         {
-          "line": 501,
+          "line": 512,
           "kind": "function",
           "name": "_idle"
         },
         {
-          "line": 512,
+          "line": 523,
           "kind": "function",
           "name": "_release"
         },
         {
-          "line": 540,
+          "line": 551,
           "kind": "function",
           "name": "_cancelTimers"
         },
         {
-          "line": 547,
+          "line": 558,
           "kind": "function",
           "name": "stop"
         },
         {
-          "line": 557,
+          "line": 568,
           "kind": "function",
           "name": "_stop"
         },
         {
-          "line": 565,
+          "line": 576,
           "kind": "function",
           "name": "dispose"
         },
         {
-          "line": 574,
+          "line": 585,
           "kind": "class",
           "name": "SocketChanged"
         },
         {
-          "line": 578,
+          "line": 589,
           "kind": "class",
           "name": "QuotaExhausted"
         }
@@ -1869,7 +2013,7 @@
     },
     {
       "path": "lib/core.dart",
-      "sha256": "7c771a1bbd5809bd7e321966d9d20588679a143f33d45782b58b384229fd0640",
+      "sha256": "e6d6f9ff7dafafb34773aef44fa0f5172344204c390fcc266532707a657e6dcc",
       "symbols": [
         {
           "line": 7,
@@ -1882,99 +2026,144 @@
           "name": "waitForProxyLease"
         },
         {
-          "line": 19,
-          "kind": "function",
-          "name": "encodePool"
-        },
-        {
-          "line": 33,
+          "line": 20,
           "kind": "class",
-          "name": "_Child"
+          "name": "ProxySession"
         },
         {
-          "line": 69,
+          "line": 25,
           "kind": "function",
-          "name": "_eof"
+          "name": "Function"
         },
         {
-          "line": 73,
+          "line": 27,
+          "kind": "get",
+          "name": "active"
+        },
+        {
+          "line": 29,
           "kind": "function",
-          "name": "ready"
+          "name": "receive"
         },
         {
-          "line": 76,
+          "line": 38,
           "kind": "function",
           "name": "close"
         },
         {
-          "line": 78,
+          "line": 47,
           "kind": "function",
-          "name": "_close"
+          "name": "acquire"
         },
         {
-          "line": 92,
+          "line": 52,
+          "kind": "function",
+          "name": "release"
+        },
+        {
+          "line": 55,
+          "kind": "function",
+          "name": "_exchange"
+        },
+        {
+          "line": 76,
+          "kind": "function",
+          "name": "encodePool"
+        },
+        {
+          "line": 90,
           "kind": "class",
-          "name": "ThroneCore"
+          "name": "_Child"
         },
         {
-          "line": 104,
-          "kind": "get",
-          "name": "traffic"
-        },
-        {
-          "line": 106,
+          "line": 135,
           "kind": "function",
-          "name": "takeUpdates"
-        },
-        {
-          "line": 114,
-          "kind": "function",
-          "name": "command"
-        },
-        {
-          "line": 122,
-          "kind": "get",
-          "name": "connected"
-        },
-        {
-          "line": 126,
-          "kind": "function",
-          "name": "_spawn"
+          "name": "_eof"
         },
         {
           "line": 140,
           "kind": "function",
+          "name": "ready"
+        },
+        {
+          "line": 143,
+          "kind": "function",
+          "name": "close"
+        },
+        {
+          "line": 145,
+          "kind": "function",
+          "name": "_close"
+        },
+        {
+          "line": 159,
+          "kind": "class",
+          "name": "ThroneCore"
+        },
+        {
+          "line": 172,
+          "kind": "get",
+          "name": "traffic"
+        },
+        {
+          "line": 174,
+          "kind": "function",
+          "name": "takeUpdates"
+        },
+        {
+          "line": 182,
+          "kind": "function",
+          "name": "command"
+        },
+        {
+          "line": 190,
+          "kind": "get",
+          "name": "connected"
+        },
+        {
+          "line": 194,
+          "kind": "function",
+          "name": "_spawn"
+        },
+        {
+          "line": 208,
+          "kind": "function",
           "name": "recover"
         },
         {
-          "line": 150,
+          "line": 218,
           "kind": "function",
           "name": "_prepare"
         },
         {
-          "line": 164,
+          "line": 232,
           "kind": "function",
           "name": "test"
         },
         {
-          "line": 184,
+          "line": 252,
           "kind": "function",
           "name": "cancelTests"
         },
         {
-          "line": 191,
+          "line": 259,
           "kind": "function",
           "name": "connect"
         },
         {
-          "line": 232,
+          "line": 305,
           "kind": "function",
           "name": "disconnect"
         },
         {
-          "line": 240,
+          "line": 313,
           "kind": "function",
           "name": "_stop"
+        },
+        {
+          "line": 336,
+          "kind": "function",
+          "name": "closeProxySession"
         }
       ]
     },
@@ -2255,7 +2444,7 @@
     },
     {
       "path": "lib/main.dart",
-      "sha256": "3a93de21ecf6513fdff0c4f2e5889817f6c52676d27eb5053ba824c9d116693a",
+      "sha256": "424552a5e83fb7db16525ea8461a6fa05b25abee07a730adff0e5222b5389120",
       "symbols": [
         {
           "line": 15,
@@ -2323,52 +2512,52 @@
           "name": "initState"
         },
         {
-          "line": 139,
+          "line": 140,
           "kind": "function",
           "name": "_prepare"
         },
         {
-          "line": 164,
+          "line": 165,
           "kind": "function",
           "name": "_choose"
         },
         {
-          "line": 183,
+          "line": 184,
           "kind": "function",
           "name": "signIn"
         },
         {
-          "line": 241,
+          "line": 242,
           "kind": "function",
           "name": "_schedule"
         },
         {
-          "line": 251,
+          "line": 252,
           "kind": "function",
           "name": "_expire"
         },
         {
-          "line": 257,
+          "line": 258,
           "kind": "function",
           "name": "_validate"
         },
         {
-          "line": 293,
+          "line": 294,
           "kind": "function",
           "name": "_maintenance"
         },
         {
-          "line": 311,
+          "line": 312,
           "kind": "function",
           "name": "logout"
         },
         {
-          "line": 338,
+          "line": 340,
           "kind": "function",
           "name": "dispose"
         },
         {
-          "line": 354,
+          "line": 356,
           "kind": "function",
           "name": "build"
         }
@@ -3360,7 +3549,7 @@
     },
     {
       "path": "native/Daemon.swift",
-      "sha256": "1e14e6ced3753f5c9e75372b85726d6d2d48e074a946d35330d8e6cc64bc9342",
+      "sha256": "ff417ec3c26edbd526b76bc623e91383b91cc05a129ccb43d5508eb110c10460",
       "symbols": [
         {
           "line": 14,
@@ -3418,72 +3607,72 @@
           "name": "Tunnel"
         },
         {
-          "line": 176,
+          "line": 177,
           "kind": "func",
           "name": "restoreZone"
         },
         {
-          "line": 190,
+          "line": 191,
           "kind": "func",
           "name": "monitorClock"
         },
         {
-          "line": 211,
+          "line": 212,
           "kind": "func",
           "name": "timeZone"
         },
         {
-          "line": 235,
+          "line": 236,
           "kind": "func",
           "name": "command"
         },
         {
-          "line": 247,
+          "line": 248,
           "kind": "func",
           "name": "traffic"
         },
         {
-          "line": 256,
+          "line": 263,
           "kind": "func",
           "name": "start"
         },
         {
-          "line": 327,
+          "line": 339,
           "kind": "func",
           "name": "checkConsole"
         },
         {
-          "line": 334,
+          "line": 346,
           "kind": "func",
           "name": "didExit"
         },
         {
-          "line": 348,
+          "line": 363,
           "kind": "func",
           "name": "shutdown"
         },
         {
-          "line": 373,
+          "line": 390,
           "kind": "func",
           "name": "stop"
         },
         {
-          "line": 376,
+          "line": 393,
           "kind": "func",
           "name": "invalidate"
         },
         {
-          "line": 383,
+          "line": 400,
           "kind": "class",
           "name": "Daemon"
         },
         {
-          "line": 384,
+          "line": 401,
           "kind": "func",
           "name": "listener"
         },
         {
-          "line": 395,
+          "line": 412,
           "kind": "func",
           "name": "main"
         }
@@ -3537,7 +3726,7 @@
     },
     {
       "path": "native/MainFlutterWindow.swift",
-      "sha256": "f415b373b26c9bda157fb6f49ffdc906a8fdb0c337e7fe3f0389e493f329703c",
+      "sha256": "9cc95268b567e75e23251bbda45778128dc70ba4202e3fb413e842e3a04a690b",
       "symbols": [
         {
           "line": 10,
@@ -3585,27 +3774,37 @@
           "name": "handle"
         },
         {
-          "line": 296,
+          "line": 284,
           "kind": "func",
           "name": "sendZone"
         },
         {
-          "line": 312,
+          "line": 300,
           "kind": "func",
           "name": "withService"
         },
         {
-          "line": 339,
+          "line": 329,
           "kind": "func",
-          "name": "invoke"
+          "name": "probeTunnel"
         },
         {
-          "line": 359,
+          "line": 356,
+          "kind": "func",
+          "name": "startTunnel"
+        },
+        {
+          "line": 394,
+          "kind": "func",
+          "name": "stopTunnel"
+        },
+        {
+          "line": 409,
           "kind": "func",
           "name": "applicationPath"
         },
         {
-          "line": 367,
+          "line": 417,
           "kind": "func",
           "name": "applicationPaths"
         }
@@ -3689,7 +3888,7 @@
     },
     {
       "path": "native/Peer.swift",
-      "sha256": "ae97455bc7c6c90e19c8a64b2600266cf039613f954f802bed5d1467021016b3",
+      "sha256": "c4cd32d7427c168940214fd89ef90e84a4a82e54b2f1238f29e0644a943fd542",
       "symbols": [
         {
           "line": 4,
@@ -3727,32 +3926,47 @@
           "name": "traffic"
         },
         {
-          "line": 16,
+          "line": 18,
+          "kind": "enum",
+          "name": "TunnelStartFailure"
+        },
+        {
+          "line": 21,
+          "kind": "func",
+          "name": "exited"
+        },
+        {
+          "line": 32,
+          "kind": "func",
+          "name": "reported"
+        },
+        {
+          "line": 43,
           "kind": "func",
           "name": "peerRequirement"
         },
         {
-          "line": 31,
+          "line": 58,
           "kind": "struct",
           "name": "SessionRequest"
         },
         {
-          "line": 32,
+          "line": 59,
           "kind": "struct",
           "name": "Share"
         },
         {
-          "line": 37,
+          "line": 64,
           "kind": "struct",
           "name": "Policy"
         },
         {
-          "line": 46,
+          "line": 73,
           "kind": "func",
           "name": "command"
         },
         {
-          "line": 57,
+          "line": 84,
           "kind": "func",
           "name": "canonical"
         }
@@ -3760,7 +3974,7 @@
     },
     {
       "path": "native/TunnelService.swift",
-      "sha256": "f2731de4f476addcef817b1dbebe4cd8084b8748f331e16b3e4980a022b33256",
+      "sha256": "a487f0df7f563f63e3f02aef38f6aadf342c4037ed85a10b30b4f5496ca88af6",
       "symbols": [
         {
           "line": 8,
@@ -3776,6 +3990,16 @@
           "line": 13,
           "kind": "func",
           "name": "prepare"
+        },
+        {
+          "line": 72,
+          "kind": "func",
+          "name": "handshake"
+        },
+        {
+          "line": 74,
+          "kind": "func",
+          "name": "permissionIssue"
         }
       ]
     },
@@ -3963,7 +4187,7 @@
     },
     {
       "path": "pubspec.yaml",
-      "sha256": "11c7cae653d83a0e6aab536e2fd1678b96745843604cc13d78645a0827e7d28c",
+      "sha256": "33bbe9e5db532a394f55a33e07f482d5372d0c86df3866e871b31c8602cb3996",
       "symbols": []
     },
     {
@@ -4005,7 +4229,7 @@
     },
     {
       "path": "test/catalog_test.dart",
-      "sha256": "35aee1758e82796e736124d67bf82ba2767485d8a32e37709c43ce0a390929c0",
+      "sha256": "7d67e4de20d02445d5be256d5ef322eaf8860499226b5e3668713bc62e210663",
       "symbols": [
         {
           "line": 7,
@@ -4047,7 +4271,7 @@
     },
     {
       "path": "test/connection_test.dart",
-      "sha256": "ea3b74d73e0df2884ac2850a030070b37b3ae21bcabc8294fe35d0a15d9b09c8",
+      "sha256": "bc7dbaa8ae686154fddc83fe1d0f33e6c71a4e97b9aeb11a213f663594c1be3d",
       "symbols": [
         {
           "line": 8,
@@ -4121,6 +4345,17 @@
       "symbols": [
         {
           "line": 16,
+          "kind": "function",
+          "name": "main"
+        }
+      ]
+    },
+    {
+      "path": "test/proxy_session_test.dart",
+      "sha256": "99d48723fc946ca9f3993812b776b033ad04661671711d579b82370eff975093",
+      "symbols": [
+        {
+          "line": 4,
           "kind": "function",
           "name": "main"
         }
@@ -4502,6 +4737,12 @@
       "from": ".github/workflows/macos-release.yml",
       "line": 58,
       "kind": "test",
+      "to": "test/proxy_session_test.dart"
+    },
+    {
+      "from": ".github/workflows/macos-release.yml",
+      "line": 58,
+      "kind": "test",
       "to": "test/settings_extra_test.dart"
     },
     {
@@ -4539,6 +4780,12 @@
       "line": 11,
       "kind": "build",
       "to": "ci/test_tunnel_service.swift"
+    },
+    {
+      "from": "ci/bootstrap.sh",
+      "line": 11,
+      "kind": "build",
+      "to": "native/Peer.swift"
     },
     {
       "from": "ci/bootstrap.sh",
@@ -4709,6 +4956,42 @@
       "to": "native/TunnelService.swift"
     },
     {
+      "from": "ci/test_tunnel_service.swift",
+      "line": 51,
+      "kind": "call",
+      "to": "native/TunnelService.swift"
+    },
+    {
+      "from": "ci/test_tunnel_service.swift",
+      "line": 61,
+      "kind": "call",
+      "to": "native/TunnelService.swift"
+    },
+    {
+      "from": "ci/test_tunnel_service.swift",
+      "line": 66,
+      "kind": "call",
+      "to": "native/TunnelService.swift"
+    },
+    {
+      "from": "ci/test_tunnel_service.swift",
+      "line": 71,
+      "kind": "call",
+      "to": "native/TunnelService.swift"
+    },
+    {
+      "from": "ci/test_tunnel_service.swift",
+      "line": 75,
+      "kind": "call",
+      "to": "native/TunnelService.swift"
+    },
+    {
+      "from": "ci/test_tunnel_service.swift",
+      "line": 79,
+      "kind": "call",
+      "to": "native/TunnelService.swift"
+    },
+    {
       "from": "ci/verify_install.sh",
       "line": 20,
       "kind": "build",
@@ -4736,6 +5019,12 @@
       "from": "core/build.sh",
       "line": 28,
       "kind": "build",
+      "to": "core/adapt_pool.py"
+    },
+    {
+      "from": "core/build.sh",
+      "line": 28,
+      "kind": "build",
       "to": "core/app_usage.go"
     },
     {
@@ -4749,6 +5038,18 @@
       "line": 28,
       "kind": "build",
       "to": "core/diagnostics_test.go"
+    },
+    {
+      "from": "core/build.sh",
+      "line": 28,
+      "kind": "build",
+      "to": "core/latency.go"
+    },
+    {
+      "from": "core/build.sh",
+      "line": 28,
+      "kind": "build",
+      "to": "core/latency_test.go"
     },
     {
       "from": "core/build.sh",
@@ -4836,6 +5137,12 @@
     },
     {
       "from": "core/build.sh",
+      "line": 28,
+      "kind": "build",
+      "to": "core/route_pool_test.go"
+    },
+    {
+      "from": "core/build.sh",
       "line": 65,
       "kind": "build",
       "to": "core/app_usage.go"
@@ -4851,6 +5158,18 @@
       "line": 65,
       "kind": "build",
       "to": "core/diagnostics_test.go"
+    },
+    {
+      "from": "core/build.sh",
+      "line": 65,
+      "kind": "build",
+      "to": "core/latency.go"
+    },
+    {
+      "from": "core/build.sh",
+      "line": 65,
+      "kind": "build",
+      "to": "core/latency_test.go"
     },
     {
       "from": "core/build.sh",
@@ -4932,31 +5251,37 @@
     },
     {
       "from": "core/build.sh",
-      "line": 79,
+      "line": 65,
+      "kind": "build",
+      "to": "core/route_pool_test.go"
+    },
+    {
+      "from": "core/build.sh",
+      "line": 91,
       "kind": "executable",
       "to": "core/main.go"
     },
     {
       "from": "core/build.sh",
-      "line": 80,
+      "line": 92,
       "kind": "executable",
       "to": "core/main.go"
     },
     {
       "from": "core/build.sh",
-      "line": 82,
+      "line": 94,
       "kind": "build",
       "to": "core/proxy.m"
     },
     {
       "from": "core/build.sh",
-      "line": 82,
+      "line": 94,
       "kind": "executable",
       "to": "core/proxy.m"
     },
     {
       "from": "core/build.sh",
-      "line": 87,
+      "line": 99,
       "kind": "executable",
       "to": "core/proxy.m"
     },
@@ -5033,6 +5358,42 @@
       "to": "core/app_usage.go"
     },
     {
+      "from": "core/latency_test.go",
+      "line": 40,
+      "kind": "call",
+      "to": "core/latency.go"
+    },
+    {
+      "from": "core/latency_test.go",
+      "line": 46,
+      "kind": "call",
+      "to": "core/latency.go"
+    },
+    {
+      "from": "core/latency_test.go",
+      "line": 88,
+      "kind": "call",
+      "to": "core/latency.go"
+    },
+    {
+      "from": "core/latency_test.go",
+      "line": 119,
+      "kind": "call",
+      "to": "core/latency.go"
+    },
+    {
+      "from": "core/latency_test.go",
+      "line": 137,
+      "kind": "call",
+      "to": "core/latency.go"
+    },
+    {
+      "from": "core/latency_test.go",
+      "line": 148,
+      "kind": "call",
+      "to": "core/latency.go"
+    },
+    {
       "from": "core/live_share.go",
       "line": 54,
       "kind": "call",
@@ -5040,31 +5401,37 @@
     },
     {
       "from": "core/main.go",
-      "line": 72,
+      "line": 108,
       "kind": "call",
       "to": "core/profiles_runtime.go"
     },
     {
       "from": "core/main.go",
-      "line": 289,
+      "line": 278,
+      "kind": "call",
+      "to": "core/latency.go"
+    },
+    {
+      "from": "core/main.go",
+      "line": 327,
       "kind": "call",
       "to": "core/diagnostics.go"
     },
     {
       "from": "core/main.go",
-      "line": 293,
+      "line": 331,
       "kind": "call",
       "to": "core/policy.go"
     },
     {
       "from": "core/main.go",
-      "line": 304,
+      "line": 342,
       "kind": "call",
       "to": "core/diagnostics.go"
     },
     {
       "from": "core/main.go",
-      "line": 314,
+      "line": 352,
       "kind": "call",
       "to": "core/profiles_runtime.go"
     },
@@ -5121,6 +5488,12 @@
       "line": 115,
       "kind": "call",
       "to": "core/diagnostics.go"
+    },
+    {
+      "from": "core/policy_stats.go",
+      "line": 146,
+      "kind": "call",
+      "to": "core/latency.go"
     },
     {
       "from": "core/policy_test.go",
@@ -5393,6 +5766,30 @@
       "to": "core/profiles.go"
     },
     {
+      "from": "core/route_pool_test.go",
+      "line": 15,
+      "kind": "call",
+      "to": "core/policy_test.go"
+    },
+    {
+      "from": "core/route_pool_test.go",
+      "line": 16,
+      "kind": "call",
+      "to": "core/main.go"
+    },
+    {
+      "from": "core/route_pool_test.go",
+      "line": 43,
+      "kind": "call",
+      "to": "core/main.go"
+    },
+    {
+      "from": "core/route_pool_test.go",
+      "line": 50,
+      "kind": "call",
+      "to": "core/main.go"
+    },
+    {
       "from": "lib/account.dart",
       "line": 13,
       "kind": "import",
@@ -5502,25 +5899,31 @@
     },
     {
       "from": "lib/core.dart",
-      "line": 142,
+      "line": 205,
       "kind": "executable",
       "to": "core/proxy.m"
     },
     {
       "from": "lib/core.dart",
-      "line": 169,
+      "line": 210,
+      "kind": "executable",
+      "to": "core/proxy.m"
+    },
+    {
+      "from": "lib/core.dart",
+      "line": 237,
       "kind": "executable",
       "to": "core/main.go"
     },
     {
       "from": "lib/core.dart",
-      "line": 195,
+      "line": 263,
       "kind": "executable",
       "to": "core/main.go"
     },
     {
       "from": "lib/core.dart",
-      "line": 204,
+      "line": 275,
       "kind": "executable",
       "to": "core/proxy.m"
     },
@@ -5736,19 +6139,19 @@
     },
     {
       "from": "native/Daemon.swift",
-      "line": 387,
+      "line": 404,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
     {
       "from": "native/Daemon.swift",
-      "line": 396,
+      "line": 413,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
     {
       "from": "native/Daemon.swift",
-      "line": 400,
+      "line": 417,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
@@ -5796,25 +6199,13 @@
     },
     {
       "from": "native/MainFlutterWindow.swift",
-      "line": 220,
+      "line": 221,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
     {
       "from": "native/MainFlutterWindow.swift",
-      "line": 225,
-      "kind": "peer",
-      "to": "native/Peer.swift"
-    },
-    {
-      "from": "native/MainFlutterWindow.swift",
-      "line": 225,
-      "kind": "xpc",
-      "to": "native/Daemon.swift"
-    },
-    {
-      "from": "native/MainFlutterWindow.swift",
-      "line": 226,
+      "line": 239,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
@@ -5826,37 +6217,49 @@
     },
     {
       "from": "native/MainFlutterWindow.swift",
-      "line": 263,
+      "line": 253,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
     {
       "from": "native/MainFlutterWindow.swift",
-      "line": 265,
-      "kind": "peer",
-      "to": "native/Peer.swift"
-    },
-    {
-      "from": "native/MainFlutterWindow.swift",
-      "line": 265,
+      "line": 253,
       "kind": "xpc",
       "to": "native/Daemon.swift"
     },
     {
       "from": "native/MainFlutterWindow.swift",
-      "line": 266,
+      "line": 254,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
     {
       "from": "native/MainFlutterWindow.swift",
-      "line": 289,
+      "line": 277,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
     {
       "from": "native/MainFlutterWindow.swift",
-      "line": 307,
+      "line": 295,
+      "kind": "peer",
+      "to": "native/Peer.swift"
+    },
+    {
+      "from": "native/MainFlutterWindow.swift",
+      "line": 303,
+      "kind": "call",
+      "to": "native/UpdateKit.swift"
+    },
+    {
+      "from": "native/MainFlutterWindow.swift",
+      "line": 308,
+      "kind": "peer",
+      "to": "native/Peer.swift"
+    },
+    {
+      "from": "native/MainFlutterWindow.swift",
+      "line": 309,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
@@ -5864,35 +6267,47 @@
       "from": "native/MainFlutterWindow.swift",
       "line": 315,
       "kind": "call",
-      "to": "native/UpdateKit.swift"
+      "to": "native/TunnelService.swift"
     },
     {
       "from": "native/MainFlutterWindow.swift",
-      "line": 320,
+      "line": 330,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
     {
       "from": "native/MainFlutterWindow.swift",
-      "line": 321,
+      "line": 330,
+      "kind": "xpc",
+      "to": "native/Daemon.swift"
+    },
+    {
+      "from": "native/MainFlutterWindow.swift",
+      "line": 331,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
     {
       "from": "native/MainFlutterWindow.swift",
-      "line": 327,
+      "line": 345,
+      "kind": "peer",
+      "to": "native/Peer.swift"
+    },
+    {
+      "from": "native/MainFlutterWindow.swift",
+      "line": 358,
       "kind": "call",
       "to": "native/TunnelService.swift"
     },
     {
       "from": "native/MainFlutterWindow.swift",
-      "line": 341,
+      "line": 385,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
     {
       "from": "native/MainFlutterWindow.swift",
-      "line": 353,
+      "line": 403,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
@@ -6197,6 +6612,12 @@
       "to": "lib/settings.dart"
     },
     {
+      "from": "test/proxy_session_test.dart",
+      "line": 2,
+      "kind": "import",
+      "to": "lib/core.dart"
+    },
+    {
       "from": "test/settings_extra_test.dart",
       "line": 4,
       "kind": "import",
@@ -6395,6 +6816,24 @@
       "line": 7,
       "kind": "import",
       "to": "pathlib"
+    },
+    {
+      "from": "core/adapt_pool.py",
+      "line": 2,
+      "kind": "import",
+      "to": "hashlib"
+    },
+    {
+      "from": "core/adapt_pool.py",
+      "line": 3,
+      "kind": "import",
+      "to": "pathlib"
+    },
+    {
+      "from": "core/adapt_pool.py",
+      "line": 4,
+      "kind": "import",
+      "to": "sys"
     },
     {
       "from": "core/app_usage.go",
@@ -6627,6 +7066,102 @@
     {
       "from": "core/diagnostics_test.go",
       "line": 19,
+      "kind": "import",
+      "to": "time"
+    },
+    {
+      "from": "core/latency.go",
+      "line": 5,
+      "kind": "import",
+      "to": "context"
+    },
+    {
+      "from": "core/latency.go",
+      "line": 6,
+      "kind": "import",
+      "to": "errors"
+    },
+    {
+      "from": "core/latency.go",
+      "line": 7,
+      "kind": "import",
+      "to": "net"
+    },
+    {
+      "from": "core/latency.go",
+      "line": 8,
+      "kind": "import",
+      "to": "net/http"
+    },
+    {
+      "from": "core/latency.go",
+      "line": 9,
+      "kind": "import",
+      "to": "net/http/httptrace"
+    },
+    {
+      "from": "core/latency.go",
+      "line": 10,
+      "kind": "import",
+      "to": "sync/atomic"
+    },
+    {
+      "from": "core/latency.go",
+      "line": 11,
+      "kind": "import",
+      "to": "time"
+    },
+    {
+      "from": "core/latency_test.go",
+      "line": 5,
+      "kind": "import",
+      "to": "context"
+    },
+    {
+      "from": "core/latency_test.go",
+      "line": 6,
+      "kind": "import",
+      "to": "errors"
+    },
+    {
+      "from": "core/latency_test.go",
+      "line": 7,
+      "kind": "import",
+      "to": "net"
+    },
+    {
+      "from": "core/latency_test.go",
+      "line": 8,
+      "kind": "import",
+      "to": "net/http"
+    },
+    {
+      "from": "core/latency_test.go",
+      "line": 9,
+      "kind": "import",
+      "to": "net/http/httptest"
+    },
+    {
+      "from": "core/latency_test.go",
+      "line": 10,
+      "kind": "import",
+      "to": "net/http/httptrace"
+    },
+    {
+      "from": "core/latency_test.go",
+      "line": 11,
+      "kind": "import",
+      "to": "sync/atomic"
+    },
+    {
+      "from": "core/latency_test.go",
+      "line": 12,
+      "kind": "import",
+      "to": "testing"
+    },
+    {
+      "from": "core/latency_test.go",
+      "line": 13,
       "kind": "import",
       "to": "time"
     },
@@ -7450,13 +7985,61 @@
       "from": "core/proxy.m",
       "line": 9,
       "kind": "import",
-      "to": "unistd.h"
+      "to": "stdio.h"
     },
     {
       "from": "core/proxy.m",
       "line": 10,
       "kind": "import",
+      "to": "stdlib.h"
+    },
+    {
+      "from": "core/proxy.m",
+      "line": 11,
+      "kind": "import",
+      "to": "string.h"
+    },
+    {
+      "from": "core/proxy.m",
+      "line": 12,
+      "kind": "import",
+      "to": "unistd.h"
+    },
+    {
+      "from": "core/proxy.m",
+      "line": 13,
+      "kind": "import",
       "to": "errno.h"
+    },
+    {
+      "from": "core/route_pool_test.go",
+      "line": 5,
+      "kind": "import",
+      "to": "context"
+    },
+    {
+      "from": "core/route_pool_test.go",
+      "line": 6,
+      "kind": "import",
+      "to": "encoding/json"
+    },
+    {
+      "from": "core/route_pool_test.go",
+      "line": 7,
+      "kind": "import",
+      "to": "errors"
+    },
+    {
+      "from": "core/route_pool_test.go",
+      "line": 8,
+      "kind": "import",
+      "to": "testing"
+    },
+    {
+      "from": "core/route_pool_test.go",
+      "line": 10,
+      "kind": "import",
+      "to": "ThroneCore/internal/boxmain"
     },
     {
       "from": "lib/account.dart",
@@ -8277,6 +8860,12 @@
     {
       "from": "test/policy_test.dart",
       "line": 7,
+      "kind": "import",
+      "to": "package:flutter_test/flutter_test.dart"
+    },
+    {
+      "from": "test/proxy_session_test.dart",
+      "line": 1,
       "kind": "import",
       "to": "package:flutter_test/flutter_test.dart"
     },

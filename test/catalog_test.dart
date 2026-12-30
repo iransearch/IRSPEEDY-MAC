@@ -8,6 +8,66 @@ ServerPool row(String code, String label, [List<String> links = const []]) =>
     ServerPool(id: code, country: code, title: label, links: links);
 
 void main() {
+  test('smart choice considers jitter without changing displayed milliseconds', () async {
+    final catalog = ServerCatalog();
+    addTearDown(catalog.dispose);
+    final steady = row('DE', '', ['steady', 'backup']);
+    final variable = row('NL', '', ['variable']);
+    final rows = [variable, steady];
+    await catalog.check(rows, (link) async => link == 'variable' ? 800 : 110);
+    final best = await catalog.check(rows, (link) async => link == 'variable' ? 70 : 110);
+    expect(best, same(steady));
+    expect(catalog.latency(variable), 70);
+    expect(catalog.ordered(rows), [variable, steady]);
+    expect(catalog.automaticLinks(rows), ['steady', 'variable', 'backup']);
+    await catalog.clear();
+    expect(await catalog.check(rows, (link) async => link == 'variable' ? 70 : 110),
+        same(variable));
+  });
+
+  test('repeated failures pause only the affected link and success resets the streak', () async {
+    var elapsed = Duration.zero;
+    final catalog = ServerCatalog(elapsed: () => elapsed);
+    addTearDown(catalog.dispose);
+    final pool = row('DE', '', ['a', 'b']);
+    Future<void> failedFirst() async {
+      await catalog.check([pool], (link) async => link == 'a' ? null : 150);
+    }
+    await failedFirst();
+    for (final seconds in [30, 120, 300]) {
+      await failedFirst();
+      expect(catalog.automaticLinks([pool]), ['b']);
+      elapsed += Duration(seconds: seconds - 1);
+      await catalog.check([pool], (link) async {
+        expect(link, 'b');
+        return 95;
+      });
+      elapsed += const Duration(seconds: 1);
+      expect(catalog.preferredLinks(pool), ['b', 'a']);
+    }
+    await catalog.check([pool], (link) async => 40);
+    expect(catalog.preferredLinks(pool).first, 'a');
+    await failedFirst();
+    expect(catalog.preferredLinks(pool), ['b', 'a']);
+  });
+
+  test('failed links do not cross tabs, network resets or a new account', () async {
+    final catalog = ServerCatalog();
+    addTearDown(catalog.dispose);
+    final regular = row('DE', '', ['same']);
+    const home = ServerPool(id: 'home', title: '', country: 'DE',
+        links: ['same'], residential: true);
+    for (var n = 0; n < 2; n++) {
+      await catalog.check([regular], (_) async => null);
+    }
+    await catalog.clear(keepHistory: true);
+    expect(catalog.preferredLinks(regular), isEmpty);
+    expect(catalog.preferredLinks(home), ['same']);
+    expect(catalog.automaticLinks([home]), isEmpty);
+    await catalog.clear();
+    expect(catalog.preferredLinks(regular), ['same']);
+  });
+
   test('Persian titles retain API numbering, suffixes and alternate spellings', () {
     expect(poolLabel(row('DE', 'Germany 002')), 'آلمان ۰۰۲');
     expect(poolLabel(row('Germany', 'DE3')), 'آلمان۳');

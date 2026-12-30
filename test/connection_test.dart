@@ -65,6 +65,22 @@ void main() {
     }
   });
 
+  test('startup failures distinguish the stage without exposing internal errors', () async {
+    final seen = <String>{};
+    for (final code in ['service', 'engine', 'network', 'health']) {
+      messenger.setMockMethodCallHandler(control, (call) async {
+        if (call.method == 'start') throw PlatformException(code: code, message: 'raw');
+        return true;
+      });
+      await link.start([pool], pool, Mode.tunnel);
+      expect(link.phase, Phase.idle);
+      expect(link.needsInstallation, isFalse);
+      expect(link.message, isNot(contains('raw')));
+      seen.add(link.message!);
+    }
+    expect(seen, hasLength(4));
+  });
+
   test('a temporary launch cannot register either privileged mode', () async {
     link.needsInstallation = true;
     for (final mode in [Mode.tunnel, Mode.perApp]) {

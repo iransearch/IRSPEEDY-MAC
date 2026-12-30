@@ -73,13 +73,52 @@ String poolLabel(ServerPool pool) {
 
 typedef LinkProbe = Future<int?> Function(String link);
 
+// In-memory only. Scores rank routes, never replace the measured UI value.
+class _RouteHealth {
+  int _good = 0, _bad = 0, _streak = 0;
+  double _average = 0, _jitter = 0;
+  Duration retryAt = Duration.zero, updated = Duration.zero;
+
+  double record(int? ms, Duration now) {
+    updated = now;
+    if (ms == null || ms <= 0) {
+      _bad++;
+      _streak++;
+      if (_streak >= 2) {
+        const delays = [30, 120, 300];
+        retryAt = now + Duration(seconds: delays[min(_streak - 2, 2)]);
+      }
+    } else {
+      _streak = 0;
+      retryAt = Duration.zero;
+      if (_good++ == 0) {
+        _average = ms.toDouble();
+      } else {
+        _jitter = .65 * _jitter + .35 * (ms - _average).abs();
+        _average = .65 * _average + .35 * ms;
+      }
+    }
+    if (_good + _bad > 20) {
+      _good = (_good + 1) ~/ 2;
+      _bad = (_bad + 1) ~/ 2;
+    }
+    return .65 * (ms ?? 0) + .35 * _average + .5 * _jitter +
+        800 * _bad / (_good + _bad) + 250 * min(_streak, 3);
+  }
+}
+
 /// One probe per country at a time. A failed country rejoins the back of
 /// the queue so that one large pool cannot starve the others.
 class ServerCatalog extends ChangeNotifier {
-  ServerCatalog({Future<void> Function()? cancelTests}) : _cancelTests = cancelTests;
+  ServerCatalog({Future<void> Function()? cancelTests, Duration Function()? elapsed})
+      : _cancelTests = cancelTests, _elapsed = elapsed;
 
   final Future<void> Function()? _cancelTests;
-  final _success = <ServerPool, ({String link, int ms})>{};
+  final Duration Function()? _elapsed;
+  final _clock = Stopwatch()..start();
+  Duration get _now => _elapsed?.call() ?? _clock.elapsed;
+  final _history = <(bool, String), _RouteHealth>{};
+  final _success = <ServerPool, ({String link, int ms, double score})>{};
   final _failed = <ServerPool>{};
   Completer<void>? _stop;
   Future<void> _cleanup = Future.value();
@@ -89,11 +128,16 @@ class ServerCatalog extends ChangeNotifier {
   int? latency(ServerPool pool) => _success[pool]?.ms;
   bool failed(ServerPool pool) => _failed.contains(pool);
 
+  bool _eligible(ServerPool pool, String link) =>
+      (_history[(pool.residential, link)]?.retryAt ?? Duration.zero) <= _now;
+
+  double _score(ServerPool pool) => _success[pool]?.score ?? double.infinity;
+
   ServerPool? fastest(List<ServerPool> pools) {
     ServerPool? best;
     for (final pool in pools) {
-      final ms = latency(pool);
-      if (ms != null && (best == null || ms < latency(best)!)) best = pool;
+      if (!pool.quotaExhausted && _success.containsKey(pool) &&
+          (best == null || _score(pool) < _score(best))) best = pool;
     }
     return best;
   }
@@ -111,14 +155,19 @@ class ServerCatalog extends ChangeNotifier {
   List<String> preferredLinks(ServerPool pool) {
     if (pool.quotaExhausted) return const [];
     final winner = _success[pool]?.link;
-    return <String>{if (winner != null) winner, ...pool.links}.toList(growable: false);
+    return <String>{if (winner != null) winner, ...pool.links}
+        .where((link) => _eligible(pool, link)).toList(growable: false);
   }
 
   // One candidate per country in each round. Preserve the measured winner
   // within its country without letting a large subscription fill every slot.
   List<String> automaticLinks(List<ServerPool> pools) {
-    final rows = ordered(pools.where((p) => !p.residential && !failed(p)).toList())
-        .map((p) => preferredLinks(p).iterator).toList();
+    final ranked = pools.where((p) => !p.residential && !failed(p)).indexed.toList();
+    ranked.sort((a, b) {
+      final delta = _score(a.$2).compareTo(_score(b.$2));
+      return delta != 0 ? delta : a.$1.compareTo(b.$1);
+    });
+    final rows = ranked.map((item) => preferredLinks(item.$2).iterator).toList();
     final selected = <String>{};
     while (rows.isNotEmpty && selected.length < 512) {
       rows.removeWhere((it) {
@@ -154,8 +203,9 @@ class ServerCatalog extends ChangeNotifier {
     return _cleanup;
   }
 
-  Future<void> clear() {
+  Future<void> clear({bool keepHistory = false}) {
     _invalidate();
+    if (!keepHistory) _history.clear();
     _success.clear();
     _failed.clear();
     if (!_disposed) notifyListeners();
@@ -166,6 +216,7 @@ class ServerCatalog extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _invalidate();
+    _history.clear();
     _success.clear();
     _failed.clear();
     super.dispose();
@@ -182,10 +233,12 @@ class ServerCatalog extends ChangeNotifier {
     _stop = stop;
     final rows = pools.toSet().toList(growable: false);
     final work = Queue<({ServerPool pool, Iterator<String> links})>();
+    final cutoff = _now - const Duration(minutes: 15);
+    _history.removeWhere((_, entry) => entry.updated < cutoff);
     _success.clear();
     _failed.clear();
     for (final pool in rows) {
-      final links = pool.connectableLinks.toSet().iterator;
+      final links = pool.connectableLinks.toSet().where((link) => _eligible(pool, link)).iterator;
       if (links.moveNext()) {
         work.add((pool: pool, links: links));
       } else {
@@ -210,8 +263,13 @@ class ServerCatalog extends ChangeNotifier {
           ms = null;
         }
         if (stop.isCompleted) return;
+        final key = (row.pool.residential, link);
+        final history = _history.remove(key) ?? _RouteHealth();
+        if (_history.length >= 2048) _history.remove(_history.keys.first);
+        _history[key] = history;
+        final score = history.record(ms, _now);
         if (ms != null && ms > 0) {
-          _success[row.pool] = (link: link, ms: ms);
+          _success[row.pool] = (link: link, ms: ms, score: score);
           if (settleAfter != null) {
             timer ??= Timer(settleAfter, () => settled.complete());
           }

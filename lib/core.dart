@@ -15,6 +15,63 @@ Future<void> waitForProxyLease(Future<String> leaseReady, Future<int> engineExit
   if (status != 'READY') throw ProxyUnavailable();
 }
 
+/// One request at a time. A late or unexpected reply must never acknowledge a
+/// subsequent connection. Only IDLE confirms that macOS settings were restored.
+class ProxySession {
+  ProxySession(this._send);
+
+  final Future<void> Function(String) _send;
+  Completer<String>? _pending;
+  void Function()? onLost;
+  bool _active = false, _closed = false;
+  bool get active => _active && !_closed;
+
+  void receive(String line) {
+    final pending = _pending;
+    if (pending == null || pending.isCompleted) {
+      close();
+    } else {
+      pending.complete(line);
+    }
+  }
+
+  void close() {
+    if (_closed) return;
+    _closed = true;
+    final pending = _pending;
+    if (pending != null && !pending.isCompleted) pending.complete('');
+    onLost?.call();
+    onLost = null;
+  }
+
+  Future<String> acquire(int port) {
+    if (port < 1024 || port > 65535 || _active) return Future.value('');
+    return _exchange('$port', 'READY', 90);
+  }
+
+  Future<bool> release() async =>
+      active && await _exchange('STOP', 'IDLE', 8) == 'IDLE';
+
+  Future<String> _exchange(String command, String expected, int seconds) async {
+    if (_closed || _pending != null) return '';
+    final pending = _pending = Completer<String>();
+    try {
+      await _send(command).timeout(const Duration(seconds: 4));
+      final response = await pending.future.timeout(Duration(seconds: seconds));
+      if (!_closed && response == expected) {
+        _active = response == 'READY';
+        return response;
+      }
+    } catch (_) {
+      // The owner will close the failed helper and recover its journal.
+    } finally {
+      _pending = null;
+    }
+    close();
+    return '';
+  }
+}
+
 /// Only the macOS helpers interpret links. No command line or file contains them.
 List<int> encodePool(List<String> links, [Map<String, dynamic>? policy]) {
   if (links.isEmpty ||
@@ -31,14 +88,22 @@ List<int> encodePool(List<String> links, [Map<String, dynamic>? policy]) {
 }
 
 class _Child {
-  _Child(this.process) {
+  _Child(this.process, {bool session = false}) {
+    if (session) {
+      proxy = ProxySession((command) async {
+        process.stdin.writeln(command);
+        await process.stdin.flush();
+      });
+    }
     // Drain both streams. Some upstream diagnostics include private material.
     process.stderr.listen((_) {}, onError: (_) {});
     process.stdout
         .transform(const Utf8Decoder(allowMalformed: true))
         .transform(const LineSplitter())
         .listen((line) {
-          if (!_first.isCompleted) {
+          if (proxy != null) {
+            proxy!.receive(line);
+          } else if (!_first.isCompleted) {
             _first.complete(line);
           } else {
             final record = Traffic.parse(line);
@@ -60,6 +125,7 @@ class _Child {
 
   final updates = <String, String>{};
   final Process process;
+  ProxySession? proxy;
   Traffic traffic = Traffic.zero;
   final heartbeat = Stopwatch();
   final _first = Completer<String>();
@@ -67,6 +133,7 @@ class _Child {
   bool exited = false;
 
   void _eof() {
+    proxy?.close();
     if (!_first.isCompleted) _first.complete('');
   }
 
@@ -88,7 +155,7 @@ class _Child {
   }
 }
 
-/// One process per session. A latency check never touches network preferences.
+/// One engine per connection. Only a restored, idle proxy helper may be reused.
 class ThroneCore {
   ThroneCore({required this.onUnexpectedExit});
 
@@ -98,6 +165,7 @@ class ThroneCore {
   int _sessionEpoch = 0;
   _Child? _engine;
   _Child? _preferences;
+  _Child? _idleLease;
   bool _active = false;
   Future<void>? _closing;
 
@@ -120,7 +188,7 @@ class ThroneCore {
   }
 
   bool get connected =>
-      _active && _engine?.exited == false && _preferences?.exited == false &&
+      _active && _engine?.exited == false && _preferences?.proxy?.active == true &&
       _engine!.heartbeat.elapsed < const Duration(seconds: 25);
 
   Future<_Child> _spawn(String name, [List<String> args = const []]) async {
@@ -134,7 +202,7 @@ class ThroneCore {
         'PATH': '/usr/bin:/bin:/usr/sbin:/sbin',
         if (Platform.environment['HOME'] case final String home) 'HOME': home,
       },
-    ));
+    ), session: name == 'ProxyLease' && args.contains('--session'));
   }
 
   Future<void> recover() async {
@@ -201,20 +269,23 @@ class ThroneCore {
     try {
       final (port, _) = await _prepare(engine, data);
       if (epoch != _sessionEpoch) throw StateError('Cancelled');
-      final lease = await _spawn('ProxyLease', ['$port']);
+      final previous = _idleLease;
+      _idleLease = null;
+      final lease = previous != null && !previous.exited
+          ? previous : await _spawn('ProxyLease', ['--session']);
       if (epoch != _sessionEpoch) {
         await lease.close();
         throw StateError('Cancelled');
       }
       _preferences = lease;
-      await waitForProxyLease(lease.ready(90), engine.process.exitCode);
-      if (epoch != _sessionEpoch || engine.exited || lease.exited) {
+      final session = lease.proxy!;
+      await waitForProxyLease(session.acquire(port), engine.process.exitCode);
+      if (epoch != _sessionEpoch || engine.exited || lease.exited || !session.active) {
         throw ProxyUnavailable();
       }
       engine.heartbeat.start();
       _active = true;
-      unawaited(Future.any([engine.process.exitCode, lease.process.exitCode])
-          .then((_) async {
+      Future<void> lost() async {
         if (epoch != _sessionEpoch) return;
         try {
           await disconnect();
@@ -222,7 +293,9 @@ class ThroneCore {
           // The journal remains available to recover() on the next launch.
         }
         onUnexpectedExit();
-      }));
+      }
+      session.onLost = () => unawaited(lost());
+      unawaited(engine.process.exitCode.then((_) => lost()));
     } catch (_) {
       if (epoch == _sessionEpoch) await disconnect();
       rethrow;
@@ -244,11 +317,26 @@ class ThroneCore {
     _preferences = null;
     try {
       // Restore system settings before taking away their current listener.
-      if (preferences != null && await preferences.close() != 0) {
-        await recover();
+      if (preferences != null) {
+        final session = preferences.proxy!;
+        session.onLost = null;
+        if (await session.release() && !preferences.exited) {
+          _idleLease = preferences;
+        } else if (await preferences.close() != 0) {
+          await recover();
+        }
       }
     } finally {
       await engine?.close();
     }
+  }
+
+  /// Called after disconnect on logout and quit. On a crash, pipe EOF makes
+  /// the helper perform the same restoration and free its AuthorizationRef.
+  Future<void> closeProxySession() async {
+    await _closing;
+    final idle = _idleLease;
+    _idleLease = null;
+    await idle?.close();
   }
 }

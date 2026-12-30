@@ -12,6 +12,33 @@ protocol TunnelPeer {
     func traffic(_ reply: @escaping (String) -> Void)
 }
 
+// Keep the v3 selectors and reply types. Only a client that received false
+// from start reads a failure marker with traffic(). Older helpers return "".
+// Never relay arbitrary core output, OS errors or service replies to Flutter.
+enum TunnelStartFailure: String, Sendable {
+    case engine, network, health, incomplete, service
+
+    static func exited(_ status: Int32, normally: Bool) -> Self {
+        guard normally else { return .engine }
+        switch status {
+        case 20: return .network
+        case 21: return .health
+        default: return .engine
+        }
+    }
+
+    var marker: String { "START " + rawValue }
+
+    static func reported(_ marker: String) -> Self {
+        switch marker {
+        case Self.network.marker: return .network
+        case Self.health.marker: return .health
+        case Self.incomplete.marker: return .incomplete
+        default: return .engine
+        }
+    }
+}
+
 // Bind every endpoint to a Developer ID binary issued to the current signer.
 func peerRequirement(_ identifier: String) -> String? {
     var code: SecCode?

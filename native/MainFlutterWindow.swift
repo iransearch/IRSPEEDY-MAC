@@ -215,34 +215,22 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
             defaults.set(id, forKey: "installation")
             result(id)
         case "start":
-            guard let json = call.arguments as? String, let data = SessionRequest.canonical(Data(json.utf8)),
-                  client == nil,
-                  let requirement = peerRequirement(tunnelLabel) else { return result(false) }
+            guard client == nil else { return result(false) }
+            guard let json = call.arguments as? String, let data = SessionRequest.canonical(Data(json.utf8))
+            else { return result(FlutterError(code: "engine", message: nil, details: nil)) }
+            guard let requirement = peerRequirement(tunnelLabel)
+            else { return result(FlutterError(code: "incomplete", message: nil, details: nil)) }
             guard let request = try? JSONDecoder().decode(SessionRequest.self, from: data),
                   (request.policy.apps ?? []).allSatisfy({ selectedPath(URL(fileURLWithPath: $0)) == $0 })
             else { return result(FlutterError(code: "apps", message: nil, details: nil)) }
             withService(result) { [self] in
-                let link = NSXPCConnection(machServiceName: tunnelLabel, options: .privileged)
-                link.remoteObjectInterface = NSXPCInterface(with: TunnelPeer.self)
-                link.setCodeSigningRequirement(requirement)
-                link.invalidationHandler = { [weak self, weak link] in
-                    DispatchQueue.main.async {
-                        guard let self, let link, self.client === link else { return }
-                        self.client = nil
-                        self.stopping = false
-                    }
-                }
-                client = link
-                link.resume()
-                invoke(link, result, close: false, start: true) { peer, callback in
-                    peer.start(data, reply: callback)
-                }
+                await startTunnel(data, requirement, result)
             }
         case "stop":
             preparing?.cancel()
             guard let link = client else { return result(true) }
             stopping = true
-            invoke(link, result, close: true) { peer, callback in peer.stop(callback) }
+            stopTunnel(link, result)
         case "command":
             guard let link = client, !stopping, let line = call.arguments as? String,
                   SessionRequest.command(line) != nil else { return result(false) }
@@ -309,7 +297,7 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
         peer.timeZone(zone, reply: reply.receive)
     }
 
-    private func withService(_ result: @escaping FlutterResult, run: @escaping () -> Void) {
+    private func withService(_ result: @escaping FlutterResult, run: @escaping @MainActor () async -> Void) {
         guard !installing, preparing == nil else { return result(false) }
         let bundle = Bundle.main.bundleURL
         guard MacInstallation.installed(bundle) else {
@@ -332,27 +320,89 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
                 if issue == .approval { SMAppService.openSystemSettingsLoginItems() }
                 return result(FlutterError(code: issue.rawValue, message: nil, details: nil))
             }
-            run()
+            await run()
         }
     }
 
-    private func invoke(_ link: NSXPCConnection, _ result: @escaping FlutterResult,
-                        close: Bool, start: Bool = false,
-                        _ send: (TunnelPeer, @escaping (Bool) -> Void) -> Void) {
-        let response = TunnelResponse<Bool> { [weak self] value in
-            guard let self, self.client === link else { return result(false) }
-            // A status response may arrive while the stop request is in flight.
-            if close || (!value && !self.stopping) {
+    // Validate the signed service before transmitting any session data. A
+    // failed preflight has not started a child and is safe to retry.
+    private func probeTunnel(_ requirement: String) async -> NSXPCConnection? {
+        let link = NSXPCConnection(machServiceName: tunnelLabel, options: .privileged)
+        link.remoteObjectInterface = NSXPCInterface(with: TunnelPeer.self)
+        link.setCodeSigningRequirement(requirement)
+        link.invalidationHandler = { [weak self, weak link] in
+            DispatchQueue.main.async {
+                guard let self, let link, self.client === link else { return }
                 self.client = nil
                 self.stopping = false
-                link.invalidate()
             }
+        }
+        link.interruptionHandler = { [weak link] in link?.invalidate() }
+        link.resume()
+        let reached: Bool = await withCheckedContinuation { continuation in
+            let reply = TunnelResponse<Bool> { continuation.resume(returning: $0) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { reply.receive(false) }
+            guard let peer = link.remoteObjectProxyWithErrorHandler({ _ in reply.receive(false) }) as? TunnelPeer
+            else { return reply.receive(false) }
+            peer.traffic { reply.receive($0.isEmpty) }
+        }
+        guard reached, !Task.isCancelled else {
+            link.invalidate()
+            return nil
+        }
+        return link
+    }
+
+    private func startTunnel(_ data: Data, _ requirement: String, _ result: @escaping FlutterResult) async {
+        var candidate: NSXPCConnection?
+        let issue = await TunnelService.handshake(status: { self.service.status }) {
+            candidate = await self.probeTunnel(requirement)
+            return candidate != nil
+        }
+        guard !Task.isCancelled else {
+            candidate?.invalidate()
+            return result(false)
+        }
+        guard issue == nil, let link = candidate else {
+            candidate?.invalidate()
+            if issue == .approval { SMAppService.openSystemSettingsLoginItems() }
+            return result(FlutterError(code: issue?.rawValue ?? "service", message: nil, details: nil))
+        }
+        client = link
+        let response = TunnelResponse<TunnelStartFailure?> { [weak self] failure in
+            guard let self, self.client === link else {
+                return result(FlutterError(code: "service", message: nil, details: nil))
+            }
+            guard !self.stopping else { return result(false) }
+            if let failure {
+                // Dart releases the session with stop(), including after a
+                // timeout. Preserve the link until the helper confirms exit.
+                return result(FlutterError(code: failure.rawValue, message: nil, details: nil))
+            }
+            result(true)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 48) { response.receive(.service) }
+        guard let peer = link.remoteObjectProxyWithErrorHandler({ _ in response.receive(.service) }) as? TunnelPeer
+        else { return response.receive(.service) }
+        peer.start(data) { started in
+            if started { return response.receive(nil) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { response.receive(.engine) }
+            peer.traffic { marker in response.receive(TunnelStartFailure.reported(marker)) }
+        }
+    }
+
+    private func stopTunnel(_ link: NSXPCConnection, _ result: @escaping FlutterResult) {
+        let response = TunnelResponse<Bool> { [weak self] value in
+            guard let self, self.client === link else { return result(false) }
+            self.client = nil
+            self.stopping = false
+            link.invalidate()
             result(value)
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + (start ? 48 : 12)) { response.receive(false) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 12) { response.receive(false) }
         guard let proxy = link.remoteObjectProxyWithErrorHandler({ _ in response.receive(false) }) as? TunnelPeer
         else { return response.receive(false) }
-        send(proxy, response.receive)
+        proxy.stop(response.receive)
     }
 }
 

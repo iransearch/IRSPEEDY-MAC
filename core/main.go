@@ -30,9 +30,45 @@ import (
 type object = map[string]any
 
 const loopback = "127.0.0.1"
-const probeURL = "https://www.gstatic.com/generate_204"
 
 var failed = errors.New("connection failed")
+var errNoInterface = errors.New("no default interface")
+
+// Keep one-shot measurements inside a pool, without an auto-selector
+// racing the foreground request with its own background benchmark.
+func routePool(tag string, members []string, target string) object {
+	if len(members) == 1 {
+		return object{"type": "selector", "tag": tag, "outbounds": members}
+	}
+	// Input order is the prior produced by the catalog. Keep a healthy
+	// route for new flows. Fail over on dial errors or measured degradation,
+	// without breaking existing downloads or favoring any protocol.
+	return object{
+		"type": "auto-selector", "tag": tag, "outbounds": members,
+		"url": target, "interval": "120s", "bench_interval": "900s", "watch_interval": "30s",
+		"active_size": min(8, len(members)), "expected": min(3, len(members)), "sampling": 10,
+		"concurrency": 4, "timeout": "4s", "dial_retries": 2, "fail_tolerance": 0.2,
+		"tolerance": 50, "balance": false, "passive": object{"enabled": true},
+	}
+}
+
+func waitForNetwork(stop <-chan struct{}, ready func() bool) error {
+	// macOS can publish the first usable path asynchronously after Start.
+	ticker := time.NewTicker(100 * time.Millisecond)
+	defer ticker.Stop()
+	timeout := time.NewTimer(3 * time.Second)
+	defer timeout.Stop()
+	for !ready() {
+		select {
+		case <-stop:
+			return context.Canceled
+		case <-timeout.C:
+			return errNoInterface
+		case <-ticker.C:
+		}
+	}
+	return nil
+}
 
 // Reserve all the ephemeral ports together so two members never share a port.
 // The core itself must bind them. A race with another listener fails startup.
@@ -115,25 +151,9 @@ func serve(profiles []object, target string, check, tun bool, stop <-chan struct
 		}
 	}
 
-	pool := object{
-		"type": "auto-selector", "tag": "pool", "outbounds": members,
-		"url": target, "interval": "900s", "bench_interval": "900s", "watch_interval": "300s",
-		"active_size": min(35, len(members)), "expected": min(3, len(members)), "sampling": 10,
-		"concurrency": 4, "timeout": "4s", "dial_retries": 2, "fail_tolerance": 0.2,
-		"tolerance": 300, "balance": true, "balance_mode": "connection",
-	}
-	outbounds := []object{pool}
+	outbounds := []object{routePool("pool", members, target)}
 	if len(smartMembers) > 0 {
-		independent := object{}
-		for key, val := range pool {
-			independent[key] = val
-		}
-		independent["tag"] = "ai-pool"
-		independent["outbounds"] = smartMembers
-		independent["active_size"] = min(8, len(smartMembers))
-		independent["expected"] = min(3, len(smartMembers))
-		independent["timeout"] = "5s"
-		outbounds = append(outbounds, independent)
+		outbounds = append(outbounds, routePool("ai-pool", smartMembers, target))
 	}
 	config := object{
 		"log":       object{"disabled": true},
@@ -149,8 +169,8 @@ func serve(profiles []object, target string, check, tun bool, stop <-chan struct
 	auth := url.UserPassword(name, pass)
 	if tun {
 		netmon.Start()
-		if netmon.DefaultInterface() == nil {
-			return failed
+		if err := waitForNetwork(stop, func() bool { return netmon.DefaultInterface() != nil }); err != nil {
+			return err
 		}
 		config["inbounds"] = []object{
 			{"type": "tun", "tag": "device", "auto_route": true, "strict_route": true,
@@ -233,24 +253,33 @@ func serve(profiles []object, target string, check, tun bool, stop <-chan struct
 
 	// A bound socket alone is not evidence that the remote service works.
 	proxy := &url.URL{User: auth, Scheme: "http", Host: fmt.Sprintf("%s:%d", loopback, probePort)}
-	client := &http.Client{
-		Transport:     &http.Transport{Proxy: http.ProxyURL(proxy), DisableKeepAlives: true},
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-		Timeout:       4 * time.Second,
+	client := &http.Client{Transport: &http.Transport{
+		Proxy: http.ProxyURL(proxy), IdleConnTimeout: 8 * time.Second,
+	}}
+	defer client.CloseIdleConnections()
+	targets := []string{target}
+	if !check {
+		targets = append(targets, backupURL)
 	}
-	for i := 0; i < 3; i++ {
+	ctx, finish := context.WithCancel(context.Background())
+	defer finish()
+	go func() {
 		select {
 		case <-stop:
+			finish()
+		case <-ctx.Done():
+		}
+	}()
+	attempts := 1
+	if policy.session && !check {
+		attempts = 3
+	}
+	for i := 0; i < attempts; i++ {
+		delay, err := measureRoutes(ctx, client, targets, !policy.session || check)
+		if ctx.Err() != nil {
 			return nil
-		default:
 		}
-		start := time.Now()
-		reply, err := client.Get(target)
 		if err != nil {
-			continue
-		}
-		_ = reply.Body.Close()
-		if reply.StatusCode != http.StatusNoContent {
 			continue
 		}
 		if check {
@@ -263,10 +292,19 @@ func serve(profiles []object, target string, check, tun bool, stop <-chan struct
 		if policy.Share != nil && sharing.start(*policy.Share) != nil {
 			return failed
 		}
-		fmt.Printf("READY %d %d\n", port, max(1, time.Since(start).Milliseconds()))
-		return usage.monitor(client, target, state, stop, commands, proxy, sharing)
+		fmt.Printf("READY %d %d\n", port, max(1, delay.Milliseconds()))
+		if !policy.session {
+			// The Flutter owner validates READY while the child is alive,
+			// then immediately closes stdin. Do not start a heartbeat.
+			select {
+			case <-stop:
+			case <-time.After(8 * time.Second):
+			}
+			return nil
+		}
+		return usage.monitor(client, targets, state, stop, commands, proxy, sharing)
 	}
-	return failed
+	return errNoLatency
 }
 
 func run() error {
@@ -318,6 +356,13 @@ func main() {
 	if err := run(); err != nil {
 		if len(os.Args) == 2 && os.Args[1] == "--self-test" {
 			fmt.Fprintln(os.Stderr, "Loopback test:", err)
+		}
+		// Only closed status codes cross the privileged boundary.
+		if errors.Is(err, errNoInterface) {
+			os.Exit(20)
+		}
+		if errors.Is(err, errNoLatency) {
+			os.Exit(21)
 		}
 		// Core errors may contain the entire input profile.
 		os.Exit(1)

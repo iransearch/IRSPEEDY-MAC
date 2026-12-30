@@ -6,7 +6,7 @@ import ServiceManagement
 // The daemon can already be awaiting approval even when register() throws.
 @MainActor
 enum TunnelService {
-    enum Issue: String { case approval, registration }
+    enum Issue: String { case approval, registration, service }
     static let key = "irspeedyServiceProtocol"
     static let version = 3
 
@@ -52,10 +52,39 @@ enum TunnelService {
         // Use the state after registration even on an already-registered
         // response. Never connect while the system is waiting for consent.
         state = status()
+        // The authorization dialog can close before the new registration is
+        // visible. Poll only status, without prompting or registering again.
+        for delay: UInt64 in [100, 250, 500] {
+            guard state == .notRegistered || state == .notFound else { break }
+            do { try await Task.sleep(nanoseconds: delay * 1_000_000) }
+            catch { return .registration }
+            state = status()
+        }
         if state == .enabled || state == .requiresApproval {
             defaults.set(version, forKey: key)
             return state == .enabled ? nil : .approval
         }
         return pendingApproval ? .approval : .registration
+    }
+
+    // A Mach service can lag behind its enabled status on first approval.
+    // Retry a read-only handshake once, never a request to start a tunnel.
+    static func handshake(status: () -> SMAppService.Status,
+                          probe: @MainActor () async -> Bool) async -> Issue? {
+        func permissionIssue() -> Issue? {
+            let state = status()
+            if state == .requiresApproval { return .approval }
+            return state == .enabled ? nil : .registration
+        }
+        for attempt in 0...1 {
+            if attempt > 0 {
+                do { try await Task.sleep(nanoseconds: 400_000_000) }
+                catch { return .service }
+            }
+            guard !Task.isCancelled else { return .service }
+            if let issue = permissionIssue() { return issue }
+            if await probe() { return permissionIssue() }
+        }
+        return permissionIssue() ?? .service
     }
 }

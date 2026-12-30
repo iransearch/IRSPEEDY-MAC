@@ -92,7 +92,7 @@ func (m *meter) report(failures int) string {
 // Probe the authenticated primary pool, never the default OS path. Allow
 // traffic to continue during transient failures, then exit so the owner can
 // restore settings before rebuilding the pool. Closing stdin always wins.
-func (m *meter) monitor(client *http.Client, target string, state activePolicy, stop <-chan struct{}, commands <-chan string, probe *url.URL, share *shareController) error {
+func (m *meter) monitor(client *http.Client, targets []string, state activePolicy, stop <-chan struct{}, commands <-chan string, probe *url.URL, share *shareController) error {
 	ticker := time.NewTicker(2 * time.Second)
 	defer ticker.Stop()
 	ctx, cancel := context.WithCancel(context.Background())
@@ -143,18 +143,8 @@ func (m *meter) monitor(client *http.Client, target string, state activePolicy, 
 				checking = true
 				next = now.Add(20 * time.Second)
 				go func() {
-					req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
-					if err != nil {
-						replies <- false
-						return
-					}
-					reply, err := client.Do(req)
-					if err != nil {
-						replies <- false
-						return
-					}
-					_ = reply.Body.Close()
-					replies <- reply.StatusCode == http.StatusNoContent
+					_, err := measureRoutes(ctx, client, targets, false)
+					replies <- err == nil
 				}()
 			}
 		}

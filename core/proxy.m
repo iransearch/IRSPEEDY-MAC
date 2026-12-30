@@ -6,6 +6,9 @@
 #import <sys/stat.h>
 #import <poll.h>
 #import <signal.h>
+#import <stdio.h>
+#import <stdlib.h>
+#import <string.h>
 #import <unistd.h>
 #import <errno.h>
 
@@ -112,11 +115,44 @@ static BOOL update(AuthorizationRef auth, NSString *journal, NSNumber *port) {
     return ok;
 }
 
-static int supervise(AuthorizationRef auth, NSString *journal, int port) {
+// A single private pipe from the running app accepts only a loopback port
+// or STOP. A partial command must not strand the proxy on a dead listener.
+static int readLeaseCommand(int input) {
+    char line[6];
+    int count = 0;
+    struct pollfd source = { .fd = input, .events = POLLIN };
+    while (!stopping) {
+        int ready = poll(&source, 1, 1000);
+        if (ready < 0 && errno == EINTR) continue;
+        if (!ready && !count) continue;
+        char ch;
+        if (ready <= 0 || read(input, &ch, 1) != 1) return -1;
+        if (ch == '\n') {
+            line[count] = 0;
+            if (!strcmp(line, "STOP")) return 0;
+            if (count < 4 || line[0] == '0') return -1;
+            int port = 0;
+            for (int i = 0; i < count; ++i) {
+                if (line[i] < '0' || line[i] > '9') return -1;
+                port = port * 10 + line[i] - '0';
+            }
+            return port >= 1024 && port <= 65535 ? port : -1;
+        }
+        if (!ch || count == 5) return -1;
+        line[count++] = ch;
+    }
+    return -1;
+}
+
+static BOOL replyToApp(const char *text) {
+    return puts(text) >= 0 && fflush(stdout) == 0;
+}
+
+static int supervise(AuthorizationRef auth, NSString *journal, int port, BOOL session) {
     if (!update(auth, journal, nil)) return 1;
     if (port == 0) return 0;
     BOOL connected = update(auth, journal, @(port));
-    BOOL reported = NO;
+    BOOL reported = NO, released = NO;
     if (connected) {
         NSString *original = [NSDictionary dictionaryWithContentsOfFile:journal][@"service"];
         int attempts = 0;
@@ -128,22 +164,32 @@ static int supervise(AuthorizationRef auth, NSString *journal, int port) {
                 for (NSArray *keys in groups()) active &= matches(effective, keys, @(port));
                 if (!active && (reported || ++attempts > 40)) break;
                 if (active && !reported) {
-                    puts("READY");
-                    fflush(stdout);
+                    if (!replyToApp("READY")) break;
                     reported = YES;
                 }
             }
             int result = poll(&input, 1, reported ? 1000 : 100);
-            if (result > 0 || (result < 0 && errno != EINTR)) break;
+            if (result > 0) {
+                released = session && reported && readLeaseCommand(STDIN_FILENO) == 0;
+                break;
+            }
+            if (result < 0 && errno != EINTR) break;
         }
     }
     // Normal disconnect, parent crash, signal and failed activation all go
     // through the same restoration path. Keep a journal on failed restoration.
     BOOL restored = update(auth, journal, nil);
-    return restored && reported ? 0 : 1;
+    return restored && reported && (!session || released) ? 0 : 1;
 }
 
 static int selfTest(void) {
+    int channel[2];
+    const char commands[] = "1024\nSTOP\n65535\nSTOP\n1023\n65536\n-1024\n";
+    if (pipe(channel) || write(channel[1], commands, sizeof(commands)-1) != sizeof(commands)-1) return 1;
+    close(channel[1]);
+    int expected[] = {1024, 0, 65535, 0, -1, -1, -1, -1};
+    for (int i = 0; i < 8; ++i) if (readLeaseCommand(channel[0]) != expected[i]) return 1;
+    close(channel[0]);
     NSDictionary *original = @{@"HTTPEnable": @0, @"HTTPPort": @8888, @"HTTPProxy": @"prior"};
     NSMutableDictionary *settings = original.mutableCopy;
     NSDictionary *record = @{@"previous": original, @"port": @18080};
@@ -160,8 +206,9 @@ int main(int argc, const char *argv[]) {
     @autoreleasepool {
         if (argc != 2 || geteuid() == 0) return 1;
         if (strcmp(argv[1], "--self-test") == 0) return selfTest();
+        BOOL session = !strcmp(argv[1], "--session");
         int port = 0;
-        if (strcmp(argv[1], "--recover") != 0) {
+        if (!session && strcmp(argv[1], "--recover") != 0) {
             char *end = NULL;
             long number = strtol(argv[1], &end, 10);
             if (*end || number < 1024 || number > 65535) return 1;
@@ -178,11 +225,26 @@ int main(int argc, const char *argv[]) {
         NSString *journal = [folder stringByAppendingPathComponent:@"proxy-lease.plist"];
         NSString *path = [folder stringByAppendingPathComponent:@"proxy-lease.lock"];
         int fd = open(path.fileSystemRepresentation, O_RDWR | O_CREAT | O_NOFOLLOW, 0600);
-        if (fd < 0 || flock(fd, LOCK_EX | LOCK_NB) != 0) return 1;
+        if (fd < 0) return 1;
         AuthorizationRef auth = NULL;
         if (AuthorizationCreate(NULL, kAuthorizationEmptyEnvironment, kAuthorizationFlagDefaults, &auth)
                 != errAuthorizationSuccess) return 1;
-        int result = supervise(auth, journal, port);
+        // Keep only this app session's AuthorizationRef. macOS remains in
+        // charge of prompting if its rights expire. Never keep a preferences
+        // lock or a system proxy enabled between acknowledged connections.
+        int result = 0;
+        while (!stopping) {
+            @autoreleasepool {
+                if (session) {
+                    port = readLeaseCommand(STDIN_FILENO);
+                    if (port <= 0 || stopping) break;
+                }
+                if (flock(fd, LOCK_EX | LOCK_NB) != 0) { result = 1; break; }
+                result = supervise(auth, journal, port, session);
+                if (flock(fd, LOCK_UN) != 0) { result = 1; break; }
+                if (result || !session || stopping || !replyToApp("IDLE")) break;
+            }
+        }
         AuthorizationFree(auth, kAuthorizationFlagDefaults);
         close(fd);
         return result;

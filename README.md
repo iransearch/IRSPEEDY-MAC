@@ -32,6 +32,9 @@ the macOS Keychain is opt-in. The account is rechecked every 30 minutes.
   refuses to replace an active third-party proxy. A network change can end
   the session. When enabled, automatic recovery retries after loss of a
   previously established session. A manual stop or logout cancels retries.
+  Disconnect restores the previous proxy settings. The helper can reuse
+  the current macOS authorization until logout or quit. macOS can prompt
+  again when needed. The helper never receives or stores your Mac password.
 
 ## Desktop controls
 
@@ -48,6 +51,14 @@ the macOS Keychain is opt-in. The account is rechecked every 30 minutes.
   preserves the first measured working profile in each country. Residential
   connections require a selection with a successful test. The subscription meter blocks new sessions
   after exhaustion without terminating an existing connection solely for usage.
+- The list shows measured HTTP 204 latency through the selected pool. A
+  primary and backup HTTPS destination share four seconds. If the first
+  response takes under a second, ranking tries a second sample on that
+  connection. A failed retry or a new connection preserves the first sample.
+  The smart choice also considers variation and recent failures. Two or
+  more consecutive failures pause a link for 30, 120, then 300 seconds.
+  Health history stays in memory and clears on logout or network loss.
+  Active pools favor stable routes with passive monitoring and dial failover.
 - The displayed exit address and IANA zone are sampled together from
   ipwho.is over the main pool. A subsequent connection may exit elsewhere.
   Changing the Mac time zone is a separate, confirmed, system-wide action.

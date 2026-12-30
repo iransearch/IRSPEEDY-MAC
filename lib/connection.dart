@@ -97,7 +97,7 @@ class Connection extends ChangeNotifier {
     online = value;
     if (!online) {
       if (phase == Phase.connected) _lost();
-      unawaited(catalog.cancel());
+      unawaited(catalog.clear());
     } else {
       final wake = _wake;
       if (wake != null && !wake.isCompleted) {
@@ -392,7 +392,7 @@ class Connection extends ChangeNotifier {
       _wake = null;
       if (id != _revision) return;
       if (!online) { _retry--; continue; }
-      if (_manual == null) await catalog.clear();
+      if (_manual == null) await catalog.clear(keepHistory: true);
       if (id != _revision || await _attempt(id)) return;
     }
     if (id == _revision) {
@@ -451,6 +451,7 @@ class Connection extends ChangeNotifier {
       if (_revision != id) return true;
       if (pool.quotaExhausted) throw const QuotaExhausted();
       final links = manual == null ? catalog.automaticLinks(_choices) : catalog.preferredLinks(pool).take(512).toList();
+      if (links.isEmpty) throw PlatformException(code: 'health');
       final policy = preferences.policy(aiLinks, share, perApp: mode == Mode.perApp);
       _activeLinks = links.toSet();
       _activeAI = preferences.smart ? aiLinks.take(256).toSet() : const {};
@@ -482,6 +483,14 @@ class Connection extends ChangeNotifier {
         PlatformException(code: 'installation') => installationMessage,
         PlatformException(code: 'registration') =>
           'مک نتوانست اتصال را فعال کند. برنامه را کامل ببندید و دوباره باز کنید.',
+        PlatformException(code: 'service') =>
+          'سرویس اتصال پاسخ نداد. اجازهٔ فعالیت IRSPEEDY در پس‌زمینه را بررسی کنید.',
+        PlatformException(code: 'engine') =>
+          'اتصال کامل راه‌اندازی نشد. برنامه را ببندید و دوباره باز کنید.',
+        PlatformException(code: 'network') =>
+          'شبکه آماده نیست. پس از برقراری اینترنت دوباره وصل شوید.',
+        PlatformException(code: 'health') =>
+          'پاسخی دریافت نشد. کمی بعد دوباره تلاش کنید یا موقعیت دیگری را انتخاب کنید.',
         PlatformException(code: 'incomplete') =>
           'فایل‌های برنامه کامل نیستند. نسخهٔ رسمی را دوباره نصب کنید.',
         QuotaExhausted() => 'حجم آی‌پی خانگی تمام شده است.',
@@ -491,7 +500,9 @@ class Connection extends ChangeNotifier {
       };
       final released = await _release();
       if (id != _revision) return true;
-      if (released && reason == null && phase == Phase.reconnecting) return false;
+      final transient = error is PlatformException &&
+          const {'service', 'engine', 'network', 'health'}.contains(error.code);
+      if (released && (reason == null || transient) && phase == Phase.reconnecting) return false;
       if (released) message = reason ?? 'اتصال برقرار نشد. موقعیت یا تنظیمات اتصال را بررسی کنید.';
       _idle();
       return true;

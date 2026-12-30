@@ -3,8 +3,10 @@ from throneproj/Throne 1.5.0 (b9d36f308872e0772bc337edc1c3743613ba856b).
 Upstream source and copyright notices
 https://github.com/throneproj/Throne/tree/b9d36f308872e0772bc337edc1c3743613ba856b
 
-IRSPEEDY contributors, 2026-12-30. Changes include a new stdin entry point,
+IRSPEEDY contributors, 2026-12-31. Changes include a new stdin entry point,
 a restricted profile parser, pool orchestration and a macOS proxy helper.
+core/adapt_pool.py adapts throneproj/sing-box 7d5e7e22a5df during the
+build to share the two-destination measurement in core/latency.go.
 These helpers are distributed under GNU GPL version 3, without warranty.
 See Throne-GPL-3.txt or upstream/LICENSE. Other included components retain
 their licenses in their source modules.

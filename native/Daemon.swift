@@ -160,6 +160,7 @@ private final class Tunnel: NSObject, TunnelPeer {
     private var closed = false
     private var stopping = false
     private var pending: ((Bool) -> Void)?
+    private var startFailure: TunnelStartFailure?
     private var stopReplies: [(Bool) -> Void] = []
     init(uid: uid_t) { self.uid = uid }
 
@@ -246,7 +247,13 @@ private final class Tunnel: NSObject, TunnelPeer {
 
     func traffic(_ reply: @escaping (String) -> Void) {
         queue.async {
-            if !consoleUser(self.uid) || ProcessInfo.processInfo.systemUptime - self.heartbeat > 25 { self.shutdown() }
+            guard consoleUser(self.uid) else {
+                self.shutdown()
+                return reply("")
+            }
+            if let issue = self.startFailure { return reply(issue.marker) }
+            guard self.ready else { return reply("") }
+            if ProcessInfo.processInfo.systemUptime - self.heartbeat > 25 { self.shutdown() }
             let snapshot = ([self.stats] + Array(self.updates.values)).joined(separator: "\n")
             self.updates.removeAll()
             reply(self.ready && self.child?.isRunning == true ? snapshot : "")
@@ -255,9 +262,14 @@ private final class Tunnel: NSObject, TunnelPeer {
 
     func start(_ request: Data, reply: @escaping (Bool) -> Void) {
         queue.async {
+            self.startFailure = nil
             guard !self.closed, owner == nil, consoleUser(self.uid),
-                  var payload = SessionRequest.canonical(request), let path = try? privateCore()
+                  var payload = SessionRequest.canonical(request)
             else { return reply(false) }
+            guard let path = try? privateCore() else {
+                self.startFailure = .incomplete
+                return reply(false)
+            }
             defer { try? FileManager.default.removeItem(at: path.deletingLastPathComponent()) }
             guard consoleUser(self.uid) else { return reply(false) }
             let proc = Process(), stdin = Pipe(), stdout = Pipe()
@@ -333,6 +345,9 @@ private final class Tunnel: NSObject, TunnelPeer {
 
     private func didExit(_ task: Process) {
         guard child === task else { return }
+        if pending != nil {
+            startFailure = .exited(task.terminationStatus, normally: task.terminationReason == .exit)
+        }
         pending?(false)
         pending = nil
         ready = false
@@ -351,8 +366,8 @@ private final class Tunnel: NSObject, TunnelPeer {
         guard !stopping else { return }
         stopping = true
         ready = false
-        pending?(false)
-        pending = nil
+        // EOF can arrive before the process termination callback. Retain the
+        // one pending start reply until didExit has classified its exit code.
         // EOF asks the core to unwind routes. Keep serving XPC while it exits.
         try? input?.fileHandleForWriting.close()
         input = nil
@@ -365,6 +380,8 @@ private final class Tunnel: NSObject, TunnelPeer {
             guard let self, let task, self.child === task else { return }
             guard task.isRunning else { return self.didExit(task) }
             // Report the timeout but keep ownership until the termination event.
+            self.pending?(false)
+            self.pending = nil
             self.stopReplies.forEach { $0(false) }
             self.stopReplies.removeAll()
         }

@@ -129,6 +129,7 @@ class _HomeState extends State<Home> {
       expiry?.cancel();
       refresh?.cancel();
       await connection.stop();
+      await connection.core.closeProxySession();
       return AppExitResponse.exit;
     }, onResume: () {
       if (live && session != null) unawaited(_validate());
@@ -316,6 +317,7 @@ class _HomeState extends State<Home> {
     api?.close();
     setState(() { pending = true; refreshing = false; });
     await connection.stop();
+    await connection.core.closeProxySession();
     await connection.catalog.clear();
     connection.updateAccount(null);
     if (live) Navigator.of(context).popUntil((route) => route.isFirst);

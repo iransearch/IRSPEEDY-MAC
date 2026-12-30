@@ -25,7 +25,7 @@ else
     cp "$work/Throne/core/go.mod" "$work/Throne/core/go.sum" "$sourceDir/upstream/core/"
     cp -R "$work/Throne/core/internal/"{boxmain,distro,xray,xraydns,netmon} "$sourceDir/upstream/core/internal/"
 fi
-cp "$here/"*.go "$here/proxy.m" "$here/build.sh" "$here/NOTICE.txt" "$sourceDir/core/"
+cp "$here/"*.go "$here/proxy.m" "$here/build.sh" "$here/adapt_pool.py" "$here/NOTICE.txt" "$sourceDir/core/"
 cp "$sourceDir/upstream/LICENSE" "$resources/Throne-GPL-3.txt"
 cp "$here/NOTICE.txt" "$resources/Throne-NOTICE.txt"
 # Build-time, integrity-pinned data only. Keep the exact same inputs in the
@@ -68,12 +68,24 @@ export GOMODCACHE="$work/modcache" GOTOOLCHAIN=local GOWORK=off
 export CGO_ENABLED=1 CGO_LDFLAGS="-weak_framework UniformTypeIdentifiers"
 flags="-s -w -checklinkname=0 -X runtime.godebugDefault=multipathtcp=0,tlsdemote256ecc=0,x509sslcertoverrideplatform=0"
 tags=with_clash_api,with_quic,with_wireguard,with_utls,with_gvisor,badlinkname,tfogo_checklinkname0
-go test -mod=readonly -tags "$tags" -ldflags "$flags" ./cmd/irspeedy
+# Use the same authenticated 204 criteria for background member ranking
+# as for list probes. Keep the module cache and shipped upstream pristine.
+module=github.com/sagernet/sing-box
+go mod download "$module"
+boxDir=$(go list -mod=readonly -m -f '{{.Dir}}' "$module")
+test -f "$boxDir/protocol/group/autoselector.go"
+cp -R "$boxDir" "$work/sing-box"
+chmod -R u+w "$work/sing-box"
+python3 "$sourceDir/core/adapt_pool.py" "$work/sing-box"
+cp go.mod "$work/pool.mod"
+cp go.sum "$work/pool.sum"
+go mod edit -modfile="$work/pool.mod" -replace="$module=$work/sing-box"
+go test -modfile="$work/pool.mod" -mod=readonly -tags "$tags" -ldflags "$flags" ./cmd/irspeedy
 for goarch in amd64 arm64; do
     arch=$goarch
     if [[ "$arch" = amd64 ]]; then arch=x86_64; fi
     GOOS=darwin GOARCH=$goarch CC="clang -arch $arch" CXX="clang++ -arch $arch" \
-        go build -mod=readonly -trimpath -buildvcs=false -ldflags "$flags" -tags "$tags" \
+        go build -modfile="$work/pool.mod" -mod=readonly -trimpath -buildvcs=false -ldflags "$flags" -tags "$tags" \
         -o "$work/core-$arch" ./cmd/irspeedy
 done
 lipo -create "$work/core-x86_64" "$work/core-arm64" -output "$destination/ThroneCore"
