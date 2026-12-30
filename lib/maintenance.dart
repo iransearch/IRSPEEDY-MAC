@@ -301,6 +301,7 @@ class _MaintenanceDialogState extends State<_MaintenanceDialog> {
 
   String get _status {
     if (updates.installing) return 'در حال آماده‌سازی نصب…';
+    if (updates.confirming) return 'نسخهٔ جدید تأیید شد.';
     if (updates.downloading) return 'در حال دریافت و تأیید نسخه…';
     if (updates.checking) return 'در حال بررسی نسخه‌ها…';
     if (updates.available case final String version) return 'نسخهٔ $version در دسترس است.';
@@ -436,7 +437,7 @@ class _MaintenanceDialogState extends State<_MaintenanceDialog> {
                             style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant)),
                       ])
                     : _overview(colors, locked))),
-                if (locked || updates.checking) const LinearProgressIndicator(minHeight: 2),
+                if ((locked || updates.checking) && !updates.confirming) const LinearProgressIndicator(minHeight: 2),
                 if (notice != null) Padding(padding: const EdgeInsets.only(top: 10), child:
                   Semantics(liveRegion: true, child: Text(notice!,
                       style: TextStyle(fontSize: 13, color: colors.onSurface)))),

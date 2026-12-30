@@ -358,7 +358,7 @@ class _AppPickerState extends State<_AppPicker> {
               ('pickFiles', 'فایل اجرایی', Icons.terminal),
               ('pickFolder', 'پوشه', Icons.folder_open),
             ]) PopupMenuItem(value: method, child: Row(children: [
-              Icon(icon, size: 19, color: colors.primary), const SizedBox(width: 10), Text(label)
+              Icon(icon, size: 19, color: colors.primary), const SizedBox(width: 10), Flexible(child: Text(label))
             ])),
           ]),
       ]),
@@ -366,14 +366,17 @@ class _AppPickerState extends State<_AppPicker> {
         Padding(padding: const EdgeInsets.fromLTRB(14, 14, 14, 4), child: TextField(
           onChanged: (v) => setState(() { search = v.trim().toLowerCase(); error = null; }),
           decoration: const InputDecoration(hintText: 'جستجوی نام یا مسیر', prefixIcon: Icon(Icons.search)))),
-        Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: Row(children: [
-          TextButton(onPressed: loading || checked == visible.length ? null :
-              () => setState(() => _select(visible, true)), child: const Text('انتخاب همه')),
-          TextButton(onPressed: loading || checked == 0 ? null :
-              () => setState(() => _select(visible, false)), child: const Text('لغو انتخاب همه')),
-          const Spacer(),
-          Text(faDigits(visible.length) + ' مورد', style: TextStyle(color: colors.onSurfaceVariant)),
-        ])),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: SizedBox(
+          width: double.infinity,
+          child: Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 6, runSpacing: 4, children: [
+              TextButton(onPressed: loading || checked == visible.length ? null :
+                  () => setState(() => _select(visible, true)), child: const Text('انتخاب همه')),
+              TextButton(onPressed: loading || checked == 0 ? null :
+                  () => setState(() => _select(visible, false)), child: const Text('لغو انتخاب همه')),
+              Text(faDigits(visible.length) + ' مورد', style: TextStyle(color: colors.onSurfaceVariant)),
+            ]),
+        )),
         if (loading) const LinearProgressIndicator(),
         if (error != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Text(error!, style: TextStyle(color: colors.error))),

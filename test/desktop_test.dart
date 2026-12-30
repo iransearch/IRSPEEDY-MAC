@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
@@ -18,7 +17,9 @@ void main() {
   final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   late Connection link;
   late List<MethodCall> calls;
-  setUp(() {
+  // Create and close each session in the same zone as its timers and
+  // ServerCatalog futures. Widget tests use a separate virtual clock.
+  Future<void> withConnection(Future<void> Function() body) async {
     link = Connection(interval: const Duration(seconds: 1), delays: const [2]);
     calls = [];
     messenger.setMockMethodCallHandler(control, (call) async {
@@ -30,12 +31,23 @@ void main() {
       }
       return true;
     });
-  });
-  tearDown(() async {
-    await link.stop();
-    link.dispose();
-    messenger.setMockMethodCallHandler(control, null);
-  });
+    try {
+      await body();
+    } finally {
+      await link.stop();
+      link.dispose();
+      messenger.setMockMethodCallHandler(control, null);
+    }
+  }
+
+  void connectionTest(String title, Future<void> Function() body) {
+    test(title, () => withConnection(body));
+  }
+
+  void clockTest(String title, Future<void> Function(WidgetTester) body) {
+    testWidgets(title, (tester) => withConnection(() => body(tester)),
+        timeout: const Timeout(Duration(seconds: 45)));
+  }
 
   test('multi-country pool is fair, excludes failed and residential rows', () async {
     final catalog = ServerCatalog();
@@ -48,14 +60,14 @@ void main() {
     expect(catalog.automaticLinks([many, us]), hasLength(512));
   });
 
-  test('a removed secondary country invalidates an automatic session', () async {
+  connectionTest('a removed secondary country invalidates an automatic session', () async {
     await link.catalog.check([de, us], (_) async => 40);
     await link.start([de, us], null, Mode.tunnel);
     expect(link.stillAllowed(AccountSession(username: 'a', plan: 'ECO', pools: [de, us])), isTrue);
     expect(link.stillAllowed(AccountSession(username: 'a', plan: 'ECO', pools: [de])), isFalse);
   });
 
-  test('manual Residential only and exhausted subscriptions cannot open a new tunnel', () async {
+  connectionTest('manual Residential only and exhausted subscriptions cannot open a new tunnel', () async {
     final exhausted = ServerPool(id: 'x', title: 'x', country: 'DE', links: ['a'], residential: true,
         quota: ResidentialQuota(ResidentialUsage.parse('upload=2;download=1;total=3')));
     await link.start([home], null, Mode.tunnel);
@@ -66,7 +78,7 @@ void main() {
     expect(link.catalog.preferredLinks(exhausted), isEmpty);
   });
 
-  test('application mode requires a selection and conveys the exact binary path', () async {
+  connectionTest('application mode requires a selection and conveys the exact binary path', () async {
     await link.start([de], de, Mode.perApp);
     expect(calls, isEmpty);
     link.preferences = const RoutePreferences(apps: ['/usr/bin/example']);
@@ -117,7 +129,7 @@ void main() {
     expect(info.checks, isNull);
   });
 
-  testWidgets('traffic and service status pass through one XPC poll, stop releases clock and stores totals', (tester) async {
+  clockTest('traffic and service status pass through one XPC poll, stop releases clock and stores totals', (tester) async {
     await link.start([de], de, Mode.tunnel);
     await link.locate();
     await link.checkServices();
@@ -134,7 +146,7 @@ void main() {
     expect(jsonDecode(saved), {'Mail': [500, 1000]});
   });
 
-  testWidgets('offline wait consumes no retry slots and disconnect cancels waiting', (tester) async {
+  clockTest('offline wait consumes no retry slots and disconnect cancels waiting', (tester) async {
     await link.start([de], de, Mode.tunnel);
     link.setOnline(false);
     await tester.pump();
@@ -153,7 +165,7 @@ void main() {
     expect(calls.where((c) => c.method == 'start'), hasLength(2));
   });
 
-  testWidgets('ambiguous share acknowledgement cannot leave an invisible listener', (tester) async {
+  clockTest('ambiguous share acknowledgement cannot leave an invisible listener', (tester) async {
     messenger.setMockMethodCallHandler(control, (call) async {
       calls.add(call);
       return call.method != 'command';
@@ -167,7 +179,7 @@ void main() {
     expect(link.sharing, isNull);
   });
 
-  test('sharing creates distinct, transient per-session credentials', () {
+  connectionTest('sharing creates distinct, transient per-session credentials', () async {
     const network = LocalNetwork('en0', '192.168.10.1', 1);
     final a = Sharing(network, hotspot: false);
     final b = Sharing(network, hotspot: false);

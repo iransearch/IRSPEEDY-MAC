@@ -13,7 +13,7 @@ class MacUpdates extends ChangeNotifier {
   static const interval = Duration(minutes: 30);
   Timer? _timer;
   bool _alive = true, _started = false;
-  bool automatic = true, checking = false, downloading = false, installing = false;
+  bool automatic = true, checking = false, downloading = false, confirming = false, installing = false;
   bool rolledBack = false;
   String? available;
   String status = 'idle';
@@ -97,7 +97,16 @@ class MacUpdates extends ChangeNotifier {
       staged = true;
       if (result != 'staged:$version') return 'rejected';
       if (!_alive || !canInstall()) return 'blocked';
-      if (!await confirm(version)) return 'cancelled';
+      // Approval can remain open indefinitely. Keep the transaction locked
+      // without animating a download that has already finished.
+      confirming = true;
+      _changed();
+      try {
+        if (!await confirm(version)) return 'cancelled';
+      } finally {
+        confirming = false;
+        _changed();
+      }
       // Account refresh, expiry, logout or a connection from the menu bar
       // may have started while a transfer or confirmation was pending.
       if (!_alive || !canInstall()) return 'blocked';

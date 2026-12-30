@@ -2030,7 +2030,7 @@
     },
     {
       "path": "lib/maintenance.dart",
-      "sha256": "8b1bb7625d57978c40753ed82c9ebedbd2d5effe755026f96afd8727a6723e4b",
+      "sha256": "a0c8162b5154f81239ca4ada6712778dcc3c3184a927dd15d7007089193123ab",
       "symbols": [
         {
           "line": 21,
@@ -2193,22 +2193,22 @@
           "name": "_status"
         },
         {
-          "line": 315,
+          "line": 316,
           "kind": "function",
           "name": "_secret"
         },
         {
-          "line": 321,
+          "line": 322,
           "kind": "function",
           "name": "_row"
         },
         {
-          "line": 336,
+          "line": 337,
           "kind": "function",
           "name": "_overview"
         },
         {
-          "line": 401,
+          "line": 402,
           "kind": "function",
           "name": "build"
         }
@@ -2312,7 +2312,7 @@
     },
     {
       "path": "lib/settings.dart",
-      "sha256": "781c654712c306026fdd42cd843b08355ac0c6662764506ab5ae932c51a3b9f7",
+      "sha256": "457d3173ccee5a242ec694ff6817f3eddb21ad43dd32fb778ad4028fb57c78ec",
       "symbols": [
         {
           "line": 11,
@@ -2440,47 +2440,47 @@
           "name": "build"
         },
         {
-          "line": 398,
+          "line": 401,
           "kind": "class",
           "name": "_ShareCode"
         },
         {
-          "line": 402,
+          "line": 405,
           "kind": "function",
           "name": "createState"
         },
         {
-          "line": 405,
+          "line": 408,
           "kind": "class",
           "name": "_ShareCodeState"
         },
         {
-          "line": 409,
+          "line": 412,
           "kind": "function",
           "name": "initState"
         },
         {
-          "line": 414,
+          "line": 417,
           "kind": "function",
           "name": "_load"
         },
         {
-          "line": 424,
+          "line": 427,
           "kind": "function",
           "name": "dispose"
         },
         {
-          "line": 432,
+          "line": 435,
           "kind": "function",
           "name": "build"
         },
         {
-          "line": 439,
+          "line": 442,
           "kind": "function",
           "name": "showSharing"
         },
         {
-          "line": 442,
+          "line": 445,
           "kind": "function",
           "name": "active"
         }
@@ -2488,7 +2488,7 @@
     },
     {
       "path": "lib/updater.dart",
-      "sha256": "a871e07875fd2e8cd70fab8f811fd6c7dd945ded7e78174966e7212cdf94deb5",
+      "sha256": "7c5ac8e04c01ff960fc59c88913530e43964659586219ca623f0d53fcfcf92d4",
       "symbols": [
         {
           "line": 8,
@@ -2531,7 +2531,7 @@
           "name": "install"
         },
         {
-          "line": 124,
+          "line": 133,
           "kind": "function",
           "name": "dispose"
         }
@@ -3353,7 +3353,7 @@
     },
     {
       "path": "pubspec.yaml",
-      "sha256": "3db865daa767d8f5c363b4977b0da9cade79e835410e3d320386f8fc4e1a3651",
+      "sha256": "bb9d5b7adcf4c97bb3e33fff197d92bb2d548970513401296c5eee227c824a3a",
       "symbols": []
     },
     {
@@ -3433,12 +3433,27 @@
     },
     {
       "path": "test/desktop_test.dart",
-      "sha256": "71d3e262cb666c2b8608ef52870b4c8600c4d365976a53e918fe6087a88522d4",
+      "sha256": "5cddda3b495767a9bc0af806dc79b86e3b84ea7c772c08d8859bc346e79d8b53",
       "symbols": [
         {
-          "line": 16,
+          "line": 15,
           "kind": "function",
           "name": "main"
+        },
+        {
+          "line": 22,
+          "kind": "function",
+          "name": "Function"
+        },
+        {
+          "line": 43,
+          "kind": "function",
+          "name": "connectionTest"
+        },
+        {
+          "line": 47,
+          "kind": "function",
+          "name": "clockTest"
         }
       ]
     },
@@ -3466,7 +3481,7 @@
     },
     {
       "path": "test/settings_extra_test.dart",
-      "sha256": "872e6cee7cbd646883de3ec2e94340bbcc82ed81d58189b08bc19cb73fb3440a",
+      "sha256": "e195560a807cd1ae1f878953bbc22d2cc430d4314ac22c452813da115c25df11",
       "symbols": [
         {
           "line": 8,
@@ -3492,7 +3507,7 @@
     },
     {
       "path": "test/updater_test.dart",
-      "sha256": "604fe33aa8abae19d2b9d67c3f5ede788bf32dcc4556aba15421a3dbe65afa17",
+      "sha256": "b2d89013fda260a2177431357b1a68063f63edefc22dc7b2590bc9ba8839c73a",
       "symbols": [
         {
           "line": 7,
@@ -5101,31 +5116,31 @@
     },
     {
       "from": "test/desktop_test.dart",
-      "line": 6,
+      "line": 5,
       "kind": "import",
       "to": "lib/account.dart"
     },
     {
       "from": "test/desktop_test.dart",
-      "line": 7,
+      "line": 6,
       "kind": "import",
       "to": "lib/catalog.dart"
     },
     {
       "from": "test/desktop_test.dart",
-      "line": 8,
+      "line": 7,
       "kind": "import",
       "to": "lib/connection.dart"
     },
     {
       "from": "test/desktop_test.dart",
-      "line": 9,
+      "line": 8,
       "kind": "import",
       "to": "lib/insights.dart"
     },
     {
       "from": "test/desktop_test.dart",
-      "line": 10,
+      "line": 9,
       "kind": "import",
       "to": "lib/policy.dart"
     },
@@ -7031,23 +7046,17 @@
       "from": "test/desktop_test.dart",
       "line": 1,
       "kind": "import",
-      "to": "dart:async"
-    },
-    {
-      "from": "test/desktop_test.dart",
-      "line": 2,
-      "kind": "import",
       "to": "dart:convert"
     },
     {
       "from": "test/desktop_test.dart",
-      "line": 4,
+      "line": 3,
       "kind": "import",
       "to": "package:flutter/services.dart"
     },
     {
       "from": "test/desktop_test.dart",
-      "line": 5,
+      "line": 4,
       "kind": "import",
       "to": "package:flutter_test/flutter_test.dart"
     },

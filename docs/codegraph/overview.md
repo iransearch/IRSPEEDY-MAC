@@ -331,11 +331,11 @@ flowchart TD
 | [test/connection_test.dart#5](../../test/connection_test.dart#L5) | import | [lib/account.dart](../../lib/account.dart) |
 | [test/connection_test.dart#6](../../test/connection_test.dart#L6) | import | [lib/connection.dart](../../lib/connection.dart) |
 | [test/core_test.dart#4](../../test/core_test.dart#L4) | import | [lib/core.dart](../../lib/core.dart) |
-| [test/desktop_test.dart#6](../../test/desktop_test.dart#L6) | import | [lib/account.dart](../../lib/account.dart) |
-| [test/desktop_test.dart#7](../../test/desktop_test.dart#L7) | import | [lib/catalog.dart](../../lib/catalog.dart) |
-| [test/desktop_test.dart#8](../../test/desktop_test.dart#L8) | import | [lib/connection.dart](../../lib/connection.dart) |
-| [test/desktop_test.dart#9](../../test/desktop_test.dart#L9) | import | [lib/insights.dart](../../lib/insights.dart) |
-| [test/desktop_test.dart#10](../../test/desktop_test.dart#L10) | import | [lib/policy.dart](../../lib/policy.dart) |
+| [test/desktop_test.dart#5](../../test/desktop_test.dart#L5) | import | [lib/account.dart](../../lib/account.dart) |
+| [test/desktop_test.dart#6](../../test/desktop_test.dart#L6) | import | [lib/catalog.dart](../../lib/catalog.dart) |
+| [test/desktop_test.dart#7](../../test/desktop_test.dart#L7) | import | [lib/connection.dart](../../lib/connection.dart) |
+| [test/desktop_test.dart#8](../../test/desktop_test.dart#L8) | import | [lib/insights.dart](../../lib/insights.dart) |
+| [test/desktop_test.dart#9](../../test/desktop_test.dart#L9) | import | [lib/policy.dart](../../lib/policy.dart) |
 | [test/maintenance_test.dart#6](../../test/maintenance_test.dart#L6) | import | [lib/maintenance.dart](../../lib/maintenance.dart) |
 | [test/maintenance_test.dart#10](../../test/maintenance_test.dart#L10) | channel | [native/MainFlutterWindow.swift](../../native/MainFlutterWindow.swift) |
 | [test/policy_test.dart#8](../../test/policy_test.dart#L8) | import | [lib/account.dart](../../lib/account.dart) |
@@ -418,7 +418,7 @@ flowchart TD
 | [test/catalog_test.dart](../../test/catalog_test.dart) | 2 |
 | [test/connection_test.dart](../../test/connection_test.dart) | 1 |
 | [test/core_test.dart](../../test/core_test.dart) | 1 |
-| [test/desktop_test.dart](../../test/desktop_test.dart) | 1 |
+| [test/desktop_test.dart](../../test/desktop_test.dart) | 4 |
 | [test/maintenance_test.dart](../../test/maintenance_test.dart) | 1 |
 | [test/policy_test.dart](../../test/policy_test.dart) | 1 |
 | [test/settings_extra_test.dart](../../test/settings_extra_test.dart) | 4 |

@@ -29,6 +29,10 @@ void main() {
   );
 
   testWidgets('shortcut opens picker, bulk operations preserve hidden choices and reject overflow', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(420, 610);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
     final link = Connection();
     addTearDown(link.dispose);
     final paths = List.generate(129, (i) => '/Applications/Item$i.app');
@@ -38,6 +42,8 @@ void main() {
     });
     await tester.pumpWidget(window(NetworkSettings(link: link, pickOnOpen: true)));
     await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('۱۲۹ مورد'), findsOneWidget);
     expect(find.text('Item0'), findsOneWidget);
     await tester.tap(find.text('انتخاب همه'));
     await tester.pumpAndSettle();

@@ -129,10 +129,15 @@ void main() {
     await tester.tap(find.text('دریافت و بررسی نسخه'));
     await tester.pumpAndSettle();
     expect(find.text('نصب و اجرای مجدد'), findsOneWidget);
+    expect(Maintenance.updates.confirming, isTrue);
+    expect(Maintenance.updates.busy, isTrue);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
     expect(operations(), ['checkUpdate', 'prepareUpdate']);
     await tester.tap(find.text('بعداً'));
     await tester.pumpAndSettle();
     expect(operations().last, 'discardUpdate');
+    expect(Maintenance.updates.confirming, isFalse);
+    expect(Maintenance.updates.busy, isFalse);
     expect(tester.takeException(), isNull);
     await tester.tap(find.text('بستن'));
     await tester.pumpAndSettle();
