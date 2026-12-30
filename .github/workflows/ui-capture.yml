@@ -12,7 +12,7 @@ jobs:
       github.actor == 'iransearch' &&
       github.actor_id == '123422113' &&
       github.triggering_actor == 'iransearch' &&
-      github.event.before == '4a117ef2b844dcf152fe19d36f7aec7433aeeaeb' &&
+      github.event.before == '68f5c194f404cb8c7120a73fa5ec7264428c3cfc' &&
       github.run_attempt == '1'
     runs-on: macos-26
     timeout-minutes: 15
@@ -24,10 +24,42 @@ jobs:
           persist-credentials: false
       - name: Install exact public DMG and verify its signatures and Gatekeeper
         run: bash signed-check/prepare.sh
-      - name: Observe signed application's window and automation availability without account data
+      - name: Prepare standalone Xcode UI test for the installed app
         run: |
-          set -eu
-          xcrun swiftc -swift-version 5 signed-check/probe.swift -o "$RUNNER_TEMP/probe"
-          open -n "$APP_PATH"
-          sleep 6
-          "$RUNNER_TEMP/probe"
+          set -euo pipefail
+          umask 077
+          openssl_bin="$(brew --prefix openssl@3)/bin/openssl"
+          printf check | "$openssl_bin" cms -encrypt -binary -outform DER -aes-256-gcm -recip signed-check/recipient.pem -keyopt rsa_padding_mode:oaep -keyopt rsa_oaep_md:sha256 >/dev/null
+          echo "OPENSSL_BIN=$openssl_bin" >> "$GITHUB_ENV"
+          export CHECK_ROOT="$(mktemp -d "$RUNNER_TEMP/irs-window.XXXXXXXX")"
+          echo "CHECK_ROOT=$CHECK_ROOT" >> "$GITHUB_ENV"
+          xcrun swiftc -swift-version 5 signed-check/finish.swift -o "$RUNNER_TEMP/finish"
+          python3 signed-check/project.py
+          xcodebuild build-for-testing -project "$CHECK_ROOT/SignedUI.xcodeproj" -scheme SignedUI -destination 'platform=macOS,arch=arm64' -derivedDataPath "$CHECK_ROOT/Build" -quiet
+          python3 signed-check/project.py prepare
+      - name: Observe full tunnel and system proxy in the same signed session
+        timeout-minutes: 10
+        env:
+          IRSPEEDY_UI_USERNAME: ${{ secrets.IRSPEEDY_UI_USERNAME }}
+          IRSPEEDY_UI_PASSWORD: ${{ secrets.IRSPEEDY_UI_PASSWORD }}
+        run: bash signed-check/session.sh
+      - name: Check installed signature and protect connected windows
+        id: frames
+        if: always() && env.CHECK_ROOT != ''
+        run: |
+          codesign --verify --deep --strict --all-architectures "$APP_PATH"
+          bash signed-check/transfer.sh
+      - name: Transfer only encrypted connected windows
+        if: always() && steps.frames.outputs.has_screens == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: macOS-protected-screens
+          path: ${{ runner.temp }}/screens.cms
+          if-no-files-found: error
+          retention-days: 1
+      - name: Discard temporary test output on the ephemeral runner
+        if: always() && env.CHECK_ROOT != ''
+        run: |
+          case "$CHECK_ROOT" in
+            "$RUNNER_TEMP"/irs-window.????????) rm -rf -- "$CHECK_ROOT" ;;
+          esac
