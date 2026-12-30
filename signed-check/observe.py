@@ -24,8 +24,8 @@ def proxies():
     return dict(re.findall(r'^\s*([A-Za-z0-9]+) : (\S+)\s*$',data,re.M))
 def effective():
     try:
-        port = plistlib.loads(journal.read_bytes())['port']
         p=proxies()
+        port = int(p.get('HTTPPort','0'))
         if 1024 <= port <= 65535 and all(p.get(k+'Enable')=='1' and p.get(k+'Proxy')=='127.0.0.1' and p.get(k+'Port')==str(port) for k in ('HTTP','HTTPS','SOCKS')):
             return port
     except Exception: pass
@@ -65,7 +65,7 @@ def verify(mode, port):
         size=2097152
         sample=run(*cmd,'--max-time','9','--max-filesize',str(size),'-L','--range','0-'+str(size-1),
                    '-w','%{http_code} %{remote_ip} %{size_download} %{time_total}',
-                   'https://github.com/iransearch/IRSPEEDY-MAC/releases/download/v1.2.5/IRSPEEDY-1.2.5-universal.dmg',deadline=10).split()
+                   'https://github.com/iransearch/IRSPEEDY-MAC/releases/download/v1.2.6/IRSPEEDY-1.2.6-universal.dmg',deadline=10).split()
         if (len(sample)==4 and sample[0]=='206' and sample[2]==str(size)
             and route_valid(mode,port,sample[1]) and float(sample[3])>0):
             report(mode,'sample-kbps-'+str(round(size*8/float(sample[3])/1000)))
@@ -102,8 +102,8 @@ while time.monotonic()-start < 510 and not (root/'finished').exists():
         'new-tunnel':bool(interfaces()-original)}
     port=effective()
     changes['effective-proxy']=port is not None
-    if mode=='tunnel':
-        changes['service-recorded']=run('/usr/bin/defaults','read','com.irspeedy.client.mac','irspeedyServiceProtocol')=='3'
+    if mode in ('proxy','repeat','tunnel'):
+        changes['service-recorded']=run('/usr/bin/defaults','read','com.irspeedy.client.mac','irspeedyServiceProtocol')=='4'
         changes['daemon-loaded']=bool(run('/bin/launchctl','print','system/com.irspeedy.client.mac.tunnel'))
     for k,v in changes.items():
         if states.get((mode,k),False)!=v:
@@ -111,7 +111,7 @@ while time.monotonic()-start < 510 and not (root/'finished').exists():
             if v: (root/(mode+"."+k)).touch()
             states[mode,k]=v
     if mode!='login' and mode not in done and (root/(mode+'.ui')).exists():
-        is_up = bool(port and changes['proxy-helper']) if mode!='tunnel' else changes['new-tunnel'] and changes['daemon-loaded']
+        is_up = bool(port and changes['tunnel-service'] and changes['daemon-loaded'] and not changes['proxy-helper']) if mode!='tunnel' else changes['new-tunnel'] and changes['daemon-loaded']
         if is_up and changes['engine']:
             done.add(mode)
             (root/(mode+'.network')).touch()

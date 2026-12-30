@@ -7,11 +7,11 @@ test -z "$(pgrep -x IRSPEEDY || true)"
 app=/Applications/IRSPEEDY.app
 if ! test -w /Applications; then mkdir -p "$HOME/Applications"; app="$HOME/Applications/IRSPEEDY.app"; fi
 test ! -e "$app" && test ! -L "$app" || exit 1
-im="$RUNNER_TEMP/IRSPEEDY-1.2.5-universal.dmg"
+im="$RUNNER_TEMP/IRSPEEDY-1.2.6-universal.dmg"
 mount="$(mktemp -d)"
 cd "$RUNNER_TEMP"
-curl --fail --silent --show-error --retry 2 --max-time 150 --proto '=https' --proto-redir '=https' -L 'https://github.com/iransearch/IRSPEEDY-MAC/releases/download/v1.2.5/IRSPEEDY-1.2.5-universal.dmg' -o "$im"
-echo "cc02af5438617dc158a3134b9cf1cd8005ac7f6c2d84a397b99773618fae0a98  $im" | shasum -a 256 -c -
+curl --fail --silent --show-error --retry 2 --max-time 150 --proto '=https' --proto-redir '=https' -L 'https://github.com/iransearch/IRSPEEDY-MAC/releases/download/v1.2.6/IRSPEEDY-1.2.6-universal.dmg' -o "$im"
+echo "0feb89216c99d5591d068be8452bd1b8f987bdd85008de53068bc8c6bd8e35d1  $im" | shasum -a 256 -c -
 codesign --verify --strict "$im"
 xcrun stapler validate "$im"
 spctl --assess --type open --context context:primary-signature --verbose=2 "$im"
@@ -21,9 +21,9 @@ ditto "$mount/IRSPEEDY.app" "$app"
 codesign --verify --deep --strict --all-architectures "$app"
 xcrun stapler validate "$app"
 spctl --assess --type execute --verbose=2 "$app"
-for pair in CFBundleIdentifier:com.irspeedy.client.mac CFBundleShortVersionString:1.2.5 CFBundleVersion:13; do
+for pair in CFBundleIdentifier:com.irspeedy.client.mac CFBundleShortVersionString:1.2.6 CFBundleVersion:14; do
   test "$(plutil -extract "${pair%:*}" raw "$app/Contents/Info.plist")" = "${pair#*:}"
 done
 lipo "$app/Contents/MacOS/IRSPEEDY" -verify_arch x86_64 arm64
-echo "Verified installed IRSPEEDY 1.2.5+13"
+echo "Verified installed IRSPEEDY 1.2.6+14"
 echo "APP_PATH=$app" >> "$GITHUB_ENV"

@@ -50,14 +50,6 @@ if pgrep -x IRSPEEDY >/dev/null; then
   "$RUNNER_TEMP/finish"
   sleep 3
 fi
-python3 - <<'PY'
-import os,subprocess
-try:
-    if subprocess.run([os.environ['APP_PATH']+'/Contents/Helpers/ProxyLease','--recover'], timeout=14, capture_output=True).returncode:
-        print("Lease recovery unconfirmed")
-except subprocess.TimeoutExpired:
-    print("Lease recovery unconfirmed")
-PY
 touch "$d/finished"
 wait "$observer" || echo "Observer not complete"
 grep -E '^(tunnel|proxy|repeat|login) [0-9.]+ [a-z0-9-]+$|^Network (restored|restoration unverified)$' "$d/monitor" || true

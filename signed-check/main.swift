@@ -192,87 +192,6 @@ final class DesktopSession {
             }
         }
     }
-    // One owner-authorized action, limited to a test device named exactly Mac.
-    // Read only the installed client's accessible controls. No AX text is logged.
-    private var confirmedRemoval = false
-    private func labels() throws -> [String: [AXUIElement]] {
-        try target()
-        let app = AXUIElementCreateApplication(proc.processIdentifier)
-        AXUIElementSetMessagingTimeout(app, 0.6)
-        var seen = 0
-        var result: [String:[AXUIElement]] = [:]
-        let allowed: Set<String> = ["برای ورود، یک دستگاه را حذف کنید","Mac","انصراف",
-            "حذف دستگاه","دسترسی «Mac» از این حساب حذف شود؟","حذف"]
-        func visit(_ node: AXUIElement) {
-            guard seen < 650 else { return }
-            seen += 1
-            var role: CFTypeRef?
-            AXUIElementCopyAttributeValue(node,"AXRole" as CFString,&role)
-            if let s = role as? String, ["AXTextField","AXTextArea","AXSecureTextField"].contains(s) {return}
-            var found = Set<String>()
-            for attr in ["AXTitle","AXDescription","AXValue","AXLabel"] {
-                var value: CFTypeRef?
-                guard AXUIElementCopyAttributeValue(node,attr as CFString,&value) == .success,
-                      let raw = value as? String else {continue}
-                let name = raw.trimmingCharacters(in:.whitespacesAndNewlines)
-                if allowed.contains(name) {found.insert(name)}
-            }
-            if found.count == 1, let name = found.first {result[name,default:[]].append(node)}
-            var children:CFTypeRef?
-            AXUIElementCopyAttributeValue(node,"AXChildren" as CFString,&children)
-            for child in (children as? [AXUIElement] ?? []) {visit(child)}
-        }
-        visit(app)
-        return result
-    }
-    private func pressMatched(_ node: AXUIElement) throws {
-        try target()
-        var names: CFArray?
-        if AXUIElementCopyActionNames(node, &names) == .success,
-           let actions = names as? [String], actions.contains("AXPress") {
-            try require(AXUIElementPerformAction(node, "AXPress" as CFString) == .success, "device-action-failed")
-            delay(1.0)
-            return
-        }
-        // Some Flutter versions expose a label inside its parent button.
-        var position: CFTypeRef?, dimensions: CFTypeRef?
-        var point=CGPoint.zero, size=CGSize.zero
-        guard AXUIElementCopyAttributeValue(node,"AXPosition" as CFString,&position) == .success,
-              AXUIElementCopyAttributeValue(node,"AXSize" as CFString,&dimensions) == .success,
-              let p=position, let d=dimensions, CFGetTypeID(p)==AXValueGetTypeID(), CFGetTypeID(d)==AXValueGetTypeID(),
-              AXValueGetValue(p as! AXValue,.cgPoint,&point), AXValueGetValue(d as! AXValue,.cgSize,&size),
-              size.width>0, size.width<400, size.height>5, size.height<95 else {
-            traceUI("no-confirmed-device-button")
-            throw Problem.stopped
-        }
-        let x=Double(point.x+size.width/2)-left, y=Double(point.y+size.height/2)-top
-        try require(x>20 && x<400 && y>65 && y<height-20,"unsafe-device-position")
-        try click(x,y,1.0)
-    }
-    private func deviceDialog() throws {
-        try require(!confirmedRemoval,"device-limit-after-one-removal")
-        delay(1.1)
-        let list = try labels()
-        try require(list["برای ورود، یک دستگاه را حذف کنید"] != nil, "device-list-title-not-confirmed")
-        traceUI("device-limit-confirmed")
-        guard let mac = list["Mac"]?.first else {
-            traceUI("no-exact-device-match")
-            throw Problem.stopped
-        }
-        traceUI("exact-test-device-matched")
-        try pressMatched(mac)
-        delay(0.7)
-        let dialog=try labels()
-        try require(dialog["حذف دستگاه"] != nil && dialog["دسترسی «Mac» از این حساب حذف شود؟"] != nil &&
-                    dialog["انصراف"] != nil && dialog["برای ورود، یک دستگاه را حذف کنید"] == nil,
-                    "exact-confirmation-not-found")
-        guard let remove=dialog["حذف"]?.first else { traceUI("no-exact-removal-button");throw Problem.stopped }
-        confirmedRemoval = true
-        traceUI("approved-single-removal")
-        try pressMatched(remove)
-        traceUI("requested-single-removal")
-        delay(2)
-    }
     private func login() throws {
         try target()
         delay(0.5)
@@ -329,6 +248,8 @@ final class DesktopSession {
         try require(own(),"password-focus-lost")
         try typeInApp(fields[1])
         try require(try frame().fieldChanged(from:passFrame,center:b-149),"second-field-not-entered")
+        traceUI("login-input-completed")
+        delay(1.0)
         try click(210,b-85,0.3)
         traceUI("login-submitted")
         for i in 0..<120 {
@@ -341,8 +262,9 @@ final class DesktopSession {
                 let latest=try frame()
                 if latest.dashboard { traceUI("authenticated");return }
                 if hint("دستگاه را حذف کنید") || (previous>0.85 && latest.rgb(405,140).0<0.7 && latest.rgb(200,height/2).0>0.8) {
-                    try deviceDialog()
-                    continue
+                    if hint("برای ورود، یک دستگاه را حذف کنید") { traceUI("device-limit-confirmed") }
+                    else { traceUI("login-modal-no-action") }
+                    throw Problem.stopped
                 }
                 if i==1 || i==13 {
                     if latest.login {traceUI("login-page-remained")}
@@ -390,8 +312,8 @@ final class DesktopSession {
             systemPrompts(mode)
             if !own() {
                 if exists(mode+".authorization-window") && time>15 {traceUI(mode+"-requires-consent");throw Problem.stopped}
-                if mode=="tunnel" && (exists("tunnel.settings") || exists("tunnel.system-settings-window")) && time>1 {
-                    traceUI("tunnel-settings-opened")
+                if (exists(mode+".settings") || exists(mode+".system-settings-window")) && time>1 {
+                    traceUI(mode+"-settings-opened")
                     guard let proc=NSRunningApplication.runningApplications(withBundleIdentifier:identifier).first(where:{$0.bundleURL?.path==product}) else {throw Problem.stopped}
                     _=proc.activate(options:[.activateIgnoringOtherApps])
                     delay(1.5)
@@ -429,6 +351,8 @@ final class DesktopSession {
             if !page.dashboard {departed=true}
             if page.dashboard && (departed || time>2) {
                 if hint("اجازهٔ فعالیت") {traceUI(mode+"-background-approval")}
+                else if hint("ارتباط با سرویس مک") {traceUI(mode+"-handshake")}
+                else if hint("برای تکمیل به‌روزرسانی") {traceUI(mode+"-old-service")}
                 else if hint("مجوز شبکه") {traceUI(mode+"-proxy-permission")}
                 else if hint("سرویس اتصال پاسخ نداد") {traceUI(mode+"-service-unavailable")}
                 else if hint("اتصال کامل راه‌اندازی نشد") {traceUI(mode+"-engine-unavailable")}

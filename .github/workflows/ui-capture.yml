@@ -12,10 +12,10 @@ jobs:
       github.actor == 'iransearch' &&
       github.actor_id == '123422113' &&
       github.triggering_actor == 'iransearch' &&
-      github.event.before == 'e7491287f9795d4281ab3343efcf394f7994fe85' &&
+      github.event.before == '94cd54513cded1595c81b52b7d1d364edb888eb1' &&
       github.run_attempt == '1'
     runs-on: macos-15-intel
-    timeout-minutes: 16
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -31,6 +31,12 @@ jobs:
             xcrun otool -arch all -l "$APP_PATH/Contents/$part" | awk '/architecture / || /minos / || /LC_VERSION_MIN_MACOSX/ {print}'
           done
           xcrun otool -arch all -L "$APP_PATH/Contents/MacOS/IRSPEEDY"
+      - name: Check the real signed client and signed service twice on Intel
+        run: |
+          set -eu
+          test "$(uname -m)" = x86_64
+          sw_vers -productVersion
+          bash signed-check/verify_service.sh "$APP_PATH"
       - name: Check first launch through Launch Services and app responsiveness
         run: |
           xcodebuild -version
