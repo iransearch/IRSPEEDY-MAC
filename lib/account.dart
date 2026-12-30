@@ -17,6 +17,8 @@ export 'account_support.dart';
 
 typedef _Json = Map<String, dynamic>;
 
+enum LoginStep { account, subscription, servers }
+
 class AccountException implements Exception {
   const AccountException(this.message, {this.rejected = false, this.expired = false, this.renewalUrl});
   final String message;
@@ -554,7 +556,9 @@ class AccountClient {
     return null;
   }
 
-  Future<AccountSession> login(String username, String password) async {
+  Future<AccountSession> login(String username, String password,
+      {void Function(LoginStep)? onStep}) async {
+    onStep?.call(LoginStep.account);
     final reply = await _post('/api/server/list/all', username, password, _name, deviceToken);
     final data = reply.json['data'];
     final id = reply.id;
@@ -562,6 +566,7 @@ class AccountClient {
     if (data is! String || data.isEmpty) throw _invalid;
     final clock = Stopwatch()..start();
     try {
+      onStep?.call(LoginStep.subscription);
       final envelope = await Isolate.run(() => _openEnvelope(data, key, id));
       if (_closed) throw _unavailable;
       final user = envelope['user_data'];
@@ -593,6 +598,7 @@ class AccountClient {
       final plan = groupName.isNotEmpty ? groupName :
           (eco ? 'ECO' : (num.tryParse('$groupId') == 4 ? 'PLUS+' : ''));
       final residential = envelope['residential_vpn'] ?? user['residential_vpn'];
+      onStep?.call(LoginStep.servers);
       final (pools, quota) = await _catalog(envelope['groups'],
           eco || residential is! _Json ? null : residential);
       if (_closed) throw _unavailable;

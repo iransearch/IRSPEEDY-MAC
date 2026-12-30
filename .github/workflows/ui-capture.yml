@@ -1,0 +1,55 @@
+name: Capture IRSPEEDY macOS window
+on:
+  push:
+    branches: ['ui-capture/windows-123']
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: macos-26
+    timeout-minutes: 20
+    env:
+      CI: 'true'
+      FLUTTER_SUPPRESS_ANALYTICS: 'true'
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Prepare Flutter for macOS
+        run: |
+          git clone --quiet --depth 1 --branch 3.50.4 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = fd84ba6db81a704a5cc59ea539c3ecc244c930b3
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/flutter/bin/flutter" --version
+          python3 ci/version.py >> "$GITHUB_ENV"
+      - name: Prepare app
+        run: |
+          bash ci/bootstrap.sh
+          flutter pub get
+          flutter analyze --no-fatal-infos --no-fatal-warnings
+      - name: Run regression tests
+        id: tests
+        continue-on-error: true
+        run: flutter test --reporter expanded
+      - name: Launch actual app for pre-login screenshots
+        run: |
+          flutter build macos --release --no-pub --target=capture.dart --dart-define=APP_VERSION="$APP_VERSION" --build-name="$APP_VERSION" --build-number="$BUILD_NUMBER"
+          app="build/macos/Build/Products/Release/IRSPEEDY.app/Contents"
+          mkdir -p "$app/Helpers"
+          xcrun clang -fobjc-arc -framework Foundation -framework Security -framework SystemConfiguration core/proxy.m -o "$app/Helpers/ProxyLease"
+          export IRSPEEDY_PICTURES="$RUNNER_TEMP/pictures"
+          mkdir -p "$IRSPEEDY_PICTURES"
+          "$app/MacOS/IRSPEEDY"
+          shasum -a 256 "$IRSPEEDY_PICTURES"/*.png
+      - name: Keep only captured PNGs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: IRSPEEDY-macOS-window
+          path: ${{ runner.temp }}/pictures/*.png
+          if-no-files-found: error
+          retention-days: 3
+      - name: Require regression tests to pass
+        if: steps.tests.outcome == 'failure'
+        run: exit 1

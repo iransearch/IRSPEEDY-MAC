@@ -24,24 +24,30 @@ flowchart TD
   node12["account_support.dart"]
   node13["appearance.dart"]
   node14["catalog.dart"]
-  node15["connection.dart"]
-  node16["core.dart"]
-  node17["country_info.dart"]
-  node18["insights.dart"]
-  node19["login_dns.dart"]
-  node20["main.dart"]
-  node21["maintenance.dart"]
-  node22["policy.dart"]
-  node23["settings.dart"]
-  node24["updater.dart"]
-  node25["views.dart"]
-  node26["Daemon.swift"]
-  node27["MainFlutterWindow.swift"]
-  node28["Peer.swift"]
-  node29["TunnelService.swift"]
-  node30["UpdateAgent.swift"]
-  node31["UpdateKit.swift"]
-  node32["com.irspeedy.client.mac.tunnel.plist"]
+  node15["connected.dart"]
+  node16["connection.dart"]
+  node17["core.dart"]
+  node18["country_info.dart"]
+  node19["flags.dart"]
+  node20["insights.dart"]
+  node21["login.dart"]
+  node22["login_dns.dart"]
+  node23["main.dart"]
+  node24["maintenance.dart"]
+  node25["policy.dart"]
+  node26["settings.dart"]
+  node27["settings_chrome.dart"]
+  node28["settings_methods.dart"]
+  node29["settings_sharing.dart"]
+  node30["updater.dart"]
+  node31["views.dart"]
+  node32["Daemon.swift"]
+  node33["MainFlutterWindow.swift"]
+  node34["Peer.swift"]
+  node35["TunnelService.swift"]
+  node36["UpdateAgent.swift"]
+  node37["UpdateKit.swift"]
+  node38["com.irspeedy.client.mac.tunnel.plist"]
   node2 -->|call| node4
   node3 -->|call| node1
   node3 -->|call| node4
@@ -54,50 +60,65 @@ flowchart TD
   node9 -->|call| node7
   node11 -->|export| node12
   node11 -->|import| node12
-  node11 -->|import| node19
-  node13 -->|import| node15
+  node11 -->|import| node22
+  node13 -->|import| node16
   node14 -->|import| node11
   node15 -->|import| node11
   node15 -->|import| node14
   node15 -->|import| node16
   node15 -->|import| node18
-  node15 -->|import| node21
-  node15 -->|import| node22
-  node15 -->|channel| node27
-  node16 -->|executable| node3
-  node16 -->|executable| node10
-  node16 -->|import| node22
-  node20 -->|import| node11
-  node20 -->|import| node13
-  node20 -->|import| node15
-  node20 -->|import| node21
-  node20 -->|import| node25
+  node15 -->|import| node19
+  node16 -->|import| node11
+  node16 -->|import| node14
+  node16 -->|import| node17
+  node16 -->|import| node20
+  node16 -->|import| node24
+  node16 -->|import| node25
+  node16 -->|channel| node33
+  node17 -->|executable| node3
+  node17 -->|executable| node10
+  node17 -->|import| node25
   node21 -->|import| node11
-  node21 -->|import| node24
-  node21 -->|channel| node27
-  node23 -->|import| node14
-  node23 -->|import| node15
-  node23 -->|import| node22
-  node24 -->|channel| node27
-  node25 -->|import| node11
-  node25 -->|import| node13
-  node25 -->|import| node14
-  node25 -->|import| node15
-  node25 -->|import| node17
-  node25 -->|import| node18
-  node25 -->|import| node21
-  node25 -->|import| node23
-  node26 -->|executable| node3
-  node26 -->|peer| node28
-  node27 -->|xpc| node26
-  node27 -->|peer| node28
-  node27 -->|call| node29
-  node27 -->|call| node31
-  node27 -->|service| node32
-  node30 -->|peer| node28
-  node30 -->|call| node31
-  node31 -->|executable| node3
-  node31 -->|peer| node28
+  node21 -->|import| node13
+  node23 -->|import| node11
+  node23 -->|import| node13
+  node23 -->|import| node16
+  node23 -->|import| node24
+  node23 -->|import| node31
+  node24 -->|import| node11
+  node24 -->|import| node27
+  node24 -->|import| node30
+  node24 -->|channel| node33
+  node26 -->|import| node14
+  node26 -->|import| node16
+  node26 -->|import| node25
+  node26 -->|import| node27
+  node26 -->|part| node28
+  node26 -->|part| node29
+  node27 -->|import| node13
+  node30 -->|channel| node33
+  node31 -->|import| node11
+  node31 -->|import| node13
+  node31 -->|import| node14
+  node31 -->|import| node15
+  node31 -->|import| node16
+  node31 -->|import| node18
+  node31 -->|import| node19
+  node31 -->|import| node20
+  node31 -->|export| node21
+  node31 -->|import| node24
+  node31 -->|import| node26
+  node32 -->|executable| node3
+  node32 -->|peer| node34
+  node33 -->|xpc| node32
+  node33 -->|peer| node34
+  node33 -->|call| node35
+  node33 -->|call| node37
+  node33 -->|service| node38
+  node36 -->|peer| node34
+  node36 -->|call| node37
+  node37 -->|executable| node3
+  node37 -->|peer| node34
 ```
 
 ## Source references
@@ -114,9 +135,11 @@ flowchart TD
 | [.github/workflows/macos-release.yml#58](../../.github/workflows/macos-release.yml#L58) | test | [test/account_support_test.dart](../../test/account_support_test.dart) |
 | [.github/workflows/macos-release.yml#58](../../.github/workflows/macos-release.yml#L58) | test | [test/account_test.dart](../../test/account_test.dart) |
 | [.github/workflows/macos-release.yml#58](../../.github/workflows/macos-release.yml#L58) | test | [test/catalog_test.dart](../../test/catalog_test.dart) |
+| [.github/workflows/macos-release.yml#58](../../.github/workflows/macos-release.yml#L58) | test | [test/connected_test.dart](../../test/connected_test.dart) |
 | [.github/workflows/macos-release.yml#58](../../.github/workflows/macos-release.yml#L58) | test | [test/connection_test.dart](../../test/connection_test.dart) |
 | [.github/workflows/macos-release.yml#58](../../.github/workflows/macos-release.yml#L58) | test | [test/core_test.dart](../../test/core_test.dart) |
 | [.github/workflows/macos-release.yml#58](../../.github/workflows/macos-release.yml#L58) | test | [test/desktop_test.dart](../../test/desktop_test.dart) |
+| [.github/workflows/macos-release.yml#58](../../.github/workflows/macos-release.yml#L58) | test | [test/login_test.dart](../../test/login_test.dart) |
 | [.github/workflows/macos-release.yml#58](../../.github/workflows/macos-release.yml#L58) | test | [test/maintenance_test.dart](../../test/maintenance_test.dart) |
 | [.github/workflows/macos-release.yml#58](../../.github/workflows/macos-release.yml#L58) | test | [test/policy_test.dart](../../test/policy_test.dart) |
 | [.github/workflows/macos-release.yml#58](../../.github/workflows/macos-release.yml#L58) | test | [test/settings_extra_test.dart](../../test/settings_extra_test.dart) |
@@ -267,6 +290,11 @@ flowchart TD
 | [lib/account.dart#16](../../lib/account.dart#L16) | export | [lib/account_support.dart](../../lib/account_support.dart) |
 | [lib/appearance.dart#3](../../lib/appearance.dart#L3) | import | [lib/connection.dart](../../lib/connection.dart) |
 | [lib/catalog.dart#7](../../lib/catalog.dart#L7) | import | [lib/account.dart](../../lib/account.dart) |
+| [lib/connected.dart#5](../../lib/connected.dart#L5) | import | [lib/account.dart](../../lib/account.dart) |
+| [lib/connected.dart#6](../../lib/connected.dart#L6) | import | [lib/catalog.dart](../../lib/catalog.dart) |
+| [lib/connected.dart#7](../../lib/connected.dart#L7) | import | [lib/connection.dart](../../lib/connection.dart) |
+| [lib/connected.dart#8](../../lib/connected.dart#L8) | import | [lib/country_info.dart](../../lib/country_info.dart) |
+| [lib/connected.dart#9](../../lib/connected.dart#L9) | import | [lib/flags.dart](../../lib/flags.dart) |
 | [lib/connection.dart#7](../../lib/connection.dart#L7) | import | [lib/account.dart](../../lib/account.dart) |
 | [lib/connection.dart#8](../../lib/connection.dart#L8) | import | [lib/catalog.dart](../../lib/catalog.dart) |
 | [lib/connection.dart#9](../../lib/connection.dart#L9) | import | [lib/core.dart](../../lib/core.dart) |
@@ -279,26 +307,36 @@ flowchart TD
 | [lib/core.dart#160](../../lib/core.dart#L160) | executable | [core/main.go](../../core/main.go) |
 | [lib/core.dart#186](../../lib/core.dart#L186) | executable | [core/main.go](../../core/main.go) |
 | [lib/core.dart#195](../../lib/core.dart#L195) | executable | [core/proxy.m](../../core/proxy.m) |
+| [lib/login.dart#5](../../lib/login.dart#L5) | import | [lib/account.dart](../../lib/account.dart) |
+| [lib/login.dart#6](../../lib/login.dart#L6) | import | [lib/appearance.dart](../../lib/appearance.dart) |
 | [lib/main.dart#9](../../lib/main.dart#L9) | import | [lib/account.dart](../../lib/account.dart) |
 | [lib/main.dart#10](../../lib/main.dart#L10) | import | [lib/appearance.dart](../../lib/appearance.dart) |
 | [lib/main.dart#11](../../lib/main.dart#L11) | import | [lib/connection.dart](../../lib/connection.dart) |
 | [lib/main.dart#12](../../lib/main.dart#L12) | import | [lib/maintenance.dart](../../lib/maintenance.dart) |
 | [lib/main.dart#13](../../lib/main.dart#L13) | import | [lib/views.dart](../../lib/views.dart) |
 | [lib/maintenance.dart#12](../../lib/maintenance.dart#L12) | import | [lib/account.dart](../../lib/account.dart) |
-| [lib/maintenance.dart#13](../../lib/maintenance.dart#L13) | import | [lib/updater.dart](../../lib/updater.dart) |
-| [lib/maintenance.dart#17](../../lib/maintenance.dart#L17) | channel | [native/MainFlutterWindow.swift](../../native/MainFlutterWindow.swift) |
+| [lib/maintenance.dart#13](../../lib/maintenance.dart#L13) | import | [lib/settings_chrome.dart](../../lib/settings_chrome.dart) |
+| [lib/maintenance.dart#14](../../lib/maintenance.dart#L14) | import | [lib/updater.dart](../../lib/updater.dart) |
+| [lib/maintenance.dart#18](../../lib/maintenance.dart#L18) | channel | [native/MainFlutterWindow.swift](../../native/MainFlutterWindow.swift) |
 | [lib/settings.dart#7](../../lib/settings.dart#L7) | import | [lib/catalog.dart](../../lib/catalog.dart) |
 | [lib/settings.dart#8](../../lib/settings.dart#L8) | import | [lib/connection.dart](../../lib/connection.dart) |
 | [lib/settings.dart#9](../../lib/settings.dart#L9) | import | [lib/policy.dart](../../lib/policy.dart) |
+| [lib/settings.dart#10](../../lib/settings.dart#L10) | import | [lib/settings_chrome.dart](../../lib/settings_chrome.dart) |
+| [lib/settings.dart#12](../../lib/settings.dart#L12) | part | [lib/settings_methods.dart](../../lib/settings_methods.dart) |
+| [lib/settings.dart#13](../../lib/settings.dart#L13) | part | [lib/settings_sharing.dart](../../lib/settings_sharing.dart) |
+| [lib/settings_chrome.dart#3](../../lib/settings_chrome.dart#L3) | import | [lib/appearance.dart](../../lib/appearance.dart) |
 | [lib/updater.dart#10](../../lib/updater.dart#L10) | channel | [native/MainFlutterWindow.swift](../../native/MainFlutterWindow.swift) |
-| [lib/views.dart#7](../../lib/views.dart#L7) | import | [lib/account.dart](../../lib/account.dart) |
-| [lib/views.dart#8](../../lib/views.dart#L8) | import | [lib/appearance.dart](../../lib/appearance.dart) |
-| [lib/views.dart#9](../../lib/views.dart#L9) | import | [lib/catalog.dart](../../lib/catalog.dart) |
-| [lib/views.dart#10](../../lib/views.dart#L10) | import | [lib/connection.dart](../../lib/connection.dart) |
-| [lib/views.dart#11](../../lib/views.dart#L11) | import | [lib/country_info.dart](../../lib/country_info.dart) |
+| [lib/views.dart#5](../../lib/views.dart#L5) | import | [lib/account.dart](../../lib/account.dart) |
+| [lib/views.dart#6](../../lib/views.dart#L6) | import | [lib/appearance.dart](../../lib/appearance.dart) |
+| [lib/views.dart#7](../../lib/views.dart#L7) | import | [lib/catalog.dart](../../lib/catalog.dart) |
+| [lib/views.dart#8](../../lib/views.dart#L8) | import | [lib/connection.dart](../../lib/connection.dart) |
+| [lib/views.dart#9](../../lib/views.dart#L9) | import | [lib/connected.dart](../../lib/connected.dart) |
+| [lib/views.dart#10](../../lib/views.dart#L10) | import | [lib/country_info.dart](../../lib/country_info.dart) |
+| [lib/views.dart#11](../../lib/views.dart#L11) | import | [lib/flags.dart](../../lib/flags.dart) |
 | [lib/views.dart#12](../../lib/views.dart#L12) | import | [lib/insights.dart](../../lib/insights.dart) |
 | [lib/views.dart#13](../../lib/views.dart#L13) | import | [lib/maintenance.dart](../../lib/maintenance.dart) |
 | [lib/views.dart#14](../../lib/views.dart#L14) | import | [lib/settings.dart](../../lib/settings.dart) |
+| [lib/views.dart#16](../../lib/views.dart#L16) | export | [lib/login.dart](../../lib/login.dart) |
 | [native/Daemon.swift#108](../../native/Daemon.swift#L108) | executable | [core/main.go](../../core/main.go) |
 | [native/Daemon.swift#113](../../native/Daemon.swift#L113) | peer | [native/Peer.swift](../../native/Peer.swift) |
 | [native/Daemon.swift#116](../../native/Daemon.swift#L116) | executable | [core/main.go](../../core/main.go) |
@@ -307,30 +345,30 @@ flowchart TD
 | [native/Daemon.swift#387](../../native/Daemon.swift#L387) | peer | [native/Peer.swift](../../native/Peer.swift) |
 | [native/Daemon.swift#396](../../native/Daemon.swift#L396) | peer | [native/Peer.swift](../../native/Peer.swift) |
 | [native/Daemon.swift#400](../../native/Daemon.swift#L400) | peer | [native/Peer.swift](../../native/Peer.swift) |
-| [native/MainFlutterWindow.swift#34](../../native/MainFlutterWindow.swift#L34) | peer | [native/Peer.swift](../../native/Peer.swift) |
-| [native/MainFlutterWindow.swift#34](../../native/MainFlutterWindow.swift#L34) | service | [native/com.irspeedy.client.mac.tunnel.plist](../../native/com.irspeedy.client.mac.tunnel.plist) |
-| [native/MainFlutterWindow.swift#102](../../native/MainFlutterWindow.swift#L102) | call | [native/UpdateKit.swift](../../native/UpdateKit.swift) |
-| [native/MainFlutterWindow.swift#105](../../native/MainFlutterWindow.swift#L105) | call | [native/UpdateKit.swift](../../native/UpdateKit.swift) |
-| [native/MainFlutterWindow.swift#117](../../native/MainFlutterWindow.swift#L117) | call | [native/UpdateKit.swift](../../native/UpdateKit.swift) |
-| [native/MainFlutterWindow.swift#144](../../native/MainFlutterWindow.swift#L144) | call | [native/UpdateKit.swift](../../native/UpdateKit.swift) |
-| [native/MainFlutterWindow.swift#148](../../native/MainFlutterWindow.swift#L148) | call | [native/UpdateKit.swift](../../native/UpdateKit.swift) |
-| [native/MainFlutterWindow.swift#192](../../native/MainFlutterWindow.swift#L192) | peer | [native/Peer.swift](../../native/Peer.swift) |
-| [native/MainFlutterWindow.swift#197](../../native/MainFlutterWindow.swift#L197) | peer | [native/Peer.swift](../../native/Peer.swift) |
-| [native/MainFlutterWindow.swift#197](../../native/MainFlutterWindow.swift#L197) | xpc | [native/Daemon.swift](../../native/Daemon.swift) |
-| [native/MainFlutterWindow.swift#198](../../native/MainFlutterWindow.swift#L198) | peer | [native/Peer.swift](../../native/Peer.swift) |
-| [native/MainFlutterWindow.swift#223](../../native/MainFlutterWindow.swift#L223) | peer | [native/Peer.swift](../../native/Peer.swift) |
-| [native/MainFlutterWindow.swift#235](../../native/MainFlutterWindow.swift#L235) | peer | [native/Peer.swift](../../native/Peer.swift) |
-| [native/MainFlutterWindow.swift#237](../../native/MainFlutterWindow.swift#L237) | peer | [native/Peer.swift](../../native/Peer.swift) |
-| [native/MainFlutterWindow.swift#237](../../native/MainFlutterWindow.swift#L237) | xpc | [native/Daemon.swift](../../native/Daemon.swift) |
-| [native/MainFlutterWindow.swift#238](../../native/MainFlutterWindow.swift#L238) | peer | [native/Peer.swift](../../native/Peer.swift) |
-| [native/MainFlutterWindow.swift#261](../../native/MainFlutterWindow.swift#L261) | peer | [native/Peer.swift](../../native/Peer.swift) |
-| [native/MainFlutterWindow.swift#279](../../native/MainFlutterWindow.swift#L279) | peer | [native/Peer.swift](../../native/Peer.swift) |
-| [native/MainFlutterWindow.swift#287](../../native/MainFlutterWindow.swift#L287) | call | [native/UpdateKit.swift](../../native/UpdateKit.swift) |
-| [native/MainFlutterWindow.swift#292](../../native/MainFlutterWindow.swift#L292) | peer | [native/Peer.swift](../../native/Peer.swift) |
-| [native/MainFlutterWindow.swift#293](../../native/MainFlutterWindow.swift#L293) | peer | [native/Peer.swift](../../native/Peer.swift) |
-| [native/MainFlutterWindow.swift#299](../../native/MainFlutterWindow.swift#L299) | call | [native/TunnelService.swift](../../native/TunnelService.swift) |
-| [native/MainFlutterWindow.swift#313](../../native/MainFlutterWindow.swift#L313) | peer | [native/Peer.swift](../../native/Peer.swift) |
-| [native/MainFlutterWindow.swift#325](../../native/MainFlutterWindow.swift#L325) | peer | [native/Peer.swift](../../native/Peer.swift) |
+| [native/MainFlutterWindow.swift#35](../../native/MainFlutterWindow.swift#L35) | peer | [native/Peer.swift](../../native/Peer.swift) |
+| [native/MainFlutterWindow.swift#35](../../native/MainFlutterWindow.swift#L35) | service | [native/com.irspeedy.client.mac.tunnel.plist](../../native/com.irspeedy.client.mac.tunnel.plist) |
+| [native/MainFlutterWindow.swift#118](../../native/MainFlutterWindow.swift#L118) | call | [native/UpdateKit.swift](../../native/UpdateKit.swift) |
+| [native/MainFlutterWindow.swift#121](../../native/MainFlutterWindow.swift#L121) | call | [native/UpdateKit.swift](../../native/UpdateKit.swift) |
+| [native/MainFlutterWindow.swift#133](../../native/MainFlutterWindow.swift#L133) | call | [native/UpdateKit.swift](../../native/UpdateKit.swift) |
+| [native/MainFlutterWindow.swift#172](../../native/MainFlutterWindow.swift#L172) | call | [native/UpdateKit.swift](../../native/UpdateKit.swift) |
+| [native/MainFlutterWindow.swift#176](../../native/MainFlutterWindow.swift#L176) | call | [native/UpdateKit.swift](../../native/UpdateKit.swift) |
+| [native/MainFlutterWindow.swift#220](../../native/MainFlutterWindow.swift#L220) | peer | [native/Peer.swift](../../native/Peer.swift) |
+| [native/MainFlutterWindow.swift#225](../../native/MainFlutterWindow.swift#L225) | peer | [native/Peer.swift](../../native/Peer.swift) |
+| [native/MainFlutterWindow.swift#225](../../native/MainFlutterWindow.swift#L225) | xpc | [native/Daemon.swift](../../native/Daemon.swift) |
+| [native/MainFlutterWindow.swift#226](../../native/MainFlutterWindow.swift#L226) | peer | [native/Peer.swift](../../native/Peer.swift) |
+| [native/MainFlutterWindow.swift#251](../../native/MainFlutterWindow.swift#L251) | peer | [native/Peer.swift](../../native/Peer.swift) |
+| [native/MainFlutterWindow.swift#263](../../native/MainFlutterWindow.swift#L263) | peer | [native/Peer.swift](../../native/Peer.swift) |
+| [native/MainFlutterWindow.swift#265](../../native/MainFlutterWindow.swift#L265) | peer | [native/Peer.swift](../../native/Peer.swift) |
+| [native/MainFlutterWindow.swift#265](../../native/MainFlutterWindow.swift#L265) | xpc | [native/Daemon.swift](../../native/Daemon.swift) |
+| [native/MainFlutterWindow.swift#266](../../native/MainFlutterWindow.swift#L266) | peer | [native/Peer.swift](../../native/Peer.swift) |
+| [native/MainFlutterWindow.swift#289](../../native/MainFlutterWindow.swift#L289) | peer | [native/Peer.swift](../../native/Peer.swift) |
+| [native/MainFlutterWindow.swift#307](../../native/MainFlutterWindow.swift#L307) | peer | [native/Peer.swift](../../native/Peer.swift) |
+| [native/MainFlutterWindow.swift#315](../../native/MainFlutterWindow.swift#L315) | call | [native/UpdateKit.swift](../../native/UpdateKit.swift) |
+| [native/MainFlutterWindow.swift#320](../../native/MainFlutterWindow.swift#L320) | peer | [native/Peer.swift](../../native/Peer.swift) |
+| [native/MainFlutterWindow.swift#321](../../native/MainFlutterWindow.swift#L321) | peer | [native/Peer.swift](../../native/Peer.swift) |
+| [native/MainFlutterWindow.swift#327](../../native/MainFlutterWindow.swift#L327) | call | [native/TunnelService.swift](../../native/TunnelService.swift) |
+| [native/MainFlutterWindow.swift#341](../../native/MainFlutterWindow.swift#L341) | peer | [native/Peer.swift](../../native/Peer.swift) |
+| [native/MainFlutterWindow.swift#353](../../native/MainFlutterWindow.swift#L353) | peer | [native/Peer.swift](../../native/Peer.swift) |
 | [native/UpdateAgent.swift#61](../../native/UpdateAgent.swift#L61) | peer | [native/Peer.swift](../../native/Peer.swift) |
 | [native/UpdateAgent.swift#106](../../native/UpdateAgent.swift#L106) | call | [native/UpdateKit.swift](../../native/UpdateKit.swift) |
 | [native/UpdateAgent.swift#108](../../native/UpdateAgent.swift#L108) | call | [native/UpdateKit.swift](../../native/UpdateKit.swift) |
@@ -354,6 +392,10 @@ flowchart TD
 | [test/account_test.dart#5](../../test/account_test.dart#L5) | import | [lib/account.dart](../../lib/account.dart) |
 | [test/catalog_test.dart#4](../../test/catalog_test.dart#L4) | import | [lib/account.dart](../../lib/account.dart) |
 | [test/catalog_test.dart#5](../../test/catalog_test.dart#L5) | import | [lib/catalog.dart](../../lib/catalog.dart) |
+| [test/connected_test.dart#3](../../test/connected_test.dart#L3) | import | [lib/account.dart](../../lib/account.dart) |
+| [test/connected_test.dart#4](../../test/connected_test.dart#L4) | import | [lib/appearance.dart](../../lib/appearance.dart) |
+| [test/connected_test.dart#5](../../test/connected_test.dart#L5) | import | [lib/connected.dart](../../lib/connected.dart) |
+| [test/connected_test.dart#6](../../test/connected_test.dart#L6) | import | [lib/connection.dart](../../lib/connection.dart) |
 | [test/connection_test.dart#5](../../test/connection_test.dart#L5) | import | [lib/account.dart](../../lib/account.dart) |
 | [test/connection_test.dart#6](../../test/connection_test.dart#L6) | import | [lib/connection.dart](../../lib/connection.dart) |
 | [test/core_test.dart#4](../../test/core_test.dart#L4) | import | [lib/core.dart](../../lib/core.dart) |
@@ -362,6 +404,10 @@ flowchart TD
 | [test/desktop_test.dart#7](../../test/desktop_test.dart#L7) | import | [lib/connection.dart](../../lib/connection.dart) |
 | [test/desktop_test.dart#8](../../test/desktop_test.dart#L8) | import | [lib/insights.dart](../../lib/insights.dart) |
 | [test/desktop_test.dart#9](../../test/desktop_test.dart#L9) | import | [lib/policy.dart](../../lib/policy.dart) |
+| [test/login_test.dart#5](../../test/login_test.dart#L5) | import | [lib/account.dart](../../lib/account.dart) |
+| [test/login_test.dart#6](../../test/login_test.dart#L6) | import | [lib/appearance.dart](../../lib/appearance.dart) |
+| [test/login_test.dart#7](../../test/login_test.dart#L7) | import | [lib/connection.dart](../../lib/connection.dart) |
+| [test/login_test.dart#8](../../test/login_test.dart#L8) | import | [lib/login.dart](../../lib/login.dart) |
 | [test/maintenance_test.dart#6](../../test/maintenance_test.dart#L6) | import | [lib/maintenance.dart](../../lib/maintenance.dart) |
 | [test/maintenance_test.dart#10](../../test/maintenance_test.dart#L10) | channel | [native/MainFlutterWindow.swift](../../native/MainFlutterWindow.swift) |
 | [test/policy_test.dart#8](../../test/policy_test.dart#L8) | import | [lib/account.dart](../../lib/account.dart) |
@@ -414,25 +460,31 @@ flowchart TD
 | [core/profiles_test.go](../../core/profiles_test.go) | 10 |
 | [core/profiles_xhttp.go](../../core/profiles_xhttp.go) | 4 |
 | [core/proxy.m](../../core/proxy.m) | 11 |
-| [lib/account.dart](../../lib/account.dart) | 48 |
+| [lib/account.dart](../../lib/account.dart) | 49 |
 | [lib/account_support.dart](../../lib/account_support.dart) | 15 |
-| [lib/appearance.dart](../../lib/appearance.dart) | 3 |
+| [lib/appearance.dart](../../lib/appearance.dart) | 16 |
 | [lib/catalog.dart](../../lib/catalog.dart) | 20 |
+| [lib/connected.dart](../../lib/connected.dart) | 16 |
 | [lib/connection.dart](../../lib/connection.dart) | 37 |
 | [lib/core.dart](../../lib/core.dart) | 20 |
 | [lib/country_info.dart](../../lib/country_info.dart) | 3 |
+| [lib/flags.dart](../../lib/flags.dart) | 5 |
 | [lib/insights.dart](../../lib/insights.dart) | 10 |
+| [lib/login.dart](../../lib/login.dart) | 17 |
 | [lib/login_dns.dart](../../lib/login_dns.dart) | 14 |
-| [lib/main.dart](../../lib/main.dart) | 22 |
-| [lib/maintenance.dart](../../lib/maintenance.dart) | 36 |
+| [lib/main.dart](../../lib/main.dart) | 23 |
+| [lib/maintenance.dart](../../lib/maintenance.dart) | 37 |
 | [lib/policy.dart](../../lib/policy.dart) | 18 |
-| [lib/settings.dart](../../lib/settings.dart) | 34 |
+| [lib/settings.dart](../../lib/settings.dart) | 21 |
+| [lib/settings_chrome.dart](../../lib/settings_chrome.dart) | 3 |
+| [lib/settings_methods.dart](../../lib/settings_methods.dart) | 31 |
+| [lib/settings_sharing.dart](../../lib/settings_sharing.dart) | 26 |
 | [lib/updater.dart](../../lib/updater.dart) | 9 |
-| [lib/views.dart](../../lib/views.dart) | 51 |
+| [lib/views.dart](../../lib/views.dart) | 37 |
 | [native/AppDelegate.swift](../../native/AppDelegate.swift) | 4 |
 | [native/Daemon.swift](../../native/Daemon.swift) | 25 |
 | [native/Desktop.swift](../../native/Desktop.swift) | 8 |
-| [native/MainFlutterWindow.swift](../../native/MainFlutterWindow.swift) | 13 |
+| [native/MainFlutterWindow.swift](../../native/MainFlutterWindow.swift) | 14 |
 | [native/Maintenance.swift](../../native/Maintenance.swift) | 14 |
 | [native/Peer.swift](../../native/Peer.swift) | 13 |
 | [native/TunnelService.swift](../../native/TunnelService.swift) | 3 |
@@ -444,14 +496,16 @@ flowchart TD
 | [test/account_support_test.dart](../../test/account_support_test.dart) | 1 |
 | [test/account_test.dart](../../test/account_test.dart) | 4 |
 | [test/catalog_test.dart](../../test/catalog_test.dart) | 2 |
+| [test/connected_test.dart](../../test/connected_test.dart) | 4 |
 | [test/connection_test.dart](../../test/connection_test.dart) | 1 |
 | [test/core_test.dart](../../test/core_test.dart) | 1 |
 | [test/desktop_test.dart](../../test/desktop_test.dart) | 4 |
+| [test/login_test.dart](../../test/login_test.dart) | 1 |
 | [test/maintenance_test.dart](../../test/maintenance_test.dart) | 1 |
 | [test/policy_test.dart](../../test/policy_test.dart) | 1 |
-| [test/settings_extra_test.dart](../../test/settings_extra_test.dart) | 4 |
+| [test/settings_extra_test.dart](../../test/settings_extra_test.dart) | 5 |
 | [test/updater_test.dart](../../test/updater_test.dart) | 2 |
-| [test/views_test.dart](../../test/views_test.dart) | 10 |
+| [test/views_test.dart](../../test/views_test.dart) | 11 |
 | [tools/graph.py](../../tools/graph.py) | 12 |
 | [tools/release.py](../../tools/release.py) | 3 |
 | [tools/test_graph.py](../../tools/test_graph.py) | 8 |

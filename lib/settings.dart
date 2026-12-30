@@ -7,6 +7,10 @@ import 'package:flutter/services.dart' show PlatformException;
 import 'catalog.dart';
 import 'connection.dart';
 import 'policy.dart';
+import 'settings_chrome.dart';
+
+part 'settings_methods.dart';
+part 'settings_sharing.dart';
 
 enum ShareKind { off, lan, hotspot }
 
@@ -22,40 +26,33 @@ String formatBytes(int count) {
 }
 
 class NetworkSettings extends StatefulWidget {
-  const NetworkSettings({super.key, required this.link, this.live = false, this.pickOnOpen = false});
+  const NetworkSettings({
+    super.key, required this.link, this.live = false, this.pickOnOpen = false,
+    this.mode, this.onMode, this.onPassword, this.onMaintenance,
+  });
   final Connection link;
   final bool live, pickOnOpen;
+  final Mode? mode;
+  final ValueChanged<Mode>? onMode;
+  final VoidCallback? onPassword, onMaintenance;
   @override
   State<NetworkSettings> createState() => _NetworkSettingsState();
 }
 
 class _NetworkSettingsState extends State<NetworkSettings> {
-  late final initial = widget.link.preferences;
-  late final apps = initial.apps.toSet(), filters = initial.shield.toSet();
-  late final vpn = TextEditingController(text: initial.vpn.join('\n'));
-  late final direct = TextEditingController(text: initial.direct.join('\n'));
-  late final port = TextEditingController(text: (widget.link.sharing?.port ?? 10888).toString());
-  late bool split = initial.split, gaming = initial.gaming, smart = initial.smart, reconnect = initial.reconnect;
-  late ShareKind kind = widget.live ? (widget.link.sharing == null ? ShareKind.lan : ShareKind.off) :
-      widget.link.sharing == null ? ShareKind.off :
-      widget.link.sharing!.hotspot ? ShareKind.hotspot : ShareKind.lan;
-  late LocalNetwork? network = widget.link.sharing?.network;
-  List<LocalNetwork> choices = [];
+  Connection get link => widget.link;
+  late Mode mode = widget.mode ?? link.mode;
+  late bool smart = link.preferences.smart;
+  bool busy = false;
   String? notice;
-  bool busy = false, loading = false;
-  int revision = 0;
-  Timer? bridgeWatch;
-  bool polling = false;
 
   @override
   void initState() {
     super.initState();
-    _watchNetwork();
-    if (widget.live) widget.link.addListener(_liveChanged);
+    if (widget.live) link.addListener(_liveChanged);
     if (widget.pickOnOpen && !widget.live) {
-      gaming = false;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _pickApps();
+        if (mounted) _methods(pickOnOpen: true);
       });
     }
   }
@@ -66,417 +63,212 @@ class _NetworkSettingsState extends State<NetworkSettings> {
 
   @override
   void dispose() {
-    if (widget.live) widget.link.removeListener(_liveChanged);
-    bridgeWatch?.cancel();
-    vpn.dispose();
-    direct.dispose();
-    port.dispose();
+    if (widget.live) link.removeListener(_liveChanged);
     super.dispose();
   }
 
-  void _watchNetwork() {
-    bridgeWatch?.cancel();
-    revision++;
-    polling = loading = false;
-    if (kind != ShareKind.off) _refresh();
-    if (kind == ShareKind.hotspot) {
-      bridgeWatch = Timer.periodic(const Duration(seconds: 3), (_) {
-        if (mounted && !busy && !polling) _refresh(quiet: true);
-      });
-    }
-  }
-
-  Future<void> _refresh({bool quiet = false}) async {
-    final id = ++revision;
-    polling = true;
-    if (!quiet) setState(() { loading = true; notice = null; });
-    try {
-      final all = await LocalNetwork.available();
-      if (!mounted || id != revision) return;
-      choices = all.where((n) => kind == ShareKind.lan || n.bridge).toList();
-      network = choices.where((n) => n.address == network?.address &&
-          n.index == network?.index && n.name == network?.name).firstOrNull;
-      if (kind == ShareKind.hotspot && choices.length == 1) network = choices.single;
-    } catch (_) {
-      if (!mounted || id != revision) return;
-      choices = [];
-      network = null;
-    } finally {
-      if (mounted && id == revision) setState(() => polling = loading = false);
-    }
-  }
-
-  Future<void> _pickApps() async {
-    final picked = await Navigator.push<Set<String>>(context,
-        MaterialPageRoute(builder: (_) => _AppPicker(apps)));
-    if (picked == null || !mounted) return;
-    setState(() {
-      apps..clear()..addAll(picked);
-      notice = null;
-    });
+  // Persist each confirmed page atomically. Cancelling a page never applies its draft.
+  Future<void> _commit({
+    RoutePreferences? methods, Mode? selected, List<String>? shield,
+    Sharing? share, bool changeShare = false,
+  }) async {
+    final current = methods ?? link.preferences;
+    final next = changeShare ? share : link.sharing;
+    final nextMode = next?.hotspot == true && (selected ?? mode) == Mode.proxy
+        ? Mode.tunnel : selected ?? mode;
+    await link.configure(RoutePreferences(
+      apps: current.apps, split: current.split, gaming: current.gaming,
+      direct: current.direct, vpn: current.vpn, shield: shield ?? current.shield,
+      smart: smart, reconnect: current.reconnect,
+    ), next);
+    if (!mounted) return;
+    setState(() { mode = nextMode; notice = null; });
+    widget.onMode?.call(nextMode);
   }
 
   Future<void> _save() async {
-    if (busy) return;
+    if (busy || widget.live) return;
     setState(() { busy = true; notice = null; });
     try {
-      Sharing? next;
-      if (kind != ShareKind.off) {
-        final selected = network;
-        if (selected == null || !await selected.present()) {
-          throw const FormatException('شبکهٔ اشتراک را انتخاب کنید.');
-        }
-        final number = kind == ShareKind.lan ? int.tryParse(port.text) : 10888;
-        if (number == null || number < 1024 || number > 65535) {
-          throw const FormatException('درگاه باید بین ۱۰۲۴ و ۶۵۵۳۵ باشد.');
-        }
-        next = Sharing(selected, hotspot: kind == ShareKind.hotspot, port: number);
-      }
-      if (!mounted) return;
-      if (widget.live) {
-        if (!await widget.link.liveShare(next)) {
-          throw const FormatException('تغییر اشتراک انجام نشد. وضعیت اتصال و شبکه را بررسی کنید.');
-        }
-      } else {
-        if ((split || widget.pickOnOpen) && apps.isEmpty) throw const FormatException('حداقل یک برنامه را انتخاب کنید.');
-        final bypass = parseDestinations(direct.text), protected = parseDestinations(vpn.text);
-        if (bypass.any(protected.contains)) {
-          throw const FormatException('یک مقصد در هر دو فهرست ثبت شده است.');
-        }
-        await widget.link.configure(RoutePreferences(apps: apps.toList(), split: split, gaming: gaming,
-          direct: bypass, vpn: protected, shield: filters.toList(), smart: smart, reconnect: reconnect), next);
-      }
+      await _commit();
       if (mounted) Navigator.pop(context, true);
-    } on FormatException catch (error) {
-      notice = error.message.isEmpty ? 'نام دامنه یا نشانی شبکه را بررسی کنید.' : error.message;
     } catch (_) {
-      notice = 'تنظیمات ذخیره نشد. دوباره تلاش کنید.';
+      if (mounted) setState(() => notice = _saveError);
     } finally {
       if (mounted) setState(() => busy = false);
     }
   }
 
-  Widget _group(List<Widget> children) => Padding(
-    padding: const EdgeInsets.only(bottom: 12),
-    child: Material(
-      color: Theme.of(context).colorScheme.surface,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
-    ),
-  );
-
-  Widget _toggle(String title, String hint, bool value, ValueChanged<bool> action) =>
-      SwitchListTile.adaptive(title: Text(title), subtitle: Text(hint, style: const TextStyle(fontSize: 12)),
-        value: value, onChanged: busy ? null : (v) => setState(() { action(v); notice = null; }));
-
-  Widget _destinations(TextEditingController field, String label, {bool enabled = true}) => TextField(
-      controller: field, enabled: enabled, minLines: 2, maxLines: 5, maxLength: 65536,
-      textDirection: TextDirection.ltr, autocorrect: false, enableSuggestions: false,
-      decoration: InputDecoration(labelText: label, counterText: '', hintText: 'example.com\n192.0.2.0/24'));
-
-  Widget _sharing() => _group([
-    ListTile(leading: Icon(Icons.wifi_tethering, color: Theme.of(context).colorScheme.primary),
-      title: Text(widget.live ? 'اشتراک پروکسی در شبکهٔ محلی' : 'اشتراک اتصال'),
-      subtitle: Text(widget.live
-          ? kind == ShareKind.off ? 'با توقف اشتراک، اتصال خود مک برقرار می‌ماند.' : 'فقط برای همین اتصال و در شبکهٔ مورد اعتماد'
-          : 'فقط برای اتصال بعدی و در شبکهٔ مورد اعتماد', style: const TextStyle(fontSize: 12))),
-    if (!widget.live) Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-      child: SegmentedButton<ShareKind>(
-        segments: const [
-          ButtonSegment(value: ShareKind.off, label: Text('خاموش')),
-          ButtonSegment(value: ShareKind.lan, label: Text('پروکسی')),
-          ButtonSegment(value: ShareKind.hotspot, label: Text('هات‌اسپات')),
-        ],
-        showSelectedIcon: false, selected: {kind}, onSelectionChanged: (value) {
-          setState(() { kind = value.single; network = null; choices = []; notice = null; });
-          _watchNetwork();
-        })),
-    if (kind != ShareKind.off) Padding(padding: const EdgeInsets.fromLTRB(15, 0, 15, 12),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (kind == ShareKind.hotspot) ...[
-          const Text('اشتراک اینترنت را در تنظیمات مک روشن کنید. شبکه به‌صورت خودکار شناسایی می‌شود. '
-              'مسیر اتصال دستگاه دوم را با بررسی نشانی اینترنتی آن بسنجید. پس از قطع اتصال، اشتراک مک ممکن است همچنان روشن بماند.'),
-          TextButton.icon(icon: const Icon(Icons.open_in_new), label: const Text('تنظیمات اشتراک مک'),
-            onPressed: () async {
-              try {
-                if (await control.invokeMethod<bool>('sharingSettings') == true) return;
-              } catch (_) {}
-              if (mounted) setState(() => notice = 'در تنظیمات مک، بخش عمومی و سپس اشتراک‌گذاری را باز کنید.');
-            }),
-        ] else ...[
-          const Text('اطلاعات ورود پس از فعال‌سازی نشان داده می‌شود. از اشتراک پروکسی در شبکهٔ عمومی خودداری کنید.'),
-          const SizedBox(height: 12),
-          TextField(controller: port, textDirection: TextDirection.ltr, keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'درگاه')),
-        ],
-        Row(children: [
-          const Expanded(child: Text('شبکهٔ اشتراک')),
-          IconButton(onPressed: loading ? null : _refresh, icon: const Icon(Icons.refresh), tooltip: 'به‌روزرسانی شبکه‌ها'),
-        ]),
-        if (loading) const LinearProgressIndicator()
-        else if (choices.isEmpty) Text(kind == ShareKind.hotspot
-            ? 'در انتظار شبکهٔ اشتراک اینترنت مک…' : 'شبکهٔ مناسب پیدا نشد.')
-        else for (final n in choices)
-          ListTile(contentPadding: EdgeInsets.zero,
-            leading: Icon(network == n ? Icons.radio_button_checked : Icons.radio_button_unchecked),
-            title: Text(n.address, textDirection: TextDirection.ltr), subtitle: Text(n.name, textDirection: TextDirection.ltr),
-            onTap: () => setState(() => network = n)),
-      ])),
-  ]);
-
-  @override
-  Widget build(BuildContext context) => PopScope(canPop: !busy, child: Scaffold(
-    appBar: AppBar(title: Text(widget.live ? 'اشتراک اتصال' : 'تنظیمات اتصال')),
-    body: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 620),
-      child: Column(children: [
-        Expanded(child: AbsorbPointer(absorbing: busy, child: ListView(padding: const EdgeInsets.all(14), children: [
-          if (!widget.live) ...[
-          _group([
-            _toggle('اتصال مجدد خودکار', 'در صورت قطع ارتباط، دوباره تلاش می‌کنیم. هنگام اشتراک غیرفعال است.',
-                reconnect, (v) => reconnect = v),
-            _toggle('انتخاب برنامه‌ها', 'برنامه‌های انتخابی و ناشناس از اتصال امن استفاده می‌کنند. آی‌پی هوشمند و مقصدهای همیشه امن اولویت دارند.',
-                split, (v) { split = v; if (v) gaming = false; }),
-            if (split || widget.pickOnOpen) ListTile(title: Text('انتخاب برنامه‌ها  ·  ' + faDigits(apps.length)),
-                leading: const Icon(Icons.apps), trailing: const Icon(Icons.chevron_left),
-                onTap: _pickApps),
-            _toggle('حالت بازی', 'به‌جز مقصدهای محافظت‌شده، ارتباط مستقیم است. انتخاب برنامه‌ها خاموش می‌شود.',
-                gaming, (v) { gaming = v; if (v) split = false; }),
-            _toggle('آی‌پی هوشمند', widget.link.aiLinks.isEmpty
-                ? 'سرور اختصاصی در دسترس نیست. با فعال‌سازی، دسترسی به سرویس‌های مربوط محدود می‌شود.'
-                : 'اتصال جداگانه برای سرویس‌های هوش مصنوعی', smart, (v) => smart = v),
-          ]),
-          _group([ExpansionTile(leading: const Icon(Icons.shield_outlined), title: const Text('سپر اسپیدی'),
-            subtitle: Text(filters.isEmpty ? 'خاموش' : faDigits(filters.length) + ' دسته مسدود می‌شود'),
-            children: [for (final entry in shieldOptions.entries)
-              CheckboxListTile(title: Text(entry.value), value: filters.contains(entry.key),
-                onChanged: (value) => setState(() {
-                  if (value == true) { filters.add(entry.key); } else { filters.remove(entry.key); }
-                }))])]),
-          _group([ExpansionTile(leading: const Icon(Icons.route_outlined), title: const Text('مسیر سایت‌ها و نشانی‌ها'),
-            childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14), children: [
-              const Text('در هر سطر یک دامنه یا نشانی وارد کنید. دامنه شامل زیردامنه‌ها نیز می‌شود.'),
-              const SizedBox(height: 14),
-              _destinations(vpn, 'همیشه در اتصال امن'),
-              const SizedBox(height: 14),
-              _destinations(direct, 'اتصال مستقیم', enabled: !split),
-              if (split) const Text('با انتخاب برنامه‌ها، فهرست مستقیم اعمال نمی‌شود.'),
-            ])]),
-          ],
-          if (widget.live && widget.link.phase != Phase.connected)
-            const Text('اتصال متوقف شده است.')
-          else if (widget.live && widget.link.sharing?.hotspot == true)
-            const Text('برای تغییر هات‌اسپات ابتدا اتصال را قطع کنید.')
-          else _sharing(),
-        ]))),
-        if (notice != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child:
-          Text(notice!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
-        Padding(padding: const EdgeInsets.all(14), child: SizedBox(width: double.infinity,
-          child: FilledButton(onPressed: busy || loading || (widget.live &&
-              (widget.link.phase != Phase.connected || widget.link.shareBusy || widget.link.sharing?.hotspot == true ||
-               (kind == ShareKind.off) != (widget.link.sharing != null))) ? null : _save,
-              child: Text(!widget.live ? 'ذخیره تنظیمات' :
-                  kind == ShareKind.off ? 'توقف اشتراک' : 'شروع اشتراک')))),
-      ]))),
-  ));
-}
-
-class _AppPicker extends StatefulWidget {
-  const _AppPicker(this.selected);
-  final Set<String> selected;
-  @override
-  State<_AppPicker> createState() => _AppPickerState();
-}
-
-class _AppPickerState extends State<_AppPicker> {
-  late final selected = {...widget.selected};
-  late final paths = {...widget.selected};
-  String search = '';
-  String? error;
-  bool loading = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _load('applications');
+  Future<void> _methods({bool pickOnOpen = false}) async {
+    await Navigator.push<void>(context, MaterialPageRoute(builder: (_) => _Methods(
+      initial: link.preferences, mode: mode, pickOnOpen: pickOnOpen,
+      hotspot: link.sharing?.hotspot == true,
+      onSave: (prefs, selected) => _commit(methods: prefs, selected: selected),
+    )));
   }
 
-  void _select(Iterable<String> values, bool add) {
-    error = null;
-    if (!add) {
-      selected.removeAll(values);
-      return;
-    }
-    final next = selected.union(values.toSet());
-    if (next.length > 128) {
-      error = 'انتخاب به ' + faDigits(next.length) + ' مورد می‌رسد. حداکثر ۱۲۸ مورد مجاز است. فهرست را محدود کنید.';
-      return;
-    }
-    selected.addAll(next);
+  Future<void> _shield() async {
+    await Navigator.push<void>(context, MaterialPageRoute(builder: (_) => _Shield(
+      initial: link.preferences.shield, onSave: (choices) => _commit(shield: choices),
+    )));
   }
 
-  Future<void> _load(String method) async {
-    setState(() { loading = true; error = null; });
-    try {
-      final results = await control.invokeListMethod<String>(method);
-      if (!mounted || results == null) return;
-      final valid = results.where(validBundle).toList();
-      paths.addAll(valid);
-      if (valid.length != results.length) {
-        error = 'بعضی مسیرها معتبر نیستند. انتخاب‌های قبلی تغییری نکرد.';
-      } else if (method != 'applications' && valid.isNotEmpty) {
-        _select(valid, true);
-      }
-    } on PlatformException catch (failure) {
-      error = failure.code == 'selection'
-          ? 'فایل اجرایی یا پوشه‌ای با حداکثر ۱۲۸ برنامه و فایل اجرایی انتخاب کنید.'
-          : 'خواندن فهرست برنامه‌ها انجام نشد.';
-    } catch (_) {
-      error = 'خواندن فهرست برنامه‌ها انجام نشد.';
-    } finally {
-      if (mounted) setState(() => loading = false);
-    }
+  Future<void> _sharing() async {
+    final changed = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) =>
+        _SharingPage(link: link, live: widget.live, mode: mode,
+          onSave: (next) => _commit(changeShare: true, share: next))));
+    if (mounted && changed == true && widget.live) Navigator.pop(context, true);
   }
-
-  String _name(String path) => path.split('/').last.replaceFirst(RegExp(r'\.app$'), '');
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final visible = paths.where((p) => p.toLowerCase().contains(search)).toList()
-      ..sort((a, b) => _name(a).toLowerCase().compareTo(_name(b).toLowerCase()));
-    final checked = visible.where(selected.contains).length;
-    return Scaffold(
-      appBar: AppBar(title: const Text('انتخاب برنامه‌ها'), actions: [
-        PopupMenuButton<String>(
-          enabled: !loading, onSelected: _load,
-          icon: const Icon(Icons.add_circle_outline), tooltip: 'افزودن از مک',
-          itemBuilder: (_) => [
-            for (final (method, label, icon) in const [
-              ('pickApps', 'برنامه', Icons.apps),
-              ('pickFiles', 'فایل اجرایی', Icons.terminal),
-              ('pickFolder', 'پوشه', Icons.folder_open),
-            ]) PopupMenuItem(value: method, child: Row(children: [
-              Icon(icon, size: 19, color: colors.primary), const SizedBox(width: 10), Flexible(child: Text(label))
-            ])),
-          ]),
+    final locked = widget.live;
+    final shareAvailable = !locked || link.phase == Phase.connected;
+    return SettingsPage(
+      title: 'تنظیمات سرویس', subtitle: 'شخصی‌سازی رفتار اتصال',
+      action: !locked && widget.onMaintenance != null
+          ? IconButton(key: const ValueKey('settings-maintenance'),
+            tooltip: 'نگهداری و به‌روزرسانی', onPressed: busy ? null : widget.onMaintenance,
+            icon: Icon(Icons.more_horiz, color: settingsMuted(context))) : null,
+      busy: busy, onSave: locked ? null : _save,
+      notice: !shareAvailable ? 'اتصال متوقف شده است.' : notice,
+      child: _CardList(gap: 12, children: [
+        _Option(key: const ValueKey('settings-methods'), large: true,
+          icon: Icons.tune, accent: const Color(0xff2563eb),
+          title: 'روش‌های اتصال', hint: 'VPN، پروکسی، DNS هوشمند و تقسیم تونل',
+          onTap: locked ? null : () => _methods()),
+        _Option(key: const ValueKey('settings-shield'), large: true,
+          icon: Icons.verified_user_outlined, accent: const Color(0xff16a34a),
+          title: 'شیلد', hint: 'محافظت در برابر تبلیغات و تهدیدهای آنلاین',
+          onTap: locked ? null : _shield),
+        _Option(key: const ValueKey('settings-share'), large: true,
+          icon: Icons.wifi, accent: const Color(0xff0891b2),
+          title: 'اشتراک‌گذاری اتصال', hint: 'تبدیل این دستگاه به نقطه اتصال VPN',
+          onTap: shareAvailable && !link.shareBusy ? _sharing : null),
+        _Option(key: const ValueKey('settings-ai'), large: true,
+          icon: Icons.auto_awesome_outlined, accent: const Color(0xffec4899),
+          title: 'هوش مصنوعی', hint: smart && link.aiLinks.isEmpty
+              ? 'سرور در دسترس نیست. دسترسی به این سرویس‌ها محدود می‌شود.'
+              : 'اتصال اختصاصی برای سرویس‌های هوش مصنوعی',
+          value: smart, onTap: locked ? null : () => setState(() => smart = !smart)),
+        _Option(key: const ValueKey('settings-password'), large: true,
+          icon: Icons.key_outlined, accent: const Color(0xff64748b),
+          title: 'تغییر رمز عبور', hint: 'به‌روزرسانی رمز عبور حساب کاربری',
+          onTap: locked ? null : widget.onPassword),
       ]),
-      body: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 620), child: Column(children: [
-        Padding(padding: const EdgeInsets.fromLTRB(14, 14, 14, 4), child: TextField(
-          onChanged: (v) => setState(() { search = v.trim().toLowerCase(); error = null; }),
-          decoration: const InputDecoration(hintText: 'جستجوی نام یا مسیر', prefixIcon: Icon(Icons.search)))),
-        Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: SizedBox(
-          width: double.infinity,
-          child: Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 6, runSpacing: 4, children: [
-              TextButton(onPressed: loading || checked == visible.length ? null :
-                  () => setState(() => _select(visible, true)), child: const Text('انتخاب همه')),
-              TextButton(onPressed: loading || checked == 0 ? null :
-                  () => setState(() => _select(visible, false)), child: const Text('لغو انتخاب همه')),
-              Text(faDigits(visible.length) + ' مورد', style: TextStyle(color: colors.onSurfaceVariant)),
-            ]),
-        )),
-        if (loading) const LinearProgressIndicator(),
-        if (error != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Text(error!, style: TextStyle(color: colors.error))),
-        Expanded(child: visible.isEmpty && !loading ? const Center(child: Text('موردی پیدا نشد.')) :
-          ListView.builder(itemCount: visible.length, itemBuilder: (_, i) {
-          final path = visible[i];
-          return CheckboxListTile(value: selected.contains(path),
-            selectedTileColor: colors.primaryContainer, selected: selected.contains(path),
-            title: Text(_name(path), maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr),
-            subtitle: Text(path, maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr),
-            onChanged: (v) => setState(() => _select([path], v == true)));
-        })),
-        Padding(padding: const EdgeInsets.all(14), child: SizedBox(width: double.infinity, child: FilledButton(
-          onPressed: loading ? null : () => Navigator.pop(context, selected),
-          child: Text('تأیید  ·  ' + faDigits(selected.length) + ' از ۱۲۸')))),
-      ]))));
+    );
   }
 }
 
-// Credentials are rendered locally, once per open dialog. Drop the decoded
-// image from Flutter's shared cache when the session or dialog ends.
-class _ShareCode extends StatefulWidget {
-  const _ShareCode(this.share);
-  final Sharing share;
+const _saveError = 'تنظیمات ذخیره نشد. دوباره تلاش کنید.';
+
+class _CardList extends StatelessWidget {
+  const _CardList({required this.children, this.gap = 8});
+
+  final List<Widget> children;
+  final double gap;
+
   @override
-  State<_ShareCode> createState() => _ShareCodeState();
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, bounds) =>
+    SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: (bounds.maxHeight - 32).clamp(0.0, double.infinity).toDouble()),
+        child: Column(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          for (var i = 0; i < children.length; i++)
+            Padding(padding: EdgeInsets.only(top: i == 0 ? 0 : gap), child: children[i]),
+        ]),
+      ),
+    ));
 }
 
-class _ShareCodeState extends State<_ShareCode> {
-  Uint8List? bytes;
+class _Option extends StatelessWidget {
+  const _Option({super.key, required this.title, required this.hint, required this.onTap,
+    this.icon, this.accent, this.value, this.large = false, this.hintColor,
+    this.status, this.ltr = false, this.soft = false, this.height});
+
+  final String title, hint;
+  final String? status;
+  final VoidCallback? onTap;
+  final Color? accent, hintColor;
+  final IconData? icon;
+  final double? height;
+  final bool? value;
+  final bool large, ltr, soft;
 
   @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    try {
-      final png = await control.invokeMethod<Uint8List>('qr', widget.share.qr);
-      if (mounted && png != null && png.isNotEmpty) setState(() => bytes = png);
-    } catch (_) {
-      // The manual details remain available if Core Image is unavailable.
-    }
-  }
-
-  @override
-  void dispose() {
-    final png = bytes;
-    if (png != null) MemoryImage(png).evict();
-    bytes = null;
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => bytes == null ? const SizedBox.shrink() : Center(
-    child: Container(padding: const EdgeInsets.all(18), color: Colors.white,
-      child: Image.memory(bytes!, width: 176, height: 176,
-        filterQuality: FilterQuality.none, isAntiAlias: false,
-        semanticLabel: 'کد اتصال پروکسی', errorBuilder: (_, __, ___) => const SizedBox.shrink())));
-}
-
-Future<void> showSharing(BuildContext context, Connection link) async {
-  final share = link.sharing;
-  if (share == null || link.phase != Phase.connected) return;
-  bool active() => link.sharing == share && link.phase == Phase.connected;
-  await showDialog<void>(context: context, builder: (context) => AnimatedBuilder(animation: link,
-    builder: (_, child) => AlertDialog(
-      title: Text(share.hotspot ? 'هات‌اسپات مک' : 'اشتراک پروکسی'),
-      content: SingleChildScrollView(child: !active()
-        ? const Text('اشتراک متوقف شد.')
-        : share.hotspot
-          ? Text(link.traffic.hotspotFlows == 0
-              ? 'هنوز ترافیکی از شبکهٔ اشتراک در اتصال امن دیده نشده است. نشانی اینترنتی دستگاه دوم را بررسی کنید.'
-              : 'تعداد ارتباط‌های مشاهده‌شده در اتصال امن  ' + faDigits(link.traffic.hotspotFlows) +
-                  '\nمسیر و نشانی اینترنتی دستگاه دوم را هم بررسی کنید.')
-          : Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              const Text('با برنامهٔ سازگار با SOCKS5 اسکن کنید یا مشخصات را وارد کنید. رمز فقط برای همین اتصال معتبر است.'),
-              const SizedBox(height: 12),
-              _ShareCode(share),
-              const SizedBox(height: 12),
-              for (final row in [('نشانی', share.network.address), ('درگاه', share.port.toString()),
-                  ('نام کاربری', Sharing.user), ('رمز', share.password)]) ...[
-                Text(row.$1, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
-                SelectableText(row.$2, textDirection: TextDirection.ltr),
-                const SizedBox(height: 6),
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final tint = accent ?? Theme.of(context).colorScheme.primary;
+    final radius = BorderRadius.circular(large ? 18 : 15);
+    final softFill = dark ? const Color(0xff222d40) : const Color(0xfff5f7fb);
+    return Semantics(toggled: value, enabled: onTap != null, button: value == null,
+      child: Opacity(opacity: onTap == null ? .45 : 1, child: Container(
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          boxShadow: soft ? null : const [BoxShadow(color: Color(0x08141b33), blurRadius: 4, offset: Offset(0, 2))],
+        ),
+        child: Material(
+          color: soft ? softFill : Theme.of(context).colorScheme.surface,
+          shape: RoundedRectangleBorder(borderRadius: radius,
+            side: soft ? BorderSide.none : BorderSide(color: dark ? const Color(0xff354156) : const Color(0xffeceef3))),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(onTap: onTap, child: Container(
+            constraints: BoxConstraints(minHeight: height ?? (large ? 72 : 60)),
+            padding: EdgeInsets.symmetric(horizontal: large ? 15 : 14, vertical: 7),
+            child: Row(children: [
+              if (icon != null) ...[
+                Container(
+                  width: large ? 42 : 36, height: large ? 42 : 36,
+                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(large ? 13 : 11),
+                    color: tint.withAlpha(dark ? 46 : 26)),
+                  child: Icon(icon, size: large ? 21 : 17,
+                    color: dark ? Color.lerp(tint, Colors.white, .35) : tint)),
+                const SizedBox(width: 11),
               ],
-            ])),
-      actions: [
-        if (active() && !share.hotspot) TextButton(
-          onPressed: link.shareBusy ? null : () async {
-            final stopped = await link.liveShare(null);
-            if (!context.mounted) return;
-            if (stopped) {
-              Navigator.pop(context);
-            } else if (active()) {
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('توقف اشتراک تأیید نشد.')));
-            }
-          }, child: Text('توقف اشتراک', style: TextStyle(color: Theme.of(context).colorScheme.error))),
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('بستن')),
-      ],
-    )));
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min, children: [
+                  Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    textDirection: ltr ? TextDirection.ltr : TextDirection.rtl,
+                    style: TextStyle(fontSize: large ? 14.5 : 13.5, fontWeight: FontWeight.w700, height: 1.4)),
+                  Text(hint, maxLines: ltr ? 1 : 2, overflow: TextOverflow.ellipsis,
+                    textDirection: ltr ? TextDirection.ltr : TextDirection.rtl,
+                    style: TextStyle(fontSize: 11, color: hintColor ?? settingsMuted(context), height: 1.35)),
+                ])),
+              const SizedBox(width: 8),
+              if (status != null) Text(status!, style: TextStyle(fontSize: 12, color: settingsMuted(context))),
+              if (value != null) _Pill(value!, large: large || soft) else
+                Container(width: large ? 26 : 18, height: 26,
+                  decoration: large ? BoxDecoration(shape: BoxShape.circle, color: softFill) : null,
+                  child: Icon(Icons.chevron_left, size: 16, textDirection: TextDirection.ltr, color: settingsMuted(context))),
+            ]),
+          )),
+        ),
+      )));
+  }
+}
+
+class _Pill extends StatelessWidget {
+  const _Pill(this.value, {required this.large});
+  final bool value, large;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    const duration = Duration(milliseconds: 160);
+    return AnimatedContainer(
+      duration: duration, width: large ? 46 : 42, height: large ? 26 : 24,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+          colors: value ? const [Color(0xff22b37a), Color(0xff159a63)]
+            : dark ? const [Color(0xff49566f), Color(0xff49566f)] : const [Color(0xffdee1e8), Color(0xffdee1e8)]),
+      ),
+      child: AnimatedAlign(duration: duration, alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+        child: Container(width: large ? 20 : 18, height: large ? 20 : 18,
+          decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white,
+            boxShadow: [BoxShadow(color: Color(0x40141b33), blurRadius: 4, offset: Offset(0, 2))]))),
+    );
+  }
 }

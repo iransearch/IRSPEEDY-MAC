@@ -31,6 +31,7 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
     private let keychainQueue = DispatchQueue(label: "com.irspeedy.client.mac.keychain", qos: .userInitiated)
     private var preparing: Task<Void, Never>?
     private var installing = false
+    private var dragOrigin: NSEvent?
     private lazy var service = SMAppService.daemon(plistName: tunnelLabel + ".plist")
 
     override func awakeFromNib() {
@@ -46,14 +47,29 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
         }
         super.awakeFromNib()
         delegate = self
+        titleVisibility = .hidden
+        titlebarAppearsTransparent = true
+        titlebarSeparatorStyle = .none
+        styleMask.insert(.fullSizeContentView)
+        styleMask.remove(.resizable)
+        for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+            standardWindowButton(button)?.isHidden = true
+        }
         contentMinSize = NSSize(width: 420, height: 610)
-        setContentSize(NSSize(width: 968, height: 716))
+        setContentSize(NSSize(width: 420, height: 700))
         if let screen {
             var bounds = constrainFrameRect(frame, to: screen)
             bounds.size.height = min(bounds.height, screen.visibleFrame.height)
             setFrame(bounds, display: true)
         }
         center()
+    }
+
+    // AppKit needs the original press when Flutter recognizes a header drag.
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .leftMouseDown { dragOrigin = event }
+        if event.type == .leftMouseUp { dragOrigin = nil }
+        super.sendEvent(event)
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
@@ -140,6 +156,18 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
         if let bridge, desktop.handle(call, result, bridge) { return }
         if Maintenance.handle(call, result) { return }
         switch call.method {
+        case "dragWindow":
+            if let press = dragOrigin, NSEvent.pressedMouseButtons & 1 != 0 {
+                dragOrigin = nil
+                performDrag(with: press)
+            }
+            result(nil)
+        case "minimizeWindow":
+            miniaturize(nil)
+            result(nil)
+        case "closeWindow":
+            performClose(nil)
+            result(nil)
         case "needsInstallation":
             result(!MacInstallation.installed(Bundle.main.bundleURL))
         case "installApplication":

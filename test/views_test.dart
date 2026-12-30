@@ -54,6 +54,8 @@ Widget _app(Widget child) => MaterialApp(
   locale: const Locale('fa'),
   localizationsDelegates: GlobalMaterialLocalizations.delegates,
   supportedLocales: const [Locale('fa')],
+  builder: (context, child) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(disableAnimations: true), child: child!),
   home: child,
 );
 
@@ -62,6 +64,13 @@ void _size(WidgetTester tester, Size size) {
   tester.view.physicalSize = size;
   addTearDown(tester.view.resetDevicePixelRatio);
   addTearDown(tester.view.resetPhysicalSize);
+}
+
+Future<void> _proxy(WidgetTester tester) async {
+  for (final key in ['open-settings', 'settings-methods', 'mode-proxy', 'settings-save', 'settings-close']) {
+    await tester.tap(find.byKey(ValueKey(key)));
+    await tester.pumpAndSettle();
+  }
 }
 
 void main() {
@@ -98,12 +107,12 @@ void main() {
     expect(methods, ['installApplication']);
     expect(link.phase, Phase.idle);
     await tap('باز کردن Applications');
-    await tap('پروکسی سیستم');
+    await _proxy(tester);
     expect(find.text(Connection.installationMessage), findsNothing);
     await tap('اتصال');
     expect(link.phase, Phase.connected);
     expect(link.mode, Mode.proxy);
-    expect(methods, ['installApplication', 'openApplications']);
+    expect(methods, ['installApplication', 'openApplications', 'savePreferences']);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -179,6 +188,9 @@ void main() {
     _size(tester, const Size(420, 610));
     final link = _LocalConnection();
     addTearDown(link.dispose);
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(control, (call) async => call.method == 'savePreferences');
+    addTearDown(() => messenger.setMockMethodCallHandler(control, null));
     var exits = 0;
     var reloads = 0;
     await tester.pumpWidget(_app(Dashboard(
@@ -188,15 +200,18 @@ void main() {
     )));
     await tester.pumpAndSettle();
     expect(link.calls, unorderedEquals(['a', 'b']));
-    expect(find.text('۱۲۵ ms'), findsNWidgets(2));
+    expect(find.text('125 ms'), findsNWidgets(2));
     await tester.tap(find.byTooltip('بررسی مجدد'));
     await tester.pumpAndSettle();
     expect(reloads, 1);
-    await tester.tap(find.text('آی‌پی خانگی'));
+    expect(find.byKey(const ValueKey('smart')), findsOneWidget);
+    await tester.tap(find.text('RESIDENTIAL'));
     await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('smart')), findsNothing);
+    expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
     expect(link.calls.last, 'c');
     expect(find.text('ترکیه'), findsNothing);
-    await tester.tap(find.text('سرورهای عادی'));
+    await tester.tap(find.text('VPN'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'ترکیه');
     await tester.pump();
@@ -204,7 +219,7 @@ void main() {
     expect(find.descendant(of: turkeyRow, matching: find.text('ترکیه')), findsOneWidget);
     expect(find.byKey(const ValueKey('a')), findsNothing);
     await tester.tap(turkeyRow);
-    await tester.tap(find.text('پروکسی سیستم'));
+    await _proxy(tester);
     await tester.pump();
     await tester.tap(find.text('اتصال'));
     await tester.pumpAndSettle();
@@ -242,14 +257,17 @@ void main() {
     )));
     await tester.pumpAndSettle();
     expect(link.calls, isEmpty);
-    expect(find.text('آی‌پی خانگی'), findsNothing);
+    expect(find.text('RESIDENTIAL'), findsOneWidget);
+    await tester.tap(find.text('RESIDENTIAL'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('smart')), findsOneWidget);
     expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
   for (final brightness in Brightness.values) {
-    testWidgets('two-pane Mac layout, $brightness, keeps the server list visible while connected', (tester) async {
+    testWidgets('Windows layout, $brightness, replaces the server list while connected', (tester) async {
       _size(tester, const Size(968, 716));
       final link = _LocalConnection();
       addTearDown(link.dispose);
@@ -258,15 +276,15 @@ void main() {
         link: link, busy: false, notice: null, onLogout: () {}, onRefresh: () async {},
       ))));
       await tester.pumpAndSettle();
-      expect(find.text('موقعیت‌ها'), findsOneWidget);
+      expect(find.text('VPN'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('b')));
       await tester.pumpAndSettle();
-      expect(find.textContaining('آنکارا'), findsOneWidget);
+      expect(find.byTooltip('تنظیمات اتصال'), findsOneWidget);
       await tester.tap(find.text('اتصال'));
       await tester.pumpAndSettle();
-      expect(find.text('موقعیت‌ها'), findsOneWidget);
-      expect(find.text('بررسی دسترسی'), findsOneWidget);
-      expect(find.text('آی‌پی خروجی'), findsOneWidget);
+      expect(find.text('VPN'), findsNothing);
+      expect(find.byKey(const ValueKey('connection-tools')), findsOneWidget);
+      expect(find.text('آی‌پی دریافتی کاربر'), findsOneWidget);
       await tester.tap(find.text('قطع اتصال'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);

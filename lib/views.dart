@@ -1,22 +1,21 @@
 import 'dart:async';
 import 'dart:math';
-import 'dart:ui' show FontFeature;
-
 import 'package:flutter/material.dart';
 
 import 'account.dart';
 import 'appearance.dart';
 import 'catalog.dart';
 import 'connection.dart';
+import 'connected.dart';
 import 'country_info.dart';
+import 'flags.dart';
 import 'insights.dart';
 import 'maintenance.dart';
 import 'settings.dart';
 
-const _red = Color(0xffcb3847);
+export 'login.dart';
+
 const _bold = FontWeight.w700;
-const _asset = 'branding/AppIcon.png';
-const _version = String.fromEnvironment('APP_VERSION', defaultValue: '1.2.0');
 
 ColorScheme _colors(BuildContext context) => Theme.of(context).colorScheme;
 Color _green(BuildContext context) => Theme.of(context).brightness == Brightness.dark
@@ -107,143 +106,6 @@ class _Notice extends StatelessWidget {
           maxLines: 3, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center)));
 }
 
-class _Orbits extends CustomPainter {
-  const _Orbits(this.color);
-  final Color color;
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = size.center(Offset.zero);
-    final r = size.shortestSide / 2;
-    final pen = Paint()..style = PaintingStyle.stroke..strokeWidth = 1;
-    for (var i = 0; i < 4; i++) {
-      final radius = r * (0.53 + 0.145 * i);
-      canvas.drawCircle(center, radius, pen..color = color.withAlpha(75 - i * 15));
-      final p = center + Offset.fromDirection([4.3, 0.4, 2.8, 5.55][i], radius);
-      canvas.drawCircle(p, 3.2, Paint()..color = color.withAlpha(170));
-      canvas.drawCircle(p, 7, Paint()..color = color.withAlpha(24));
-    }
-  }
-  @override
-  bool shouldRepaint(_Orbits old) => old.color != color;
-}
-
-class LoginView extends StatefulWidget {
-  const LoginView({super.key, required this.username, required this.password, required this.busy,
-    required this.message, required this.remember, required this.onRemember, required this.onLogin, this.onRenew});
-  final TextEditingController username, password;
-  final bool busy, remember;
-  final String? message;
-  final ValueChanged<bool> onRemember;
-  final VoidCallback onLogin;
-  final VoidCallback? onRenew;
-  @override
-  State<LoginView> createState() => _LoginViewState();
-}
-
-class _LoginViewState extends State<LoginView> {
-  bool _hidden = true;
-  @override
-  Widget build(BuildContext context) => Scaffold(body: LayoutBuilder(builder: (_, size) {
-    final wide = size.maxWidth >= 760;
-    final colors = _colors(context);
-    return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Expanded(flex: 11, child: Column(children: [
-        const Align(alignment: Alignment.topLeft, child: Padding(padding: EdgeInsets.all(8), child: AppearanceMenu())),
-        Expanded(child: Center(child: SingleChildScrollView(padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 350),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              if (!wide) Center(child: Image.asset(_asset, height: 66)),
-              const SizedBox(height: 12),
-              const Text('ورود به IRSPEEDY', style: TextStyle(fontSize: 24, fontWeight: _bold)),
-              const SizedBox(height: 4),
-              Text('با حساب اسپیدی خود وارد شوید.', style: TextStyle(color: colors.onSurfaceVariant)),
-              const SizedBox(height: 28),
-              TextField(controller: widget.username, enabled: !widget.busy, autocorrect: false,
-                enableSuggestions: false, textDirection: TextDirection.ltr, textAlign: TextAlign.right,
-                textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(labelText: 'نام کاربری', prefixIcon: Icon(Icons.person_outline))),
-              const SizedBox(height: 16),
-              TextField(controller: widget.password, enabled: !widget.busy, obscureText: _hidden,
-                enableSuggestions: false, autocorrect: false, textDirection: TextDirection.ltr,
-                textAlign: TextAlign.right, onSubmitted: (_) { if (!widget.busy) widget.onLogin(); },
-                decoration: InputDecoration(labelText: 'رمز عبور', prefixIcon: const Icon(Icons.lock_outline),
-                  suffixIcon: IconButton(tooltip: _hidden ? 'نمایش رمز عبور' : 'پنهان کردن رمز عبور',
-                    icon: Icon(_hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined, size: 19),
-                    onPressed: () => setState(() => _hidden = !_hidden)))),
-              Row(children: [
-                Checkbox(value: widget.remember, onChanged: widget.busy ? null : (v) => widget.onRemember(v ?? false)),
-                TextButton(onPressed: widget.busy ? null : () => widget.onRemember(!widget.remember),
-                  child: const Text('مرا به خاطر بسپار')),
-              ]),
-              _Notice(widget.message),
-              const SizedBox(height: 8),
-              FilledButton(onPressed: widget.busy ? null : widget.onLogin,
-                child: Text(widget.busy ? 'در حال ورود' : 'ورود')),
-              if (widget.onRenew != null) TextButton(onPressed: widget.onRenew, child: const Text('تمدید اشتراک')),
-            ]),
-          ),
-        ))),
-        Padding(padding: const EdgeInsets.all(14), child: Text('IRSPEEDY   /   v$_version',
-          textDirection: TextDirection.ltr, style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant))),
-      ])),
-      if (wide) Expanded(flex: 10, child: DecoratedBox(
-        decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft,
-          end: Alignment.bottomRight, colors: [Color(0xff0a193e), Color(0xff13377a), Color(0xff116a94)])),
-        child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-          SizedBox.square(dimension: min(390.0, size.maxWidth * 0.42),
-            child: CustomPaint(painter: const _Orbits(Color(0xff91ecff)),
-              child: Center(child: Container(width: 128, height: 128, padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(33),
-                  boxShadow: const [BoxShadow(blurRadius: 64, color: Color(0x6064cfff))]),
-                child: Image.asset(_asset))))),
-          const Text('IRSPEEDY', style: TextStyle(color: Colors.white, fontSize: 27,
-            letterSpacing: 4, fontWeight: _bold)),
-          const SizedBox(height: 8),
-          const Text('برای مک', style: TextStyle(color: Color(0xffc7e7ff))),
-        ])),
-      )),
-    ]);
-  }));
-}
-
-class _Segments<T> extends StatelessWidget {
-  const _Segments(this.options, this.value, this.onChanged);
-  final List<(T, String)> options;
-  final T value;
-  final ValueChanged<T>? onChanged;
-  @override
-  Widget build(BuildContext context) {
-    final colors = _colors(context);
-    return Container(padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(color: colors.onSurface.withAlpha(16), borderRadius: BorderRadius.circular(11)),
-      child: Row(children: [
-        for (final (item, title) in options)
-          Expanded(child: Semantics(selected: item == value, button: true, child: Material(
-            color: item == value ? colors.surface : Colors.transparent,
-            elevation: item == value ? 1 : 0, shadowColor: const Color(0x44000000),
-            borderRadius: BorderRadius.circular(8), child: InkWell(
-              borderRadius: BorderRadius.circular(8),
-              onTap: onChanged == null || item == value ? null : () => onChanged!(item),
-              child: SizedBox(height: 32, child: Center(child: Text(title,
-                style: TextStyle(fontSize: 12, fontWeight: item == value ? _bold : FontWeight.normal,
-                  color: item == value ? colors.primary : colors.onSurfaceVariant),
-                overflow: TextOverflow.ellipsis))),
-            ),
-          ))),
-      ]));
-  }
-}
-
-String _validity(AccountSession account) {
-  final left = account.remaining;
-  if (left == null) return 'از اولین اتصال';
-  if (left <= Duration.zero) return 'منقضی شده';
-  if (left.inDays > 0) return '${faDigits(left.inDays)} روز';
-  if (left.inHours > 0) return '${faDigits(left.inHours)} ساعت';
-  if (left.inMinutes > 0) return '${faDigits(left.inMinutes)} دقیقه';
-  return 'کمتر از یک دقیقه';
-}
-
 class Dashboard extends StatefulWidget {
   const Dashboard({
     super.key,
@@ -254,6 +116,7 @@ class Dashboard extends StatefulWidget {
     required this.onLogout,
     required this.onRefresh,
     this.onMaintenance,
+    this.onPassword,
     this.onRenew,
     this.onUsage,
   });
@@ -262,7 +125,7 @@ class Dashboard extends StatefulWidget {
   final bool busy;
   final String? notice;
   final VoidCallback onLogout;
-  final VoidCallback? onMaintenance, onRenew;
+  final VoidCallback? onMaintenance, onPassword, onRenew;
   final Future<void> Function()? onUsage;
   final Future<void> Function() onRefresh;
 
@@ -275,7 +138,7 @@ class _DashboardState extends State<Dashboard> {
   bool _residential = false;
   bool _refreshing = false, _reserving = false, _promptingInstall = false;
   late bool _online;
-  String? _selected;
+  String? _selected, _lastConnected;
   int _revision = 0;
   late Mode _mode;
   late Timer _ticker;
@@ -314,6 +177,9 @@ class _DashboardState extends State<Dashboard> {
   }
 
   void _networkChanged() {
+    if (link.phase == Phase.connected && link.active != null && !link.automatic) {
+      _lastConnected = link.active!.id;
+    }
     if (link.online == _online) return;
     _online = link.online;
     if (_online) _scheduleCheck();
@@ -363,31 +229,12 @@ class _DashboardState extends State<Dashboard> {
   Future<void> _settings({bool applications = false, bool live = false}) async {
     if (_loading || link.phase != (live ? Phase.connected : Phase.idle)) return;
     final saved = await Navigator.push<bool>(context, MaterialPageRoute(
-      builder: (context) => NetworkSettings(link: link, live: live, pickOnOpen: applications)));
-    if (saved != true || !mounted) return;
-    if (live) {
-      if (link.sharing != null) await showSharing(context, link);
-      return;
-    }
-    setState(() {
-      if (applications && !link.preferences.gaming && link.preferences.apps.isNotEmpty) {
-        _mode = Mode.perApp;
-      } else if (link.preferences.requiresTunnel || link.sharing?.hotspot == true || _mode == Mode.perApp) {
-        _mode = Mode.tunnel;
-      }
-    });
-  }
-
-  void _chooseMode(Mode mode) {
-    if (mode == Mode.proxy && (link.preferences.requiresTunnel || link.sharing?.hotspot == true)) {
-      unawaited(_settings());
-      return;
-    }
-    if (mode == Mode.perApp && (link.preferences.apps.isEmpty || link.preferences.gaming)) {
-      unawaited(_settings(applications: true));
-    } else {
-      setState(() => _mode = mode);
-    }
+      builder: (context) => NetworkSettings(
+        link: link, live: live, pickOnOpen: applications, mode: _mode,
+        onMode: (mode) { if (mounted) setState(() => _mode = mode); },
+        onMaintenance: widget.onMaintenance, onPassword: widget.onPassword,
+      )));
+    if (saved == true && mounted && live && link.sharing != null) await showSharing(context, link);
   }
 
   Future<void> _connect() async {
@@ -405,43 +252,51 @@ class _DashboardState extends State<Dashboard> {
       setState(() => _reserving = true);
       try { await widget.onUsage?.call(); }
       finally { if (mounted) setState(() => _reserving = false); }
-      if (!mounted || _loading || _picked == null || widget.account.expired || _picked!.quotaExhausted) return;
+      if (!mounted || _loading || _picked == null || widget.account.expired ||
+          _picked!.quotaExhausted || catalog.latency(_picked!) == null) return;
     }
     await link.start(_choices, _picked, _mode);
   }
 
-  Widget _toolbar(bool wide) {
-    final colors = _colors(context);
+  Future<void> _account() => showDialog<void>(context: context, builder: (dialog) {
     final account = widget.account;
-    final expires = account.expiresAt;
-    final info = [account.username, account.plan, _validity(account),
-      if (expires != null) jalaliTehran(expires)].where((s) => s.isNotEmpty).join('   ·   ');
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: wide ? 20 : 10, vertical: 8),
-      decoration: BoxDecoration(color: colors.surface, border: Border(bottom: BorderSide(color: colors.outlineVariant))),
-      child: Row(children: [
-        Image.asset(_asset, height: 34, excludeFromSemantics: true),
-        const SizedBox(width: 10),
-        Expanded(child: Tooltip(message: info, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('IRSPEEDY   v$_version', textDirection: TextDirection.ltr,
-              style: TextStyle(fontWeight: _bold, letterSpacing: 0.6, fontSize: 13)),
-          Text(info, maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant)),
-        ]))),
-        if (widget.onRenew != null) IconButton(tooltip: 'تمدید اشتراک',
-          onPressed: _loading ? null : widget.onRenew, icon: const Icon(Icons.autorenew, size: 20)),
-        IconButton(tooltip: 'مصرف برنامه‌ها', onPressed: _usage, icon: const Icon(Icons.bar_chart_rounded, size: 21)),
+    return AlertDialog(
+      title: const Text('حساب کاربری'),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text(account.plan, maxLines: 1, overflow: TextOverflow.ellipsis),
+        Text(accountValidity(account)),
+        if (account.expiresAt case final date?) Text(jalaliTehran(date)),
+        if (widget.onRenew != null)
+          TextButton(onPressed: widget.onRenew, child: const Text('تمدید اشتراک')),
+        TextButton(onPressed: () {
+          Navigator.pop(dialog);
+          _usage();
+        }, child: const Text('مصرف برنامه‌ها')),
         const AppearanceMenu(),
-        if (link.phase == Phase.idle) ...[
-          IconButton(tooltip: 'تنظیمات اتصال', onPressed: _loading ? null : () => _settings(),
-            icon: const Icon(Icons.tune_rounded, size: 20)),
-          IconButton(tooltip: 'حساب و به‌روزرسانی', onPressed: _loading ? null : widget.onMaintenance,
-            icon: Badge(isLabelVisible: Maintenance.updates.available != null,
-              child: const Icon(Icons.manage_accounts_outlined, size: 20))),
-        ],
-        IconButton(tooltip: 'خروج از حساب', onPressed: _loading ? null : _logout,
-            icon: const Icon(Icons.logout_rounded, size: 19)),
       ]),
+      actions: [TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('بستن'))],
+    );
+  });
+
+  Widget _toolbar() {
+    final idle = link.phase == Phase.idle;
+    final connected = link.phase == Phase.connected;
+    return WindowHeader(
+      onBrandTap: _loading || !(idle || connected) ? null : _account,
+      brandTooltip: 'حساب کاربری',
+      actions: [
+        if (idle) ...[
+          IconButton(tooltip: 'خروج از حساب', onPressed: _loading ? null : _logout,
+              icon: const Icon(Icons.logout_rounded, size: 18)),
+          IconButton(tooltip: 'بررسی مجدد', onPressed: _loading || !link.online ? null : _refresh,
+              icon: const Icon(Icons.refresh_rounded, size: 20)),
+        ],
+      ],
+      settings: idle || connected ? IconButton(
+        key: const ValueKey('open-settings'), tooltip: 'تنظیمات اتصال',
+        onPressed: _loading ? null : () => _settings(live: connected),
+        icon: Badge(isLabelVisible: Maintenance.updates.available != null,
+            child: const Icon(Icons.settings_outlined, size: 19))) : null,
     );
   }
 
@@ -452,6 +307,11 @@ class _DashboardState extends State<Dashboard> {
       final maxBytes = rows.isEmpty ? 1 : max(1, rows.first.value.up + rows.first.value.down);
       return AlertDialog(title: const Text('مصرف برنامه‌ها'),
         content: SizedBox(width: 440, height: 320, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (link.phase == Phase.connected) ...[
+            Text('↓ ' + formatBytes(link.traffic.down) + '     ↑ ' + formatBytes(link.traffic.up),
+              textDirection: TextDirection.ltr, style: const TextStyle(fontWeight: _bold)),
+            const Divider(),
+          ],
           const Text('از آخرین پاک‌سازی روی این مک', style: TextStyle(fontSize: 12)),
           const SizedBox(height: 12),
           Expanded(child: rows.isEmpty ? const Center(child: Text('هنوز مصرفی ثبت نشده است.'))
@@ -479,202 +339,6 @@ class _DashboardState extends State<Dashboard> {
           TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('بستن')),
         ]);
     }));
-
-  Widget _row(ServerPool? pool, {bool locked = false}) {
-    final colors = _colors(context);
-    final selected = _selected == pool?.id;
-    final ms = pool == null ? null : catalog.latency(pool);
-    final warning = pool?.quotaExhausted == true;
-    final latency = ms == null ? colors.onSurfaceVariant
-        : ms < 150 ? _green(context) : ms < 350 ? Colors.orange.shade700 : colors.error;
-    final label = pool == null ? 'انتخاب هوشمند' : poolLabel(pool);
-    final details = pool == null ? 'انتخاب از چند کشور' : countryInfo(poolCode(pool))?.label;
-    return Padding(key: ValueKey(pool?.id ?? 'smart'), padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Semantics(selected: selected, button: true, child: Material(
-        color: selected ? colors.primary.withAlpha(25) : Colors.transparent,
-        borderRadius: BorderRadius.circular(10),
-        child: InkWell(borderRadius: BorderRadius.circular(10),
-          onTap: locked || _loading || warning ? null : () => setState(() => _selected = pool?.id),
-          child: Padding(padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
-            child: Row(children: [
-              SizedBox(width: 32, child: pool == null
-                ? Icon(Icons.bolt_rounded, size: 24, color: colors.primary)
-                : Text(poolFlag(pool), style: const TextStyle(fontSize: 22, height: 1.15, fontFamily: 'Apple Color Emoji'))),
-              const SizedBox(width: 8),
-              Expanded(child: Tooltip(message: details ?? label,
-                child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontWeight: selected ? _bold : FontWeight.normal,
-                    fontSize: 14, color: selected ? colors.primary : colors.onSurface)))),
-              if (warning) Icon(Icons.lock_outline_rounded, color: colors.error, size: 16)
-              else if (ms != null) Text(faDigits(ms) + ' ms', textDirection: TextDirection.ltr,
-                style: TextStyle(fontWeight: _bold, fontSize: 12, color: latency))
-              else if (pool != null && catalog.failed(pool))
-                Text('ناموفق', style: TextStyle(color: colors.error, fontSize: 12))
-              else if (pool != null) Text(catalog.busy ? '…' : '—'),
-              const SizedBox(width: 6),
-              SizedBox(width: 16, child: selected ? Icon(Icons.check_rounded, color: colors.primary, size: 17) : null),
-            ]),
-          ),
-        ),
-      )));
-  }
-
-  Widget _locations(bool wide) {
-    final colors = _colors(context);
-    final locked = link.phase != Phase.idle;
-    final query = faDigits(_query.text.trim().toLowerCase());
-    final visible = catalog.ordered(_choices).where((p) =>
-        faDigits([poolLabel(p), p.country, p.title].join(' ').toLowerCase()).contains(query)).toList();
-    final usage = widget.account.usage;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (wide) ...[
-        Row(children: [
-          const Text('موقعیت‌ها', style: TextStyle(fontWeight: _bold, fontSize: 17)),
-          const Spacer(),
-          Text(faDigits(visible.length), style: TextStyle(color: colors.onSurfaceVariant)),
-        ]),
-        const SizedBox(height: 14),
-      ],
-      if (_hasHome && _hasRegular) ...[
-        _Segments<bool>(const [(false, 'سرورهای عادی'), (true, 'آی‌پی خانگی')], _residential, locked || _loading ? null : (value) {
-          setState(() {
-            _residential = value;
-            _selected = null;
-            _query.clear();
-          });
-          _scheduleCheck();
-        }),
-        const SizedBox(height: 9),
-      ],
-      if (_residential && usage != null) ...[
-        Text(usage.exhausted ? 'حجم آی‌پی خانگی تمام شده است.' : usage.label,
-          style: TextStyle(color: usage.exhausted ? colors.error : colors.onSurfaceVariant, fontSize: 12)),
-        const SizedBox(height: 6),
-        if (usage.fraction != null) LinearProgressIndicator(value: usage.fraction, minHeight: 4),
-        const SizedBox(height: 10),
-      ],
-      Row(children: [
-        Expanded(child: TextField(controller: _query, onChanged: (_) => setState(() {}),
-          decoration: InputDecoration(hintText: 'جستجوی موقعیت', isDense: true,
-            prefixIcon: const Icon(Icons.search_rounded, size: 18),
-            suffixIcon: query.isEmpty ? null : IconButton(tooltip: 'پاک کردن جستجو',
-              onPressed: () => setState(_query.clear), icon: const Icon(Icons.close, size: 16))))),
-        IconButton(tooltip: 'بررسی مجدد', onPressed: _loading || locked || !link.online ? null : _refresh,
-          icon: const Icon(Icons.refresh_rounded, size: 20)),
-      ]),
-      const SizedBox(height: 7),
-      if (catalog.busy || _working) const LinearProgressIndicator(minHeight: 2)
-      else const SizedBox(height: 2),
-      const SizedBox(height: 3),
-      if (query.isEmpty && !_residential) _row(null, locked: locked),
-      Expanded(child: visible.isEmpty
-        ? const Center(child: Text('موقعیتی پیدا نشد'))
-        : ListView.builder(key: ValueKey(_residential), itemCount: visible.length,
-            itemBuilder: (_, i) => _row(visible[i], locked: locked))),
-    ]);
-  }
-  String get _hint {
-    if (!link.online) return 'در انتظار اینترنت';
-    if (_residential && _picked == null) return 'یکی از موقعیت‌های خانگی را انتخاب کنید.';
-    if (_mode != Mode.proxy && link.needsInstallation) return Connection.installationMessage;
-    if (link.sharing?.hotspot == true) return 'هات‌اسپات برای اتصال بعدی انتخاب شده است.';
-    if (link.sharing != null) return 'اشتراک پروکسی برای اتصال بعدی روشن است.';
-    if (_mode == Mode.perApp) return 'فقط برنامه‌های انتخابی و ارتباط‌های ناشناس از اتصال امن استفاده می‌کنند.';
-    if (link.preferences.gaming) return 'حالت بازی روشن است. بیشتر ارتباط‌ها مستقیم هستند.';
-    if (link.preferences.split) return 'اتصال امن برای برنامه‌های انتخابی روشن است.';
-    return _mode == Mode.proxy ? 'فقط برنامه‌هایی که از پروکسی مک استفاده می‌کنند.'
-        : 'این اتصال ترافیک مک را پوشش می‌دهد.';
-  }
-
-  Widget _power({required bool wide}) {
-    final colors = _colors(context);
-    final connected = link.phase == Phase.connected;
-    final idle = link.phase == Phase.idle;
-    final waiting = !idle && !connected;
-    final disabled = _loading || link.phase == Phase.stopping || (idle && (!link.online || widget.account.expired ||
-        _choices.isEmpty || (_residential && (_picked == null || _picked!.quotaExhausted))));
-    final label = switch (link.phase) {
-      Phase.connected => 'قطع اتصال',
-      Phase.starting || Phase.reconnecting => 'انصراف',
-      Phase.stopping => 'در حال قطع',
-      Phase.idle => 'اتصال',
-    };
-    final tone = connected ? _green(context) : colors.primary;
-    final action = FilledButton(
-      onPressed: disabled ? null : () {
-        if (idle) { unawaited(_connect()); } else { unawaited(link.stop()); }
-      },
-      style: FilledButton.styleFrom(
-        backgroundColor: connected ? _red : const Color(0xff1261d6),
-        foregroundColor: Colors.white,
-        minimumSize: Size(0, wide ? 50 : 46),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        if (waiting) const SizedBox.square(dimension: 16,
-          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-        else const Icon(Icons.power_settings_new_rounded, size: 20),
-        const SizedBox(width: 8),
-        Text(label, style: const TextStyle(fontSize: 15, fontWeight: _bold)),
-      ]),
-    );
-    if (!wide) return action;
-    return Column(children: [
-      SizedBox.square(dimension: connected ? 126 : 200,
-        child: CustomPaint(painter: _Orbits(tone), child: Center(child: AnimatedContainer(
-          duration: const Duration(milliseconds: 320), curve: Curves.easeOutCubic,
-          width: connected ? 66 : 102, height: connected ? 66 : 102,
-          decoration: BoxDecoration(shape: BoxShape.circle, color: tone.withAlpha(23),
-            boxShadow: [BoxShadow(color: tone.withAlpha(38), blurRadius: 44, spreadRadius: 14)]),
-          child: AnimatedSwitcher(duration: const Duration(milliseconds: 240), child: Icon(
-            connected ? Icons.verified_user_rounded : waiting ? Icons.sync_rounded : Icons.shield_outlined,
-            key: ValueKey(link.phase), size: connected ? 37 : 53, color: tone)),
-        )))),
-      const SizedBox(height: 12),
-      SizedBox(width: 245, child: action),
-    ]);
-  }
-
-  Widget _modes() => _Segments<Mode>([
-    (Mode.tunnel, link.preferences.split ? 'تونل انتخابی' : link.preferences.gaming ? 'حالت بازی' : 'اتصال کامل'), (Mode.proxy, 'پروکسی سیستم'), (Mode.perApp, 'برنامه‌ها'),
-  ], _mode, _loading ? null : _chooseMode);
-
-  Widget _ready(bool wide) {
-    final picked = _picked;
-    final details = picked == null ? null : countryInfo(poolCode(picked))?.label;
-    final colors = _colors(context);
-    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (wide) ...[
-        Text(picked == null ? _residential ? 'انتخاب موقعیت' : 'انتخاب هوشمند'
-            : poolFlag(picked) + '  ' + poolLabel(picked),
-          textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 23, fontWeight: _bold)),
-        const SizedBox(height: 6),
-        Text(details ?? (_residential ? 'آی‌پی خانگی' : 'اتصال از میان موقعیت‌های در دسترس'),
-          textAlign: TextAlign.center, style: TextStyle(color: colors.onSurfaceVariant, fontSize: 13)),
-        const SizedBox(height: 16),
-        _power(wide: true),
-        const SizedBox(height: 31),
-      ],
-      _modes(),
-      const SizedBox(height: 9),
-      Text(_hint, maxLines: 2, overflow: TextOverflow.ellipsis,
-        textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant)),
-      if (_mode == Mode.perApp || (wide && link.preferences.split))
-        TextButton(onPressed: () => _settings(applications: true),
-          child: Text('ویرایش برنامه‌ها  ·  ' + faDigits(link.preferences.apps.length))),
-      _Notice(link.message == Connection.installationMessage ? widget.notice : link.message ?? widget.notice),
-      if (!wide) ...[const SizedBox(height: 9), _power(wide: false)],
-    ]);
-  }
-
-  Widget _metric(String title, String value, IconData icon) => Expanded(child: Column(children: [
-    Icon(icon, size: 18, color: _colors(context).primary),
-    const SizedBox(height: 5),
-    Text(value, textDirection: TextDirection.ltr, style: const TextStyle(fontSize: 15,
-        fontWeight: _bold, fontFeatures: [FontFeature.tabularFigures()])),
-    Text(title, style: TextStyle(fontSize: 11, color: _colors(context).onSurfaceVariant)),
-  ]));
 
   Future<void> _timeZone() async {
     final zone = link.exit.zone;
@@ -715,106 +379,208 @@ class _DashboardState extends State<Dashboard> {
       )));
   }
 
-  Widget _status(bool wide) {
-    final pool = link.active ?? _picked;
-    final connected = link.phase == Phase.connected;
-    final elapsed = link.uptime.elapsed;
-    final time = [elapsed.inHours, elapsed.inMinutes % 60, elapsed.inSeconds % 60]
-        .map((n) => n.toString().padLeft(2, '0')).join(':');
-    final title = switch (link.phase) {
-      Phase.connected => 'متصل',
-      Phase.starting => 'در حال اتصال',
-      Phase.stopping => 'در حال قطع',
-      Phase.reconnecting => link.online ? 'در حال اتصال دوباره' : 'در انتظار اینترنت',
-      _ => '',
-    };
+  Widget _radio(bool selected) {
     final colors = _colors(context);
-    final mode = link.mode == Mode.proxy ? 'پروکسی سیستم' : link.mode == Mode.perApp ? 'برنامه‌ها'
-        : link.preferences.gaming ? 'بازی' : link.preferences.split ? 'برنامه‌های انتخابی' : 'اتصال کامل';
-    final location = link.automatic || pool == null ? 'انتخاب هوشمند' : poolFlag(pool) + '  ' + poolLabel(pool);
-    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(title, textAlign: TextAlign.center, style: TextStyle(fontWeight: _bold, fontSize: 22,
-        color: connected ? _green(context) : colors.primary)),
-      Text('$location   ·   $mode', maxLines: 1, overflow: TextOverflow.ellipsis,
-        textAlign: TextAlign.center, style: TextStyle(color: colors.onSurfaceVariant)),
-      const SizedBox(height: 12),
-      _power(wide: wide),
-      if (connected) ...[
-        const SizedBox(height: 16),
-        Container(
-          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
-          decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: colors.outlineVariant)),
-          child: Column(children: [
-            Row(children: [
-              _metric('مدت زمان اتصال', faDigits(time), Icons.schedule_outlined),
-              _metric('دریافت', formatBytes(link.traffic.down), Icons.south_rounded),
-              _metric('ارسال', formatBytes(link.traffic.up), Icons.north_rounded),
-            ]),
-            const Divider(height: 24),
-            Row(children: [
-              const SizedBox(width: 13),
-              const Text('آی‌پی خروجی', style: TextStyle(fontSize: 12)),
-              const SizedBox(width: 10),
-              Expanded(child: SelectableText(link.exit.ip ??
-                  (link.exit.locating || !link.exit.requested ? 'در حال دریافت…' : 'نامشخص'),
-                textDirection: TextDirection.ltr, textAlign: TextAlign.left,
-                style: const TextStyle(fontSize: 13, fontWeight: _bold))),
-              IconButton(tooltip: 'دریافت دوباره', onPressed: link.exit.locating ? null : link.locate,
-                icon: const Icon(Icons.refresh_rounded, size: 18)),
-            ]),
-            if (link.zoneChanged || link.exit.zone != null)
-              TextButton.icon(onPressed: link.zoneBusy ? null : _timeZone,
-                icon: const Icon(Icons.public, size: 17),
-                label: Text(link.zoneChanged ? 'بازگرداندن ساعت مک' : 'هماهنگی ساعت با ' + link.exit.zone!)),
-          ]),
-        ),
-        const SizedBox(height: 10),
-        Wrap(alignment: WrapAlignment.center, spacing: 10, runSpacing: 4, children: [
-          OutlinedButton.icon(onPressed: _services, icon: const Icon(Icons.fact_check_outlined, size: 17),
-            label: const Text('بررسی دسترسی')),
-          OutlinedButton.icon(onPressed: link.shareBusy ? null : () {
-            if (link.sharing == null) { _settings(live: true); } else { showSharing(context, link); }
-          }, icon: const Icon(Icons.wifi_tethering_rounded, size: 17),
-            label: Text(link.sharing == null ? 'اشتراک اتصال' : 'جزئیات اشتراک')),
-        ]),
-        if (!wide && _residential && widget.account.usage != null)
-          Text(widget.account.usage!.label, textAlign: TextAlign.center),
-      ],
-      _Notice(link.message ?? widget.notice),
-    ]);
+    return SizedBox.square(dimension: 18, child: OverflowBox(
+      minWidth: 0, minHeight: 0, maxWidth: 26, maxHeight: 26,
+      child: Container(width: selected ? 26 : 18, height: selected ? 26 : 18,
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(shape: BoxShape.circle, color: colors.surface,
+          border: Border.all(color: selected ? colors.primary.withAlpha(75) : colors.outlineVariant)),
+        child: selected ? DecoratedBox(decoration: BoxDecoration(
+            shape: BoxShape.circle, color: colors.primary)) : null,
+      ),
+    ));
   }
 
-  Widget _session(bool wide) => Center(child: SingleChildScrollView(
-    padding: EdgeInsets.symmetric(vertical: 14, horizontal: wide ? 30 : 16),
-    child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 440),
-      child: link.phase == Phase.idle ? _ready(wide) : _status(wide))));
+  Widget _smart() {
+    final selected = _selected == null;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final radius = BorderRadius.circular(14);
+    return Semantics(selected: selected, button: true, child: Material(
+      key: const ValueKey('smart'), color: Colors.transparent,
+      child: Ink(
+        height: 82, padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          border: Border.all(color: dark ? const Color(0xff46597e) : const Color(0xffc9dbfb)),
+          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+            colors: dark ? const [Color(0xff26324b), Color(0xff222d44)]
+                         : const [Color(0xffeff5ff), Color(0xffe6f0fe)])),
+        child: InkWell(onTap: _loading ? null : () => setState(() => _selected = null),
+          borderRadius: radius,
+          child: Row(children: [
+            _radio(selected),
+            const SizedBox(width: 12),
+            Expanded(child: Column(mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Flexible(child: Text('انتخاب هوشمند', maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14,
+                        color: dark ? const Color(0xffcad8ff) : const Color(0xff142057)))),
+                  const Icon(Icons.bolt_rounded, color: Color(0xfff5b301), size: 20),
+                ]),
+                const SizedBox(height: 3),
+                Text('بهترین سرور بر اساس موقعیت شما', maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11, color: dark ? const Color(0xffafbdd9) : const Color(0xff5b6ba8))),
+              ])),
+            const SizedBox(width: 12),
+            Container(width: 140, height: 58,
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(12),
+                boxShadow: const [BoxShadow(color: Color(0x501e3a8a), blurRadius: 14, offset: Offset(0, 5))]),
+              child: const CustomPaint(painter: FlagMosaic())),
+          ])),
+      ),
+    ));
+  }
+
+  Widget _row(ServerPool pool) {
+    final colors = _colors(context);
+    final selected = _selected == pool.id;
+    final ms = catalog.latency(pool);
+    final unavailable = pool.quotaExhausted || (_residential && ms == null);
+    final color = ms == null ? colors.onSurfaceVariant
+        : ms < 150 ? (colors.brightness == Brightness.dark
+            ? const Color(0xff49d899) : const Color(0xff17a366))
+        : ms < 350 ? const Color(0xfff59e0b) : colors.error;
+    final label = poolLabel(pool);
+    final details = countryInfo(poolCode(pool))?.label;
+    final radius = BorderRadius.circular(14);
+    return Padding(key: ValueKey(pool.id), padding: const EdgeInsets.only(left: 4, bottom: 8),
+      child: Semantics(selected: selected, button: true, child: DecoratedBox(
+        decoration: BoxDecoration(borderRadius: radius, boxShadow: const [
+          BoxShadow(color: Color(0x0b101828), offset: Offset(0, 4), blurRadius: 8),
+        ]),
+        child: Material(
+          shape: RoundedRectangleBorder(borderRadius: radius,
+              side: BorderSide(color: selected ? colors.primary.withAlpha(100) : colors.outlineVariant.withAlpha(125))),
+          color: colors.surface, child: InkWell(borderRadius: radius,
+            onTap: _loading || unavailable ? null : () => setState(() => _selected = pool.id),
+            child: Container(height: _residential ? 66 : 52,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Row(children: [
+                _radio(selected),
+                const SizedBox(width: 10),
+                CountryFlag(poolCode(pool), size: _residential ? 34 : 30),
+                const SizedBox(width: 10),
+                Expanded(child: Tooltip(message: details ?? label, child: Text(label,
+                  maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)))),
+                if (_lastConnected == pool.id)
+                  const Tooltip(message: 'آخرین اتصال', child: Icon(Icons.star_rounded,
+                    color: Color(0xfff5b301), size: 16)),
+                const SizedBox(width: 8),
+                if (pool.quotaExhausted) Icon(Icons.lock_outline_rounded, color: colors.error, size: 16)
+                else if (ms != null) Row(textDirection: TextDirection.ltr, children: [
+                  DecoratedBox(decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                    child: const SizedBox.square(dimension: 6)),
+                  const SizedBox(width: 6),
+                  Text('$ms ms', textDirection: TextDirection.ltr, style: TextStyle(
+                    fontWeight: FontWeight.w700, fontSize: 12.5, color: color)),
+                ])
+                else if (catalog.failed(pool))
+                  Text('ناموفق', style: TextStyle(color: colors.error, fontSize: 12))
+                else Text(catalog.busy ? '…' : '—'),
+              ])),
+          ),
+        ),
+      )));
+  }
+
+  Widget _tab(bool residential) {
+    final selected = residential == _residential;
+    final enabled = residential ? _hasHome : _hasRegular;
+    final label = residential ? 'RESIDENTIAL' : 'VPN';
+    final color = selected ? Colors.white : const Color(0xffa3adc7);
+    return Expanded(child: Opacity(opacity: enabled ? 1 : .45, child: Semantics(
+      selected: selected, button: true, enabled: enabled,
+      child: Material(color: selected ? const Color(0xff3a5bc0) : const Color(0xff1c2331),
+        borderRadius: BorderRadius.circular(8), child: InkWell(
+          onTap: _loading || selected || !enabled ? null : () {
+            setState(() {
+              _residential = residential;
+              _selected = null;
+              _query.clear();
+            });
+            _scheduleCheck();
+          },
+          borderRadius: BorderRadius.circular(8),
+          child: SizedBox(height: 36, child: Row(mainAxisAlignment: MainAxisAlignment.center,
+            textDirection: TextDirection.ltr, children: [
+              Icon(residential ? Icons.home_outlined : Icons.shield_outlined, color: color, size: 18),
+              const SizedBox(width: 7),
+              Text(label, style: TextStyle(color: color, fontSize: 14,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500)),
+            ])),
+        )),
+    )));
+  }
+
+  Widget _locations() {
+    final colors = _colors(context);
+    final query = faDigits(_query.text.trim().toLowerCase());
+    final visible = catalog.ordered(_choices).where((p) =>
+        faDigits([poolLabel(p), p.country, p.title].join(' ').toLowerCase()).contains(query)).toList();
+    final usage = widget.account.usage;
+    final picked = _picked;
+    final disabled = _loading || !link.online || widget.account.expired || _choices.isEmpty ||
+        (_residential && (picked == null || picked.quotaExhausted || catalog.latency(picked) == null));
+    final install = _mode != Mode.proxy && link.needsInstallation;
+    return Padding(padding: const EdgeInsets.fromLTRB(18, 4, 18, 18),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SizedBox(height: 46, child: TextField(controller: _query, onChanged: (_) => setState(() {}),
+          style: const TextStyle(fontSize: 14), textAlignVertical: TextAlignVertical.center,
+          decoration: InputDecoration(hintText: 'جستجوی سرورها', isDense: true,
+            contentPadding: const EdgeInsets.symmetric(vertical: 12),
+            prefixIcon: const Icon(Icons.search_rounded, size: 20),
+            suffixIcon: query.isEmpty ? null : IconButton(tooltip: 'پاک کردن جستجو',
+              onPressed: () => setState(_query.clear), icon: const Icon(Icons.close, size: 16))))),
+        const SizedBox(height: 10),
+        Row(textDirection: TextDirection.ltr, children: [
+          _tab(false), const SizedBox(width: 6), _tab(true),
+        ]),
+        if (_residential && usage != null) ...[
+          const SizedBox(height: 8),
+          Text(usage.exhausted ? 'حجم آی‌پی خانگی تمام شده است.' : usage.label,
+            style: TextStyle(color: usage.exhausted ? colors.error : colors.onSurfaceVariant, fontSize: 12)),
+          if (usage.fraction != null) LinearProgressIndicator(value: usage.fraction, minHeight: 4),
+        ],
+        SizedBox(height: 12, child: Center(child: catalog.busy || _working
+            ? const LinearProgressIndicator(minHeight: 2) : null)),
+        if (!_residential && query.isEmpty) ...[_smart(), const SizedBox(height: 12)],
+        Expanded(child: visible.isEmpty
+          ? const Center(child: Text('سروری پیدا نشد'))
+          : ListView.builder(key: ValueKey(_residential), itemCount: visible.length,
+              itemBuilder: (_, i) => _row(visible[i]))),
+        _Notice(!link.online ? 'در انتظار اینترنت' :
+            link.message == Connection.installationMessage && !install ? widget.notice :
+            link.message ?? widget.notice),
+        const SizedBox(height: 12),
+        WindowsActionButton(label: 'اتصال', height: 56, onPressed: disabled ? null : _connect),
+      ]));
+  }
 
   @override
-  Widget build(BuildContext context) => Scaffold(body: AnimatedBuilder(
-    animation: Listenable.merge([link, catalog, Maintenance.updates]),
-    builder: (_, child) => LayoutBuilder(builder: (_, size) {
-      final wide = size.maxWidth >= 800;
-      final colors = _colors(context);
-      return Column(children: [
-        _toolbar(wide),
-        Expanded(child: wide
-          ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Container(width: (size.maxWidth * 0.34).clamp(300.0, 390.0).toDouble(),
-                padding: const EdgeInsets.fromLTRB(17, 21, 17, 12),
-                decoration: BoxDecoration(color: colors.surface,
-                  border: Border(left: BorderSide(color: colors.outlineVariant))),
-                child: _locations(true)),
-              Expanded(child: _session(true)),
-            ])
-          : link.phase == Phase.idle
-          ? Padding(padding: const EdgeInsets.all(14), child: Column(children: [
-              Expanded(child: _locations(false)),
-              const SizedBox(height: 8),
-              _ready(false),
-            ]))
-          : _session(false)),
-      ]);
-    }),
+  Widget build(BuildContext context) => Scaffold(body: WindowBackground(
+    child: AnimatedBuilder(
+      animation: Listenable.merge([link, catalog, Maintenance.updates]),
+      builder: (_, child) => Center(child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Column(children: [
+          _toolbar(),
+          Expanded(child: link.phase == Phase.idle ? _locations() : ConnectedView(
+            link: link, account: widget.account, notice: widget.notice, busy: _loading,
+            onTimeZone: _timeZone, onServices: _services, onUsage: _usage,
+            onSharing: () {
+              if (link.sharing == null) {
+                _settings(live: true);
+              } else {
+                showSharing(context, link);
+              }
+            },
+          )),
+        ]),
+      )),
+    ),
   ));
 }
