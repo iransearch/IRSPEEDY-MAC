@@ -135,7 +135,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'ترکیه');
     await tester.pump();
-    await tester.tap(find.text('ترکیه'));
+    final turkeyRow = find.byKey(const ValueKey('b'));
+    expect(find.descendant(of: turkeyRow, matching: find.text('ترکیه')), findsOneWidget);
+    expect(find.byKey(const ValueKey('a')), findsNothing);
+    await tester.tap(turkeyRow);
     await tester.tap(find.text('پروکسی سیستم'));
     await tester.pump();
     await tester.tap(find.text('اتصال'));

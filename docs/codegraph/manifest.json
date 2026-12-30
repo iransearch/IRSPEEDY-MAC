@@ -1302,7 +1302,7 @@
     },
     {
       "path": "pubspec.yaml",
-      "sha256": "d7ed9cc8f9d52e7ebeb89eddc491803f31c35c22f429c5a971f69b0b83b693f7",
+      "sha256": "6e6ce0cf8989706fa6fb6c01092a4f62ca457baa81d9220cb5108710c277cd15",
       "symbols": []
     },
     {
@@ -1371,7 +1371,7 @@
     },
     {
       "path": "test/views_test.dart",
-      "sha256": "2348f02f6b39d25d6ffb7456b9ae7258bef92e8993542715a2256987adc6f168",
+      "sha256": "eaaba0a296344337fdfdf0e0a805f18e40f6bac5fc72ebbc468e2c84be17b54c",
       "symbols": [
         {
           "line": 10,
