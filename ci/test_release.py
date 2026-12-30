@@ -54,3 +54,11 @@ class ReleaseTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_identity_visible_to_codesign_and_search_list_restored(self):
+        script = (Path(__file__).parent / "release.sh").read_text()
+        self.assertIn('security list-keychains -d user -s "$keychain"', script)
+        self.assertIn('security list-keychains -d user -s "${previous[@]}"', script)
+        self.assertLess(script.index('security find-identity -v -p codesigning |'),
+                        script.index('codesign --force --sign "$identity"'))
+        self.assertNotIn('codesign --keychain', script)

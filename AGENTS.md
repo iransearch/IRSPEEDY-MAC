@@ -33,3 +33,13 @@ Never change the Windows repository or update that pin implicitly.
 Keep signing keys, password material, operational configuration and real account
 data out of Git, logs, tests, snapshots and public artifacts. Restrict changes
 to the release workflow and inspect every executable dependency before release.
+
+## Windows feature reviews
+
+When checking feature parity or planning a Windows port, delegate the read-only
+feasibility review to `mac_feature_auditor`. Its complete instructions are in
+[the project role](.codex/agents/mac-feature-auditor.toml). If a client cannot
+resolve project roles, use those instructions for a read-only subtask.
+Verify sources, report implementation separately from platform feasibility, and
+identify any permissions or device tests before promising a feature. A review
+does not authorize implementation, changing system settings or a new release.

@@ -74,11 +74,11 @@ flowchart TD
 | [ci/build.sh#50](../../ci/build.sh#L50) | build | [native/install-helper.sh](../../native/install-helper.sh) |
 | [ci/build.sh#53](../../ci/build.sh#L53) | build | [ci/inspect.sh](../../ci/inspect.sh) |
 | [ci/build.sh#55](../../ci/build.sh#L55) | executable | [core/main.go](../../core/main.go) |
-| [ci/release.sh#26](../../ci/release.sh#L26) | build | [ci/version.py](../../ci/version.py) |
-| [ci/release.sh#33](../../ci/release.sh#L33) | build | [ci/inspect.sh](../../ci/inspect.sh) |
-| [ci/release.sh#69](../../ci/release.sh#L69) | executable | [core/main.go](../../core/main.go) |
-| [ci/release.sh#70](../../ci/release.sh#L70) | executable | [core/proxy.m](../../core/proxy.m) |
-| [ci/release.sh#105](../../ci/release.sh#L105) | build | [ci/inspect.sh](../../ci/inspect.sh) |
+| [ci/release.sh#34](../../ci/release.sh#L34) | build | [ci/version.py](../../ci/version.py) |
+| [ci/release.sh#41](../../ci/release.sh#L41) | build | [ci/inspect.sh](../../ci/inspect.sh) |
+| [ci/release.sh#92](../../ci/release.sh#L92) | executable | [core/main.go](../../core/main.go) |
+| [ci/release.sh#93](../../ci/release.sh#L93) | executable | [core/proxy.m](../../core/proxy.m) |
+| [ci/release.sh#128](../../ci/release.sh#L128) | build | [ci/inspect.sh](../../ci/inspect.sh) |
 | [ci/test_release.py#8](../../ci/test_release.py#L8) | import | [ci/version.py](../../ci/version.py) |
 | [core/build.sh#28](../../core/build.sh#L28) | build | [core/main.go](../../core/main.go) |
 | [core/build.sh#28](../../core/build.sh#L28) | build | [core/profiles.go](../../core/profiles.go) |
@@ -159,7 +159,7 @@ flowchart TD
 | [ci/icon.swift](../../ci/icon.swift) | 7 |
 | [ci/inspect.sh](../../ci/inspect.sh) | 3 |
 | [ci/release.sh](../../ci/release.sh) | 3 |
-| [ci/test_release.py](../../ci/test_release.py) | 6 |
+| [ci/test_release.py](../../ci/test_release.py) | 7 |
 | [ci/version.py](../../ci/version.py) | 4 |
 | [core/build.sh](../../core/build.sh) | 0 |
 | [core/main.go](../../core/main.go) | 10 |

@@ -80,20 +80,20 @@
     },
     {
       "path": "ci/release.sh",
-      "sha256": "c4b283b13bdfcbddb0249b8cbe0aa5c59a0173a2c75d1b23ffe02e741a70779a",
+      "sha256": "d4cb999ff55b3655cec278bc8488e1a315257a9e5bfda6a825ed3bafa1dc41ab",
       "symbols": [
         {
-          "line": 18,
+          "line": 23,
           "kind": "function",
           "name": "cleanup"
         },
         {
-          "line": 63,
+          "line": 85,
           "kind": "function",
           "name": "sign"
         },
         {
-          "line": 75,
+          "line": 98,
           "kind": "function",
           "name": "notarize"
         }
@@ -101,7 +101,7 @@
     },
     {
       "path": "ci/test_release.py",
-      "sha256": "33f42dfbedd2a6252e5969f55f2aaf50d0289d654d83a58f1a4920b932a92d8c",
+      "sha256": "dcf7601977fc50b5cc29d74d22c22ec24adfd35b1fc7cede2832aa120e905a05",
       "symbols": [
         {
           "line": 11,
@@ -132,6 +132,11 @@
           "line": 36,
           "kind": "function",
           "name": "test_api_config_rejected_without_logging_values"
+        },
+        {
+          "line": 58,
+          "kind": "function",
+          "name": "test_identity_visible_to_codesign_and_search_list_restored"
         }
       ]
     },
@@ -1312,7 +1317,7 @@
     },
     {
       "path": "pubspec.yaml",
-      "sha256": "1100d675354a5801326764ee19ed0e3c2e8bc0e44de5b7f9ecaa62a2d9fd2b67",
+      "sha256": "93057c720f4bb02a017e78e9369cc41f4e1819f309d44a973f12a6284f438c4b",
       "symbols": []
     },
     {
@@ -1755,31 +1760,31 @@
     },
     {
       "from": "ci/release.sh",
-      "line": 26,
+      "line": 34,
       "kind": "build",
       "to": "ci/version.py"
     },
     {
       "from": "ci/release.sh",
-      "line": 33,
+      "line": 41,
       "kind": "build",
       "to": "ci/inspect.sh"
     },
     {
       "from": "ci/release.sh",
-      "line": 69,
+      "line": 92,
       "kind": "executable",
       "to": "core/main.go"
     },
     {
       "from": "ci/release.sh",
-      "line": 70,
+      "line": 93,
       "kind": "executable",
       "to": "core/proxy.m"
     },
     {
       "from": "ci/release.sh",
-      "line": 105,
+      "line": 128,
       "kind": "build",
       "to": "ci/inspect.sh"
     },

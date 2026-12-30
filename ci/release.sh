@@ -15,9 +15,17 @@ fi
 work=$(mktemp -d)
 keychain="$work/signing.keychain-db"
 mount="$work/mounted"
+# Keep the existing user search list and restore it even after a failed signing.
+previous=()
+while IFS= read -r entry; do
+    [[ -z "$entry" ]] || previous+=("$entry")
+done < <(security list-keychains -d user | sed -E 's/^[[:space:]]*"//; s/"[[:space:]]*$//')
 cleanup() {
     if [[ -d "$mount" ]]; then
         hdiutil detach "$mount" -force >/dev/null 2>&1 || true
+    fi
+    if [[ -n ${previous[0]:-} ]]; then
+        security list-keychains -d user -s "${previous[@]}" || true
     fi
     security delete-keychain "$keychain" >/dev/null 2>&1 || true
     rm -rf "$work"
@@ -33,9 +41,16 @@ dmg="IRSPEEDY-$APP_VERSION-universal.dmg"
 bash ci/inspect.sh "$app"
 test -s build/ThroneCore-source.tar.gz
 
-# Limit key access to codesign. No login keychain or global search list is replaced.
+# The runner must be able to resolve this identity from the user keychain
+# search list, including in separate codesign processes.
+umask 077
 password=$(openssl rand -hex 32)
 security create-keychain -p "$password" "$keychain"
+if [[ -n ${previous[0]:-} ]]; then
+    security list-keychains -d user -s "$keychain" "${previous[@]}"
+else
+    security list-keychains -d user -s "$keychain"
+fi
 security set-keychain-settings -lut 10800 "$keychain"
 security unlock-keychain -p "$password" "$keychain"
 printf %s "$MACOS_CERTIFICATE_P12_BASE64" | base64 -D > "$work/sign.p12"
@@ -43,6 +58,7 @@ security import "$work/sign.p12" -f pkcs12 -k "$keychain" -P "$MACOS_CERTIFICATE
 rm "$work/sign.p12"
 unset MACOS_CERTIFICATE_P12_BASE64 MACOS_CERTIFICATE_PASSWORD
 security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" >/dev/null
+security unlock-keychain -p "$password" "$keychain"
 unset password
 identity=$(security find-identity -v -p codesigning "$keychain" |
     awk -v team="($APPLE_TEAM_ID)" '/"Developer ID Application: / && index($0,team) {print $2}')
@@ -51,6 +67,11 @@ if ! [[ "$identity" =~ ^[A-Fa-f0-9]{40}$ ]]; then
     exit 1
 fi
 
+security find-identity -v -p codesigning | grep -F "$identity" >/dev/null || {
+    echo "::error::The imported Developer ID is absent from the runner's signing search list."
+    exit 1
+}
+echo "Developer ID identity resolved for signing"
 if [[ -n ${APPLE_API_KEY_P8_BASE64:-} ]]; then
     printf %s "$APPLE_API_KEY_P8_BASE64" | base64 -D > "$work/auth.p8"
     auth=(--key "$work/auth.p8" --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER_ID")
@@ -59,9 +80,11 @@ else
 fi
 unset APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_API_KEY_P8_BASE64 APPLE_API_KEY_ID APPLE_API_ISSUER_ID
 
+umask 022
 # Sign inner code first. Application entitlements must never be copied to the daemon.
 sign() {
-    codesign --force --keychain "$keychain" --sign "$identity" --timestamp --options runtime "$@"
+    echo "Signing ${!#}"
+    codesign --force --sign "$identity" --timestamp --options runtime "$@"
 }
 while IFS= read -r -d '' node; do
     sign "$node"
@@ -95,7 +118,7 @@ mkdir "$work/stage"
 ditto "$app" "$work/stage/IRSPEEDY.app"
 ln -s /Applications "$work/stage/Applications"
 hdiutil create -volname IRSPEEDY -srcfolder "$work/stage" -format UDZO -fs HFS+ "$work/$dmg"
-codesign --keychain "$keychain" --sign "$identity" --timestamp --identifier com.irspeedy.client.mac.dmg "$work/$dmg"
+codesign --sign "$identity" --timestamp --identifier com.irspeedy.client.mac.dmg "$work/$dmg"
 notarize "$work/$dmg" "$work/$dmg"
 codesign --verify --strict --verbose=2 "$work/$dmg"
 spctl --assess --type open --context context:primary-signature --verbose=4 "$work/$dmg"
