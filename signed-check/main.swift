@@ -281,6 +281,15 @@ final class DesktopSession {
                     guard let proc=NSRunningApplication.runningApplications(withBundleIdentifier:identifier).first(where:{$0.bundleURL?.path==product}) else {throw Problem.stopped}
                     _=proc.activate(options:[.activateIgnoringOtherApps])
                     delay(1.5)
+                    if !own() && NSWorkspace.shared.frontmostApplication?.bundleIdentifier=="com.apple.systempreferences" && !exists("reopened") {
+                        try mark("reopened")
+                        let open=Process()
+                        open.executableURL=URL(fileURLWithPath:"/usr/bin/open")
+                        open.arguments=[product]
+                        try open.run()
+                        open.waitUntilExit()
+                        delay(1.5)
+                    }
                 }
                 if !own() {delay(0.4);continue}
             }

@@ -16,7 +16,7 @@ try:
     if tmp.is_file():
         before=tmp.read_text(errors='replace').partition('Call graph:')[2].split('Thread_')
         main=before[1][:7500] if len(before)>1 else ''
-        for sym in ['CFRunLoopRun','mach_msg','NSEvent','NSApplication','_dispatch_sync','dispatch_semaphore_wait','__psynch_mutexwait','WaitUntil','FlutterEngine','FlutterView','-[NSWindow','NSAlert','AuthorizationCopyRights','SecItem','SwiftUI','NSOpenPanel','AppKit','std::__1::condition_variable','NSStatusBar','NSMenu','NSXPCConnection','_xpc_connection','objc_sync_enter','pthread_cond_wait','__ulock_wait','Keychain','_os_unfair_lock']:
+        for sym in ['iconservices','IconServices','LSApplication','NSStatusItem','CFRunLoopRun','mach_msg','NSEvent','NSApplication','_dispatch_sync','dispatch_semaphore_wait','__psynch_mutexwait','WaitUntil','FlutterEngine','FlutterView','-[NSWindow','NSAlert','AuthorizationCopyRights','SecItem','SwiftUI','NSOpenPanel','AppKit','std::__1::condition_variable','NSStatusBar','NSMenu','NSXPCConnection','_xpc_connection','objc_sync_enter','pthread_cond_wait','__ulock_wait','Keychain','_os_unfair_lock']:
             if sym in main: print('First launch main thread',sym)
     else:
         print('First launch sample not available')
