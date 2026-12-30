@@ -10,7 +10,8 @@ private func mark(_ item: String, _ value: String = "") throws {
     try Data(value.utf8).write(to:file(item), options:.atomic)
 }
 private func delay(_ count:Double) { RunLoop.current.run(until: Date().addingTimeInterval(count)) }
-private func note(_ text:String) {
+private func traceUI(_ text:String) {
+    print("SignedCheckpoint "+text)
     guard let h = try? FileHandle(forWritingTo:file("result")) else { return }
     defer { try? h.close() }
     h.seekToEndOfFile()
@@ -18,7 +19,7 @@ private func note(_ text:String) {
 }
 private enum Problem:Error { case stopped }
 private func require(_ value:Bool,_ why:String) throws {
-    if !value { note(why); throw Problem.stopped }
+    if !value { traceUI(why); throw Problem.stopped }
 }
 private struct Frame {
     let image:NSBitmapImageRep
@@ -28,7 +29,7 @@ private struct Frame {
     init(_ data:Data, height:Double, reversed:Bool=false) throws {
         guard let bitmap = NSBitmapImageRep(data:data), bitmap.pixelsWide >= 400, bitmap.pixelsHigh>=595,
               abs(Double(bitmap.pixelsHigh)/Double(bitmap.pixelsWide)*420-height)<5 else {
-            note("window-size-unexpected"); throw Problem.stopped
+            traceUI("window-size-unexpected"); throw Problem.stopped
         }
         self.image=bitmap
         self.height=height
@@ -77,7 +78,7 @@ final class SignedUI:XCTestCase {
             else if proc == "System Settings" { key = "system-settings-window" }
             else {continue}
             if !exists(mode+"."+key) {
-                note(mode+"-"+key)
+                traceUI(mode+"-"+key)
                 try? mark(mode+"."+key)
             }
         }
@@ -100,23 +101,24 @@ final class SignedUI:XCTestCase {
         return try Frame(window.screenshot().pngRepresentation,height:height,reversed:reversed)
     }
     private func hint(_ text:String)->Bool {
-        let p=NSPredicate(format:"label CONTAINS %@ OR title CONTAINS %@ OR value CONTAINS %@",text,text,text)
+        let p=NSPredicate(format:"label CONTAINS %@ OR title CONTAINS %@",text,text)
         return window.descendants(matching:.any).matching(p).firstMatch.exists
     }
     private func login() throws {
-        note("checking-signed-login")
+        traceUI("checking-signed-login")
         try require(app.wait(for:.runningForeground,timeout:15),"app-not-running")
         try require(window.waitForExistence(timeout:10),"app-window-unavailable")
         delay(1)
         var page=try frame()
         if !page.login {page.reversed=true;reversed=true}
         try require(page.login,"login-layout-unavailable")
-        note("login-window-ready")
+        traceUI("login-window-ready")
         if exists("probeonly") {
             try click(210, min(height,679)-235,0.5)
-            note("login-field-clicked")
+            traceUI("login-field-clicked")
             return
         }
+        try mark("ready-for-input")
         let secret=file("credentials")
         let fields=try JSONDecoder().decode([String].self,from:Data(contentsOf:secret))
         try FileManager.default.removeItem(at:secret)
@@ -124,29 +126,31 @@ final class SignedUI:XCTestCase {
         try mark("mode","login")
         let b=min(height,679)
         try click(210,b-235,0.4)
+        traceUI("username-focused")
         try require(own(),"username-focus-lost")
         app.typeText(fields[0])
         try click(210,b-149,0.4)
+        traceUI("second-field-focused")
         try require(own(),"password-focus-lost")
         app.typeText(fields[1])
         try click(210,b-85,0.3)
-        note("login-submitted")
+        traceUI("login-submitted")
         for i in 0..<120 {
             delay(0.7)
             if exists("login.engine") {
                 delay(1.7)
-                if try frame().dashboard { note("authenticated");return }
+                if try frame().dashboard { traceUI("authenticated");return }
             }
             if i%6==4 && own() {
-                if hint("دستگاه را حذف") {note("device-limit");throw Problem.stopped}
-                if hint("ورود به حساب تأیید نشد") {note("login-rejected");throw Problem.stopped}
+                if hint("دستگاه را حذف") {traceUI("device-limit");throw Problem.stopped}
+                if hint("ورود به حساب تأیید نشد") {traceUI("login-rejected");throw Problem.stopped}
                 if hint("جستجوی سرورها") && hint("انتخاب هوشمند") {
                     let dash=try frame()
-                    if dash.dashboard {note("authenticated");return}
+                    if dash.dashboard {traceUI("authenticated");return}
                 }
             }
         }
-        note("dashboard-not-verified")
+        traceUI("dashboard-not-verified")
         throw Problem.stopped
     }
     private func selectProxy() throws {
@@ -162,12 +166,12 @@ final class SignedUI:XCTestCase {
         try require(try frame().settings,"save-not-confirmed")
         try click(31,31)
         try require(try frame().dashboard,"proxy-dashboard-unavailable")
-        note("proxy-selected")
+        traceUI("proxy-selected")
     }
     private func tryMode(_ mode:String) throws {
         try require(try frame().dashboard,mode+"-dashboard-not-ready")
         try mark("mode",mode)
-        note(mode+"-connect")
+        traceUI(mode+"-connect")
         try click(210,height-46,0.14)
         let started=Date()
         var departed=false
@@ -176,7 +180,7 @@ final class SignedUI:XCTestCase {
             systemPrompts(mode)
             if !own() {
                 if mode=="tunnel" && (exists("tunnel.settings") || exists("tunnel.system-settings-window")) && time>1 {
-                    note("tunnel-settings-opened")
+                    traceUI("tunnel-settings-opened")
                     guard let proc=NSRunningApplication.runningApplications(withBundleIdentifier:identifier).first(where:{$0.bundleURL?.path==product}) else {throw Problem.stopped}
                     _=proc.activate(options:[.activateIgnoringOtherApps])
                     delay(1.5)
@@ -185,7 +189,7 @@ final class SignedUI:XCTestCase {
             }
             let page=try frame()
             if page.connected {
-                note(mode+"-connected-ui")
+                traceUI(mode+"-connected-ui")
                 try mark(mode+".ui")
                 for _ in 0..<48 {
                     delay(0.25)
@@ -193,32 +197,32 @@ final class SignedUI:XCTestCase {
                 }
                 if exists(mode+".network") && exists(mode+".http") {
                     try page.png.write(to:file(mode+".png"),options:.atomic)
-                    note(mode+"-saved")
-                } else { note(mode+"-no-network-proof") }
+                    traceUI(mode+"-saved")
+                } else { traceUI(mode+"-no-network-proof") }
                 if try frame().connected {try click(210,height-41)}
                 for _ in 0..<30 {
                     delay(0.5)
-                    if try frame().dashboard { note(mode+"-disconnected");return }
+                    if try frame().dashboard { traceUI(mode+"-disconnected");return }
                 }
                 throw Problem.stopped
             }
             if !page.dashboard {departed=true}
             if page.dashboard && (departed || time>2) {
-                if hint("اجازهٔ فعالیت") {note(mode+"-background-approval")}
-                else if hint("مجوز شبکه") {note(mode+"-proxy-permission")}
-                else if hint("ثبت کند") {note(mode+"-registration-error")}
-                else if hint("اتصال برقرار نشد") {note(mode+"-connection-failed")}
-                else {note(mode+"-returned-to-list")}
+                if hint("اجازهٔ فعالیت") {traceUI(mode+"-background-approval")}
+                else if hint("مجوز شبکه") {traceUI(mode+"-proxy-permission")}
+                else if hint("ثبت کند") {traceUI(mode+"-registration-error")}
+                else if hint("اتصال برقرار نشد") {traceUI(mode+"-connection-failed")}
+                else {traceUI(mode+"-returned-to-list")}
                 return
             }
             delay(time>25 ? 0.6 : 0.24)
         }
-        note(mode+"-wait-expired")
+        traceUI(mode+"-wait-expired")
         throw Problem.stopped
     }
     func testInstalled() throws {
         continueAfterFailure=false
-        defer { note("sequence-ended") }
+        defer { traceUI("sequence-ended") }
         try login()
         if exists("probeonly") { return }
         delay(6)
