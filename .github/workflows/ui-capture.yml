@@ -6,16 +6,43 @@ permissions:
   contents: read
 jobs:
   capture:
+    if: >-
+      github.repository_id == '1517933987' &&
+      github.repository_owner_id == '123422113' &&
+      github.actor == 'iransearch' &&
+      github.actor_id == '123422113' &&
+      github.triggering_actor == 'iransearch' &&
+      github.event.before == '86c70fef7c9d66c2c3d2e7e0ffad7d65e1611158' &&
+      github.run_attempt == '1'
     runs-on: macos-26
-    timeout-minutes: 20
+    timeout-minutes: 35
     env:
       CI: 'true'
       FLUTTER_SUPPRESS_ANALYTICS: 'true'
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
     steps:
+      - name: Require test account and verify local envelope support
+        env:
+          UI_USER: ${{ secrets.IRSPEEDY_UI_USERNAME }}
+          UI_PASS: ${{ secrets.IRSPEEDY_UI_PASSWORD }}
+        run: |
+          set -eu
+          [[ -n "$UI_USER" ]] || { echo "Test username missing"; exit 1; }
+          [[ -n "$UI_PASS" ]] || { echo "Test password missing"; exit 1; }
+          unset UI_USER UI_PASS
+          openssl_bin="$(brew --prefix openssl@3)/bin/openssl"
+          "$openssl_bin" version
+          echo "OPENSSL_BIN=$openssl_bin" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Verify that screenshots can be protected
+        run: |
+          printf 'test' | "$OPENSSL_BIN" cms -encrypt -binary -outform DER -aes-256-gcm -recip recipient.pem -keyopt rsa_padding_mode:oaep -keyopt rsa_oaep_md:sha256 > /dev/null
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: '1.27.5'
+          cache: false
       - name: Prepare Flutter for macOS
         run: |
           git clone --quiet --depth 1 --branch 3.50.4 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
@@ -29,27 +56,75 @@ jobs:
           flutter pub get
           flutter analyze --no-fatal-infos --no-fatal-warnings
       - name: Run regression tests
-        id: tests
-        continue-on-error: true
         run: flutter test --reporter expanded
-      - name: Launch actual app for pre-login screenshots
+      - name: Prepare unmodified network helpers
+        run: bash core/build.sh "$RUNNER_TEMP/engine/Helpers"
+      - name: Prepare the desktop app for screenshots
+        env:
+          IRSPEEDY_API_CONFIG: ${{ secrets.IRSPEEDY_API_CONFIG }}
         run: |
-          flutter build macos --release --no-pub --target=capture.dart --dart-define=APP_VERSION="$APP_VERSION" --build-name="$APP_VERSION" --build-number="$BUILD_NUMBER"
+          set -euo pipefail
+          umask 077
+          config=$(mktemp -d)
+          trap 'rm -f "$config/app.json"; rmdir "$config"' EXIT
+          python3 - "$config/app.json" <<'PY'
+          import json, os, sys
+          try:
+              cfg = json.loads(os.environ["IRSPEEDY_API_CONFIG"])
+              assert set(cfg) == {"IRSPEEDY_REQUEST_ID", "IRSPEEDY_SERVER_KEY"}
+              assert all(isinstance(s, str) and s.isascii() and s.isprintable() and s.strip() for s in cfg.values())
+              assert len(cfg["IRSPEEDY_SERVER_KEY"]) == 24
+          except Exception:
+              sys.exit("Login configuration unavailable")
+          for v in cfg.values():
+              print("::add-mask::" + v.replace("%", "%25"))
+          with open(sys.argv[1], 'x') as out:
+              json.dump(cfg, out)
+          PY
+          unset IRSPEEDY_API_CONFIG
+          flutter build macos --release --no-pub --target=capture.dart --dart-define=APP_VERSION="$APP_VERSION" --dart-define-from-file="$config/app.json" --build-name="$APP_VERSION" --build-number="$BUILD_NUMBER" > "$RUNNER_TEMP/compile.log" 2>&1 || { echo "Desktop compilation failed"; exit 1; }
           app="build/macos/Build/Products/Release/IRSPEEDY.app/Contents"
-          mkdir -p "$app/Helpers"
-          xcrun clang -fobjc-arc -framework Foundation -framework Security -framework SystemConfiguration core/proxy.m -o "$app/Helpers/ProxyLease"
+          ditto "$RUNNER_TEMP/engine/Helpers" "$app/Helpers"
+          "$app/Helpers/ThroneCore" --self-test
+      - name: Capture the authenticated app and release its network settings
+        env:
+          IRSPEEDY_UI_USERNAME: ${{ secrets.IRSPEEDY_UI_USERNAME }}
+          IRSPEEDY_UI_PASSWORD: ${{ secrets.IRSPEEDY_UI_PASSWORD }}
+          IRSPEEDY_UI_CONNECT: '1'
+        run: |
+          set -euo pipefail
+          test -n "$IRSPEEDY_UI_USERNAME" && test -n "$IRSPEEDY_UI_PASSWORD" || exit 1
+          umask 077
           export IRSPEEDY_PICTURES="$RUNNER_TEMP/pictures"
-          mkdir -p "$IRSPEEDY_PICTURES"
-          "$app/MacOS/IRSPEEDY"
-          shasum -a 256 "$IRSPEEDY_PICTURES"/*.png
-      - name: Keep only captured PNGs
+          mkdir "$IRSPEEDY_PICTURES"
+          app="build/macos/Build/Products/Release/IRSPEEDY.app/Contents"
+          trap 'unset IRSPEEDY_UI_USERNAME IRSPEEDY_UI_PASSWORD; "$app/Helpers/ProxyLease" --recover' EXIT
+          result=0
+          "$app/MacOS/IRSPEEDY" > "$RUNNER_TEMP/session.log" 2>&1 || result=$?
+          unset IRSPEEDY_UI_USERNAME IRSPEEDY_UI_PASSWORD
+          grep -Ex '(Captured [0-9]{2}-[a-z-]+ [0-9]+x[0-9]+|Capture stopped at [a-z0-9-]+|Optional pages stopped|Network cleanup (complete|needs review))' "$RUNNER_TEMP/session.log" || true
+          exit "$result"
+      - name: Encrypt only the requested window captures
+        if: always()
+        run: |
+          set -euo pipefail
+          umask 077
+          pub="$PWD/recipient.pem"
+          cd "$RUNNER_TEMP/pictures"
+          files=()
+          for f in 01-servers.png 02-settings.png 03-connection-methods.png 04-connecting.png 05-connected.png 06-shield.png 07-sharing.png 08-password.png 09-split-tunnel.png 10-residential.png; do
+            if [[ -f "$f" && ! -L "$f" ]]; then files+=("$f"); fi
+          done
+          test "${#files[@]}" -gt 0
+          shasum -a 256 "${files[@]}" > SHA256SUMS
+          zip -q -X "$RUNNER_TEMP/screens.zip" SHA256SUMS "${files[@]}"
+          "$OPENSSL_BIN" cms -encrypt -binary -in "$RUNNER_TEMP/screens.zip" -outform DER -aes-256-gcm -recip "$pub" -keyopt rsa_padding_mode:oaep -keyopt rsa_oaep_md:sha256 -out "$RUNNER_TEMP/screens.cms"
+          shasum -a 256 "$RUNNER_TEMP/screens.cms"
+      - name: Transfer protected screenshots
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: IRSPEEDY-macOS-window
-          path: ${{ runner.temp }}/pictures/*.png
+          name: macOS-protected-screens
+          path: ${{ runner.temp }}/screens.cms
           if-no-files-found: error
-          retention-days: 3
-      - name: Require regression tests to pass
-        if: steps.tests.outcome == 'failure'
-        run: exit 1
+          retention-days: 1

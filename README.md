@@ -26,13 +26,18 @@ the macOS Keychain is opt-in. The account is rechecked every 30 minutes.
 
 ## Desktop controls
 
-- The Flutter window uses a persistent location sidebar at desktop widths and a
-  compact layout below 800 points. Choose the system, light or dark appearance.
+- The Flutter window opens at 420 × 700. Use the theme icon on the sign-in
+  screen to switch between light and dark. Secondary-click it to follow macOS.
+  The IRSPEEDY wordmark opens subscription details and appearance after login.
   Closing the window hides it. Reopen it from the Dock or menu bar. Quit or
   disconnect explicitly to end the connection.
+- The server list has separate VPN and RESIDENTIAL tabs. Choose a method
+  using the gear, then روش‌های اتصال. Confirm changes on the method page.
+  During a connection, click the rocket for sharing, access checks and
+  traffic totals. The side tab also opens the traffic counters.
 - Automatic selection interleaves normal countries, skips failed rows and
   preserves the first measured working profile in each country. Residential
-  connections require a selection. The subscription meter blocks new sessions
+  connections require a selection with a successful test. The subscription meter blocks new sessions
   after exhaustion without terminating an existing connection solely for usage.
 - The displayed exit address and IANA zone are sampled together from
   ipwho.is over the main pool. A subsequent connection may exit elsewhere.
