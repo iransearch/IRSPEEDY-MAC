@@ -112,6 +112,11 @@ final class SignedUI:XCTestCase {
         if !page.login {page.reversed=true;reversed=true}
         try require(page.login,"login-layout-unavailable")
         note("login-window-ready")
+        if exists("probeonly") {
+            try click(210, min(height,679)-235,0.5)
+            note("login-field-clicked")
+            return
+        }
         let secret=file("credentials")
         let fields=try JSONDecoder().decode([String].self,from:Data(contentsOf:secret))
         try FileManager.default.removeItem(at:secret)
@@ -215,6 +220,7 @@ final class SignedUI:XCTestCase {
         continueAfterFailure=false
         defer { note("sequence-ended") }
         try login()
+        if exists("probeonly") { return }
         delay(6)
         try tryMode("tunnel")
         delay(2)
