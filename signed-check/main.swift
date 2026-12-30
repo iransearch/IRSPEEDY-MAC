@@ -64,6 +64,15 @@ private struct Frame {
         }
         return count>=12
     }
+    func fieldChanged(from old:Frame,center:Double)->Bool {
+        var changed=0
+        for x in stride(from:88, through:345, by:2) {
+            for y in stride(from:-10,through:10,by:2) {
+                if abs(rgb(Double(x),center+Double(y)).0-old.rgb(Double(x),center+Double(y)).0)>0.15 {changed+=1}
+            }
+        }
+        return changed>10
+    }
     var login:Bool {
         let y=min(height,679)-85
         return isBlue(79,y) && isBlue(340,y) && !isBlue(55,135) && !isBlue(80,height-42)
@@ -115,22 +124,26 @@ final class DesktopSession {
         }
         delay(settle)
     }
+    // Use real US key positions with the event text set for other layouts.
     private func typeInApp(_ text:String) throws {
         try target()
+        let normal=Array("asdfhgzxcv\u{0}bqwerty123465=97-80]ou[ip\u{0}lj'k;\\,/nm.\u{0}\u{0}`")
+        let upper=Array("ASDFHGZXCV\u{0}BQWERTY!@#$^%+(&_*)}OU{IP\u{0}LJ\"K:|<?NM>\u{0}\u{0}~")
         for c in text {
             try require(own(),"focus-lost")
             let chars=Array(String(c).utf16)
+            let key=normal.firstIndex(of:c) ?? upper.firstIndex(of:c) ?? (c==" " ? 49:0)
             for down in [true,false] {
-                guard let e=CGEvent(keyboardEventSource:nil,virtualKey:0,keyDown:down) else {throw Problem.stopped}
-                e.flags=[]
+                guard let e=CGEvent(keyboardEventSource:nil,virtualKey:CGKeyCode(key),keyDown:down) else {throw Problem.stopped}
+                e.flags=upper.contains(c) ? .maskShift : []
                 chars.withUnsafeBufferPointer { buf in
                     if let ptr=buf.baseAddress { e.keyboardSetUnicodeString(stringLength:buf.count,unicodeString:ptr) }
                 }
                 e.postToPid(proc.processIdentifier)
-                delay(0.025)
+                delay(0.055)
             }
         }
-        delay(0.25)
+        delay(0.4)
     }
     private func frame() throws -> Frame {
         try target()
@@ -212,6 +225,9 @@ final class DesktopSession {
         try require(inputVerified,"input-unavailable")
         try require(try frame().login,"login-view-changed")
         traceUI("input-verified")
+        let axApp=AXUIElementCreateApplication(proc.processIdentifier)
+        _=AXUIElementSetAttributeValue(axApp,"AXManualAccessibility" as CFString,kCFBooleanTrue)
+        delay(0.7)
         try mark("ready-for-input")
         let secret=file("credentials")
         let fields=try JSONDecoder().decode([String].self,from:Data(contentsOf:secret))
@@ -224,12 +240,14 @@ final class DesktopSession {
         traceUI("username-focused")
         try require(own(),"username-focus-lost")
         try typeInApp(fields[0])
+        try require(try frame().fieldChanged(from:userFrame,center:b-235),"username-not-entered")
         try click(210,b-149,0.65)
         let passFrame=try frame()
         try require(passFrame.login && passFrame.textBorderChanged(from:userFrame,center:b-149) && passFrame.textBorderChanged(from:userFrame,center:b-235),"password-focus-unconfirmed")
         traceUI("second-field-focused")
         try require(own(),"password-focus-lost")
         try typeInApp(fields[1])
+        try require(try frame().fieldChanged(from:passFrame,center:b-149),"second-field-not-entered")
         try click(210,b-85,0.3)
         traceUI("login-submitted")
         for i in 0..<120 {
@@ -238,9 +256,23 @@ final class DesktopSession {
                 delay(1.7)
                 if try frame().dashboard { traceUI("authenticated");return }
             }
-            if i%8==5 && own() {
+            if own() && i%4==1 {
+                let latest=try frame()
+                if latest.dashboard { traceUI("authenticated");return }
+                if previous>0.85 && latest.rgb(405,140).0<0.7 && latest.rgb(200,height/2).0>0.8 {
+                    traceUI("login-modal-requires-user")
+                    throw Problem.stopped
+                }
+                if i==1 || i==13 {
+                    if latest.login {traceUI("login-page-remained")}
+                    else if latest.isBlue(80,b-104) {traceUI("login-notice")}
+                    else {traceUI("login-page-changed")}
+                }
                 if hint("دستگاه را حذف") {traceUI("device-limit");throw Problem.stopped}
                 if hint("ورود به حساب تأیید نشد") {traceUI("login-rejected");throw Problem.stopped}
+                for (title,state) in [("ارتباط با سرویس برقرار نشد","login-service-failure"),("نام کاربری و رمز عبور را وارد کنید","login-empty"),("ظرفیت دستگاه","device-limit"),("حساب غیرفعال","inactive"),("اعتبار اشتراک تمام","expired"),("فهرست سرورها در دسترس","catalog-error"),("اطلاعات حساب دریافت نشد","account-data-error")] {
+                    if hint(title) {traceUI(state);throw Problem.stopped}
+                }
                 if hint("جستجوی سرورها") && hint("انتخاب هوشمند") {
                     let dash=try frame()
                     if dash.dashboard {traceUI("authenticated");return}

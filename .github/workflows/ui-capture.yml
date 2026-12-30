@@ -12,7 +12,7 @@ jobs:
       github.actor == 'iransearch' &&
       github.actor_id == '123422113' &&
       github.triggering_actor == 'iransearch' &&
-      github.event.before == '386d05b40732d18e763ad22ab5e7c23877dbca02' &&
+      github.event.before == '785c199440d378c4f0c0bc23f65c5353b7790c9b' &&
       github.run_attempt == '1'
     runs-on: macos-15-intel
     timeout-minutes: 40
