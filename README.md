@@ -26,7 +26,7 @@ runs automated tests and verifies the signed image. Device testing is separate.
 ## Development
 
 See [project rules](AGENTS.md), [code graph](docs/codegraph/overview.md),
-[Windows reference](windows/README.md) and [Throne notices](core/NOTICE.txt).
+[Windows reference](windows/README.md), [feature audit in Persian](docs/mac-features.fa.md) and [Throne notices](core/NOTICE.txt).
 The runner is generated from a pinned Flutter SDK during CI. Use the same
 toolchain as [.github/workflows/macos-release.yml](.github/workflows/macos-release.yml).
 On macOS run `bash ci/bootstrap.sh` once in a fresh checkout, then

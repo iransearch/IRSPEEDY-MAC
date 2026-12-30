@@ -101,7 +101,7 @@
     },
     {
       "path": "ci/test_release.py",
-      "sha256": "dcf7601977fc50b5cc29d74d22c22ec24adfd35b1fc7cede2832aa120e905a05",
+      "sha256": "6464132ca522e24154a262e3b71cb80c978070e4b5cbb95d31cc14677e1effb4",
       "symbols": [
         {
           "line": 11,
@@ -134,7 +134,7 @@
           "name": "test_api_config_rejected_without_logging_values"
         },
         {
-          "line": 58,
+          "line": 54,
           "kind": "function",
           "name": "test_identity_visible_to_codesign_and_search_list_restored"
         }
@@ -1317,7 +1317,7 @@
     },
     {
       "path": "pubspec.yaml",
-      "sha256": "93057c720f4bb02a017e78e9369cc41f4e1819f309d44a973f12a6284f438c4b",
+      "sha256": "f68d6dd7dcb13833f05256c49412f6db92cf3b4fa137150ce6ed3a0eb51805bb",
       "symbols": []
     },
     {
