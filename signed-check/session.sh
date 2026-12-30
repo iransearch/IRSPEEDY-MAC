@@ -20,7 +20,26 @@ for i in {1..25}; do if [[ -f "$d/ready" ]]; then break; fi; sleep .2; done
 test -f "$d/ready" || { echo "No clean baseline"; exit 1; }
 pgrep -x IRSPEEDY >/dev/null || { echo "First launch ended"; exit 1; }
 ret=0
-"$RUNNER_TEMP/desktop-test" > "$d/test.log" 2>&1 || ret=$?
+python3 - <<'PY' || ret=$?
+from pathlib import Path
+import re, os, subprocess, time
+directory=Path(os.environ['CHECK_ROOT'])
+end=time.monotonic()+410
+with (directory/'result').open() as progress, (directory/'test.log').open('wb') as log:
+    with subprocess.Popen([os.environ['RUNNER_TEMP']+'/desktop-test'],stdout=log,stderr=subprocess.STDOUT) as proc:
+        while proc.poll() is None:
+            for entry in progress:
+                if re.fullmatch('UI [a-z-]{1,60}',entry.strip()):
+                    print(entry.strip(),flush=True)
+            if time.monotonic()>end:
+                proc.terminate()
+                try: proc.wait(3)
+                except subprocess.TimeoutExpired: proc.kill()
+                raise SystemExit(124)
+            time.sleep(1)
+        raise SystemExit(proc.returncode)
+
+PY
 if [[ -f "$d/credentials" ]]; then echo "No credentials consumed"; fi
 rm -f "$d/credentials"
 echo "UI runner exit: $ret"
@@ -31,10 +50,21 @@ if pgrep -x IRSPEEDY >/dev/null; then
   "$RUNNER_TEMP/finish"
   sleep 3
 fi
-"$APP_PATH/Contents/Helpers/ProxyLease" --recover || echo "Lease recovery unconfirmed"
+python3 - <<'PY'
+import os,subprocess
+try:
+    if subprocess.run([os.environ['APP_PATH']+'/Contents/Helpers/ProxyLease','--recover'], timeout=14, capture_output=True).returncode:
+        print("Lease recovery unconfirmed")
+except subprocess.TimeoutExpired:
+    print("Lease recovery unconfirmed")
+PY
 touch "$d/finished"
 wait "$observer" || echo "Observer not complete"
-grep -E '^(tunnel|proxy|login) [0-9.]+ [a-z0-9-]+$|^Network (restored|restoration unverified)$' "$d/monitor" || true
+grep -E '^(tunnel|proxy|repeat|login) [0-9.]+ [a-z0-9-]+$|^Network (restored|restoration unverified)$' "$d/monitor" || true
 test -f "$d/restored" || exit 1
 
 if [[ "$ret" != 0 || ! -e "$d/ready-for-input" ]]; then exit 1; fi
+
+for m in proxy repeat tunnel; do
+  test -s "$d/$m.png" && test -f "$d/$m.network" && test -f "$d/$m.http" || { echo "No verified connection for $m"; exit 1; }
+done

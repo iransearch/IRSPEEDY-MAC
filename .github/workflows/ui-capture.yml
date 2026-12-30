@@ -12,10 +12,10 @@ jobs:
       github.actor == 'iransearch' &&
       github.actor_id == '123422113' &&
       github.triggering_actor == 'iransearch' &&
-      github.event.before == '785c199440d378c4f0c0bc23f65c5353b7790c9b' &&
+      github.event.before == '14dccebd12493ef9c7147e114f15dc6c50d8b0b2' &&
       github.run_attempt == '1'
     runs-on: macos-15-intel
-    timeout-minutes: 40
+    timeout-minutes: 16
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -51,7 +51,7 @@ jobs:
           xcrun swiftc -swift-version 5 signed-check/finish.swift -o "$RUNNER_TEMP/finish"
           xcrun swiftc -swift-version 5 signed-check/main.swift -o "$RUNNER_TEMP/desktop-test"
       - name: Observe full tunnel and system proxy in the same signed session
-        timeout-minutes: 10
+        timeout-minutes: 9
         env:
           IRSPEEDY_UI_USERNAME: ${{ secrets.IRSPEEDY_UI_USERNAME }}
           IRSPEEDY_UI_PASSWORD: ${{ secrets.IRSPEEDY_UI_PASSWORD }}

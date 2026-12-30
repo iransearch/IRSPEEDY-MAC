@@ -282,20 +282,20 @@ final class DesktopSession {
         traceUI("dashboard-not-verified")
         throw Problem.stopped
     }
-    private func selectProxy() throws {
+    private func selectMode(proxy:Bool) throws {
         try require(try frame().dashboard,"server-list-not-ready")
         try click(302,28)
         try require(try frame().settings,"settings-unavailable")
         try click(210,110)
         let methods=try frame()
-        try require(methods.settings && methods.isGreen(39,108),"methods-unavailable")
-        try click(210,181)
-        try require(try frame().isGreen(39,182),"proxy-toggle-not-set")
+        try require(methods.settings && methods.isGreen(39,proxy ? 108 : 182),"methods-unavailable")
+        try click(210,proxy ? 181 : 108)
+        try require(try frame().isGreen(39,proxy ? 182 : 108),"method-not-set")
         try click(210,height-43)
         try require(try frame().settings,"save-not-confirmed")
         try click(31,31)
         try require(try frame().dashboard,"proxy-dashboard-unavailable")
-        traceUI("proxy-selected")
+        traceUI(proxy ? "proxy-selected" : "tunnel-selected")
     }
     private func tryMode(_ mode:String) throws {
         try require(try frame().dashboard,mode+"-dashboard-not-ready")
@@ -304,10 +304,11 @@ final class DesktopSession {
         try click(210,height-46,0.14)
         let started=Date()
         var departed=false
-        while Date().timeIntervalSince(started)<145 {
+        while Date().timeIntervalSince(started)<100 {
             let time=Date().timeIntervalSince(started)
             systemPrompts(mode)
             if !own() {
+                if exists(mode+".authorization-window") && time>15 {traceUI(mode+"-requires-consent");throw Problem.stopped}
                 if mode=="tunnel" && (exists("tunnel.settings") || exists("tunnel.system-settings-window")) && time>1 {
                     traceUI("tunnel-settings-opened")
                     guard let proc=NSRunningApplication.runningApplications(withBundleIdentifier:identifier).first(where:{$0.bundleURL?.path==product}) else {throw Problem.stopped}
@@ -329,9 +330,9 @@ final class DesktopSession {
             if page.connected {
                 traceUI(mode+"-connected-ui")
                 try mark(mode+".ui")
-                for _ in 0..<48 {
+                for _ in 0..<104 {
                     delay(0.25)
-                    if exists(mode+".http"){break}
+                    if exists(mode+".measured"){break}
                 }
                 if exists(mode+".network") && exists(mode+".http") {
                     try page.png.write(to:file(mode+".png"),options:.atomic)
@@ -348,7 +349,11 @@ final class DesktopSession {
             if page.dashboard && (departed || time>2) {
                 if hint("اجازهٔ فعالیت") {traceUI(mode+"-background-approval")}
                 else if hint("مجوز شبکه") {traceUI(mode+"-proxy-permission")}
-                else if hint("ثبت کند") {traceUI(mode+"-registration-error")}
+                else if hint("سرویس اتصال پاسخ نداد") {traceUI(mode+"-service-unavailable")}
+                else if hint("اتصال کامل راه‌اندازی نشد") {traceUI(mode+"-engine-unavailable")}
+                else if hint("شبکه آماده نیست") {traceUI(mode+"-network-unavailable")}
+                else if hint("پاسخی دریافت نشد") {traceUI(mode+"-health-unavailable")}
+                else if hint("مک نتوانست اتصال را فعال کند") {traceUI(mode+"-registration-error")}
                 else if hint("اتصال برقرار نشد") {traceUI(mode+"-connection-failed")}
                 else {traceUI(mode+"-returned-to-list")}
                 return
@@ -364,10 +369,15 @@ final class DesktopSession {
         try login()
 
         delay(6)
-        try tryMode("tunnel")
-        delay(2)
-        try selectProxy()
+        try selectMode(proxy: true)
         try tryMode("proxy")
+        if exists("proxy.http") {
+            delay(2)
+            try tryMode("repeat")
+        }
+        delay(2)
+        try selectMode(proxy: false)
+        try tryMode("tunnel")
     }
 }
 
