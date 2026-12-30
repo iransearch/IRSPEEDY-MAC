@@ -7,18 +7,6 @@ let bid = "com.irspeedy.client.mac"
 let path = ProcessInfo.processInfo.environment["APP_PATH"]!
 let app = NSRunningApplication.runningApplications(withBundleIdentifier:bid).first { $0.bundleURL?.path == path }
 guard let app = app else { info("Window probe: application not running"); exit(2) }
-defer {
-    if app.isActive && CGPreflightPostEventAccess() {
-        for down in [true,false] {
-            if let e=CGEvent(keyboardEventSource:nil,virtualKey:12,keyDown:down) {
-                e.flags = .maskCommand
-                e.postToPid(app.processIdentifier)
-                Thread.sleep(forTimeInterval:0.1)
-            }
-        }
-        info("Requested Command-Q")
-    } else { info("Normal quit request accepted: \(app.terminate())") }
-}
 let ax = AXIsProcessTrusted()
 info("UI preflight: AX=\(ax) event=\(CGPreflightPostEventAccess()) capture=\(CGPreflightScreenCaptureAccess())")
 let initial = SCDynamicStoreCopyProxies(nil) as? [String:Any] ?? [:]
@@ -32,6 +20,10 @@ for w in list where (w["kCGWindowOwnerPID"] as? Int32)==app.processIdentifier &&
 }
 if ax {
     let root = AXUIElementCreateApplication(app.processIdentifier)
+    AXUIElementSetMessagingTimeout(root,1.0)
+    var windows:CFTypeRef?
+    let rc=AXUIElementCopyAttributeValue(root,kAXWindowsAttribute as CFString,&windows)
+    info("First launch AX windows status: \(rc.rawValue)")
     var count=0, fields=0, labels=0
     func walk(_ item:AXUIElement){
         if count>300 {return}

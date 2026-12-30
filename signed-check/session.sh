@@ -18,8 +18,7 @@ python3 signed-check/observe.py > "$d/monitor" 2>/dev/null &
 observer=$!
 for i in {1..25}; do if [[ -f "$d/ready" ]]; then break; fi; sleep .2; done
 test -f "$d/ready" || { echo "No clean baseline"; exit 1; }
-open "$APP_PATH"
-sleep 6
+pgrep -x IRSPEEDY >/dev/null || { echo "First launch ended"; exit 1; }
 ret=0
 "$RUNNER_TEMP/desktop-test" > "$d/test.log" 2>&1 || ret=$?
 if [[ -f "$d/credentials" ]]; then echo "No credentials consumed"; fi

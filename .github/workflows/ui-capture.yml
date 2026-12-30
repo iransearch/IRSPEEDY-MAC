@@ -12,7 +12,7 @@ jobs:
       github.actor == 'iransearch' &&
       github.actor_id == '123422113' &&
       github.triggering_actor == 'iransearch' &&
-      github.event.before == '8ccc1cfc75be5c1af7b3f8cedc78c86ba125aca7' &&
+      github.event.before == 'a4e2d2de1ee342ec9f33728b25c695bf64d1cb51' &&
       github.run_attempt == '1'
     runs-on: macos-26-intel
     timeout-minutes: 40
@@ -31,19 +31,14 @@ jobs:
             xcrun otool -arch all -l "$APP_PATH/Contents/$part" | awk '/architecture / || /minos / || /LC_VERSION_MIN_MACOSX/ {print}'
           done
           xcrun otool -arch all -L "$APP_PATH/Contents/MacOS/IRSPEEDY"
-      - name: Check app launch through Launch Services and allow the app to quit
+      - name: Check first launch through Launch Services and app responsiveness
         run: |
           xcodebuild -version
           xcrun swiftc -swift-version 5 signed-check/probe.swift -o "$RUNNER_TEMP/probe"
           open -n "$APP_PATH"
           sleep 6
           "$RUNNER_TEMP/probe"
-          for n in {1..8}; do if ! pgrep -x IRSPEEDY >/dev/null; then break; fi; sleep 1; done
-          if pgrep -x IRSPEEDY >/dev/null; then
-            echo 'First instance still running. Reopen using Launch Services.'
-          else
-            echo 'First launch and exit confirmed'
-          fi
+          python3 signed-check/first-launch.py
       - name: Prepare external observer and authorized UI controls
         run: |
           set -euo pipefail

@@ -53,6 +53,17 @@ private struct Frame {
     func isGreen(_ x:Double,_ y:Double)->Bool {
         let (r,g,b)=rgb(x,y);return g>0.43 && g-r>0.25 && g-b>0.08
     }
+    func textBorderChanged(from other:Frame,center:Double)->Bool {
+        var count=0
+        for x in 31...36 {
+            for y in -9...9 {
+                let (r,_,b)=rgb(Double(x),center+Double(y))
+                let (a,_,c)=other.rgb(Double(x),center+Double(y))
+                if abs(a-r)>0.25 || abs(c-b)>0.27 {count += 1}
+            }
+        }
+        return count>=12
+    }
     var login:Bool {
         let y=min(height,679)-85
         return isBlue(79,y) && isBlue(340,y) && !isBlue(55,135) && !isBlue(80,height-42)
@@ -62,6 +73,7 @@ private struct Frame {
     var connected:Bool { isRed(66,height-41) && isRed(338,height-41) && isRed(145,height-38) && !isBlue(48,133) }
 }
 final class DesktopSession {
+    private var mouseMode=0
     private var reversed=false
     private var height=0.0
     private var windowID: Int = 0
@@ -94,8 +106,12 @@ final class DesktopSession {
             guard let event = CGEvent(mouseEventSource:nil, mouseType:type, mouseCursorPosition:spot,mouseButton:.left) else { throw Problem.stopped }
             if type != .mouseMoved {event.setIntegerValueField(.mouseEventClickState,value:1)}
             if type != .leftMouseUp { try require(own(),"focus-lost") }
-            event.post(tap:.cghidEventTap)
-            delay(0.06)
+            switch mouseMode {
+                case 0: event.post(tap:.cgSessionEventTap)
+                case 1: event.post(tap:.cghidEventTap)
+                default: event.postToPid(proc.processIdentifier)
+            }
+            delay(type == .mouseMoved ? 0.18:0.09)
         }
         delay(settle)
     }
@@ -145,7 +161,9 @@ final class DesktopSession {
             for child in (children as? [AXUIElement] ?? []) {if has(child) {return true}}
             return false
         }
-        return has(AXUIElementCreateApplication(proc.processIdentifier))
+        let element=AXUIElementCreateApplication(proc.processIdentifier)
+        AXUIElementSetMessagingTimeout(element,0.4)
+        return has(element)
     }
     private func systemPrompts(_ mode:String) {
         let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly,.excludeDesktopElements],kCGNullWindowID) as? [[String:Any]] ?? []
@@ -169,10 +187,29 @@ final class DesktopSession {
         try require(page.login,"login-layout-unavailable")
         traceUI("login-window-ready")
         let previous=page.rgb(398,140).0
-        try click(61,28)
-        let switched=try frame()
-        try require(abs(switched.rgb(398,140).0-previous)>0.42,"input-unavailable")
-        try click(61,28)
+        var inputVerified=false
+        let b=min(height,679)
+        for method in 0...2 {
+            mouseMode=method
+            traceUI(["session-click","desktop-click","app-click"][method])
+            try click(61,32,1.3)
+            let switched=try frame()
+            if abs(switched.rgb(398,140).0-previous)>0.42 {
+                traceUI("appearance-updated")
+                try click(61,32,1.1)
+                inputVerified=true
+                break
+            }
+            if let point=CGEvent(source:nil)?.location, abs(point.x-left-61)<2 && abs(point.y-top-32)<2 {traceUI("pointer-position-confirmed")}
+            try click(210,b-235)
+            let focused=try frame()
+            if focused.login && focused.textBorderChanged(from:page, center:b-235) {
+                traceUI("username-border-updated")
+                inputVerified=true
+                break
+            }
+        }
+        try require(inputVerified,"input-unavailable")
         try require(try frame().login,"login-view-changed")
         traceUI("input-verified")
         try mark("ready-for-input")
@@ -181,12 +218,15 @@ final class DesktopSession {
         try FileManager.default.removeItem(at:secret)
         try require(fields.count==2 && fields.allSatisfy{ !$0.isEmpty && !$0.contains(where:{$0.isNewline}) },"credentials-missing")
         try mark("mode","login")
-        let b=min(height,679)
-        try click(210,b-235,0.4)
+        try click(210,b-235,0.65)
+        let userFrame=try frame()
+        try require(userFrame.login && userFrame.textBorderChanged(from:page,center:b-235),"username-focus-unconfirmed")
         traceUI("username-focused")
         try require(own(),"username-focus-lost")
         try typeInApp(fields[0])
-        try click(210,b-149,0.4)
+        try click(210,b-149,0.65)
+        let passFrame=try frame()
+        try require(passFrame.login && passFrame.textBorderChanged(from:userFrame,center:b-149) && passFrame.textBorderChanged(from:userFrame,center:b-235),"password-focus-unconfirmed")
         traceUI("second-field-focused")
         try require(own(),"password-focus-lost")
         try typeInApp(fields[1])
