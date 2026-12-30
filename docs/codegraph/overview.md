@@ -206,8 +206,8 @@ flowchart TD
 | [lib/main.dart#10](../../lib/main.dart#L10) | import | [lib/connection.dart](../../lib/connection.dart) |
 | [lib/main.dart#11](../../lib/main.dart#L11) | import | [lib/maintenance.dart](../../lib/maintenance.dart) |
 | [lib/main.dart#12](../../lib/main.dart#L12) | import | [lib/views.dart](../../lib/views.dart) |
-| [lib/maintenance.dart#13](../../lib/maintenance.dart#L13) | import | [lib/account.dart](../../lib/account.dart) |
-| [lib/maintenance.dart#17](../../lib/maintenance.dart#L17) | channel | [native/MainFlutterWindow.swift](../../native/MainFlutterWindow.swift) |
+| [lib/maintenance.dart#12](../../lib/maintenance.dart#L12) | import | [lib/account.dart](../../lib/account.dart) |
+| [lib/maintenance.dart#16](../../lib/maintenance.dart#L16) | channel | [native/MainFlutterWindow.swift](../../native/MainFlutterWindow.swift) |
 | [lib/settings.dart#3](../../lib/settings.dart#L3) | import | [lib/catalog.dart](../../lib/catalog.dart) |
 | [lib/settings.dart#4](../../lib/settings.dart#L4) | import | [lib/connection.dart](../../lib/connection.dart) |
 | [lib/settings.dart#5](../../lib/settings.dart#L5) | import | [lib/policy.dart](../../lib/policy.dart) |

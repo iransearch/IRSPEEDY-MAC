@@ -1370,155 +1370,155 @@
     },
     {
       "path": "lib/maintenance.dart",
-      "sha256": "43b0a9a8c22d0ec1fded61cee3a76e44b2f9a6a057c530153471923b0420c9f9",
+      "sha256": "38e67eda9936c18d50bb3f9a2181d18593bca039c84d4d0b516474613371d7d1",
       "symbols": [
         {
-          "line": 21,
+          "line": 20,
           "kind": "enum",
           "name": "Fault"
         },
         {
-          "line": 23,
+          "line": 22,
           "kind": "typedef",
           "name": "RelayPost"
         },
         {
-          "line": 26,
+          "line": 25,
           "kind": "class",
           "name": "CrashRelay"
         },
         {
-          "line": 39,
+          "line": 38,
           "kind": "get",
           "name": "enabled"
         },
         {
-          "line": 40,
+          "line": 39,
           "kind": "function",
           "name": "enabled"
         },
         {
-          "line": 45,
+          "line": 44,
           "kind": "function",
           "name": "parse"
         },
         {
-          "line": 58,
+          "line": 57,
           "kind": "function",
           "name": "_hex"
         },
         {
-          "line": 61,
+          "line": 60,
           "kind": "function",
           "name": "_uuid"
         },
         {
-          "line": 68,
+          "line": 67,
           "kind": "function",
           "name": "report"
         },
         {
-          "line": 111,
+          "line": 110,
           "kind": "function",
           "name": "_send"
         },
         {
-          "line": 139,
+          "line": 138,
           "kind": "class",
           "name": "Maintenance"
         },
         {
-          "line": 142,
+          "line": 141,
           "kind": "get",
           "name": "configured"
         },
         {
-          "line": 143,
+          "line": 142,
           "kind": "get",
           "name": "consent"
         },
         {
-          "line": 145,
+          "line": 144,
           "kind": "function",
           "name": "initialize"
         },
         {
-          "line": 162,
+          "line": 161,
           "kind": "function",
           "name": "_restore"
         },
         {
-          "line": 170,
+          "line": 169,
           "kind": "function",
           "name": "setConsent"
         },
         {
-          "line": 180,
+          "line": 179,
           "kind": "function",
           "name": "report"
         },
         {
-          "line": 183,
+          "line": 182,
           "kind": "typedef",
           "name": "ChangePassword"
         },
         {
-          "line": 187,
+          "line": 186,
           "kind": "function",
           "name": "showMaintenance"
         },
         {
-          "line": 194,
+          "line": 193,
           "kind": "class",
           "name": "_MaintenanceDialog"
         },
         {
-          "line": 198,
+          "line": 197,
           "kind": "function",
           "name": "createState"
         },
         {
-          "line": 201,
+          "line": 200,
           "kind": "class",
           "name": "_MaintenanceDialogState"
         },
         {
-          "line": 208,
+          "line": 207,
           "kind": "function",
           "name": "_clear"
         },
         {
-          "line": 215,
+          "line": 214,
           "kind": "function",
           "name": "dispose"
         },
         {
-          "line": 222,
+          "line": 221,
           "kind": "function",
           "name": "Function"
         },
         {
-          "line": 237,
+          "line": 236,
           "kind": "function",
           "name": "_change"
         },
         {
-          "line": 249,
+          "line": 248,
           "kind": "function",
           "name": "_releases"
         },
         {
-          "line": 256,
+          "line": 255,
           "kind": "function",
           "name": "_verify"
         },
         {
-          "line": 266,
+          "line": 265,
           "kind": "function",
           "name": "_secret"
         },
         {
-          "line": 273,
+          "line": 272,
           "kind": "function",
           "name": "build"
         }
@@ -1612,7 +1612,7 @@
     },
     {
       "path": "lib/settings.dart",
-      "sha256": "1dbe684fd569ee7c974e05380d51e7f6a96f35624e7deddc8b2e9fb19ce8b0ac",
+      "sha256": "69d15af730a1a81ce2997cf7bee2d27ddcaafbe44f471657ceb8f0f3e3b60e4a",
       "symbols": [
         {
           "line": 7,
@@ -1670,62 +1670,62 @@
           "name": "_group"
         },
         {
-          "line": 124,
+          "line": 127,
           "kind": "function",
           "name": "_toggle"
         },
         {
-          "line": 128,
+          "line": 131,
           "kind": "function",
           "name": "_destinations"
         },
         {
-          "line": 133,
+          "line": 136,
           "kind": "function",
           "name": "_sharing"
         },
         {
-          "line": 180,
+          "line": 183,
           "kind": "function",
           "name": "build"
         },
         {
-          "line": 225,
+          "line": 228,
           "kind": "class",
           "name": "_AppPicker"
         },
         {
-          "line": 229,
+          "line": 232,
           "kind": "function",
           "name": "createState"
         },
         {
-          "line": 232,
+          "line": 235,
           "kind": "class",
           "name": "_AppPickerState"
         },
         {
-          "line": 240,
+          "line": 243,
           "kind": "function",
           "name": "initState"
         },
         {
-          "line": 245,
+          "line": 248,
           "kind": "function",
           "name": "_load"
         },
         {
-          "line": 261,
+          "line": 264,
           "kind": "function",
           "name": "_name"
         },
         {
-          "line": 264,
+          "line": 267,
           "kind": "function",
           "name": "build"
         },
         {
-          "line": 298,
+          "line": 301,
           "kind": "function",
           "name": "showSharing"
         }
@@ -2184,7 +2184,7 @@
     },
     {
       "path": "pubspec.yaml",
-      "sha256": "ef466338bcc66846d75123fc4879418c169b7f9f3d98458669bd65e2e23bccac",
+      "sha256": "8bfcc61f03f331773c15cd0727be2af2baf6df3f2afff28498eac0e095bc5dba",
       "symbols": []
     },
     {
@@ -3292,13 +3292,13 @@
     },
     {
       "from": "lib/maintenance.dart",
-      "line": 13,
+      "line": 12,
       "kind": "import",
       "to": "lib/account.dart"
     },
     {
       "from": "lib/maintenance.dart",
-      "line": 17,
+      "line": 16,
       "kind": "channel",
       "to": "native/MainFlutterWindow.swift"
     },
@@ -4466,41 +4466,35 @@
       "from": "lib/maintenance.dart",
       "line": 4,
       "kind": "import",
-      "to": "dart:typed_data"
-    },
-    {
-      "from": "lib/maintenance.dart",
-      "line": 5,
-      "kind": "import",
       "to": "dart:ui"
     },
     {
       "from": "lib/maintenance.dart",
-      "line": 7,
+      "line": 6,
       "kind": "import",
       "to": "package:flutter/material.dart"
     },
     {
       "from": "lib/maintenance.dart",
-      "line": 8,
+      "line": 7,
       "kind": "import",
       "to": "package:flutter/services.dart"
     },
     {
       "from": "lib/maintenance.dart",
-      "line": 9,
+      "line": 8,
       "kind": "import",
       "to": "package:pointycastle/api.dart"
     },
     {
       "from": "lib/maintenance.dart",
-      "line": 10,
+      "line": 9,
       "kind": "import",
       "to": "package:pointycastle/digests/sha256.dart"
     },
     {
       "from": "lib/maintenance.dart",
-      "line": 11,
+      "line": 10,
       "kind": "import",
       "to": "package:pointycastle/macs/hmac.dart"
     },

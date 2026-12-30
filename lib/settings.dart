@@ -113,12 +113,15 @@ class _NetworkSettingsState extends State<NetworkSettings> {
     }
   }
 
-  Widget _group(List<Widget> children) => Container(
-    margin: const EdgeInsets.only(bottom: 12),
-    clipBehavior: Clip.antiAlias,
-    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xffdce4f2))),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+  Widget _group(List<Widget> children) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Material(
+      color: Colors.white,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: Color(0xffdce4f2))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+    ),
   );
 
   Widget _toggle(String title, String hint, bool value, ValueChanged<bool> action) =>
