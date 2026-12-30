@@ -1,15 +1,17 @@
 import AppKit
-import XCTest
+import ApplicationServices
 
-private let root = URL(fileURLWithPath: "CHECK_ROOT_PATH", isDirectory: true)
-private let product = "INSTALLED_APP_PATH"
+private let root = URL(fileURLWithPath: ProcessInfo.processInfo.environment["CHECK_ROOT"]!, isDirectory: true)
+private let product = ProcessInfo.processInfo.environment["APP_PATH"]!
 private let identifier = "com.irspeedy.client.mac"
 private func file(_ item: String) -> URL { root.appendingPathComponent(item) }
 private func exists(_ item: String) -> Bool { FileManager.default.fileExists(atPath:file(item).path) }
 private func mark(_ item: String, _ value: String = "") throws {
     try Data(value.utf8).write(to:file(item), options:.atomic)
 }
-private func delay(_ count:Double) { RunLoop.current.run(until: Date().addingTimeInterval(count)) }
+private func delay(_ count:Double) { let until = Date().addingTimeInterval(count)
+    RunLoop.current.run(until: until)
+    if until.timeIntervalSinceNow > 0 { Thread.sleep(until:until) } }
 private func traceUI(_ text:String) {
     print("SignedCheckpoint "+text)
     guard let h = try? FileHandle(forWritingTo:file("result")) else { return }
@@ -59,15 +61,91 @@ private struct Frame {
     var settings:Bool { isRed(25,27) && isBlue(75,height-43) }
     var connected:Bool { isRed(66,height-41) && isRed(338,height-41) && isRed(145,height-38) && !isBlue(48,133) }
 }
-@MainActor
-final class SignedUI:XCTestCase {
-    private let app=XCUIApplication(url:URL(fileURLWithPath:product))
+final class DesktopSession {
     private var reversed=false
     private var height=0.0
-    private var window:XCUIElement { app.windows.firstMatch }
+    private var windowID: Int = 0
+    private var left=0.0,top=0.0
+    private let proc:NSRunningApplication
+    init(_ app:NSRunningApplication) { proc=app }
     private func own() -> Bool {
         guard let a=NSWorkspace.shared.frontmostApplication else { return false }
-        return a.bundleIdentifier == identifier && a.bundleURL?.path == product
+        return !proc.isTerminated && a.processIdentifier == proc.processIdentifier && a.bundleIdentifier == identifier && a.bundleURL?.path == product
+    }
+    private func target() throws {
+        try require(own(),"application-not-frontmost")
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly,.excludeDesktopElements],kCGNullWindowID) as? [[String:Any]] ?? []
+        for obj in list where (obj["kCGWindowOwnerPID"] as? Int32)==proc.processIdentifier && (obj["kCGWindowLayer"] as? Int)==0 {
+            guard let bounds = obj["kCGWindowBounds"] as? [String:Any],
+                  let id = obj["kCGWindowNumber"] as? Int,
+                  let w=bounds["Width"] as? NSNumber, let h=bounds["Height"] as? NSNumber,
+                  let x=bounds["X"] as? NSNumber, let y=bounds["Y"] as? NSNumber,
+                  w.intValue == 420 && (600...705).contains(h.intValue) else { continue }
+            if windowID != 0 && windowID != id {throw Problem.stopped}
+            left=x.doubleValue;top=y.doubleValue;height=h.doubleValue;windowID=id
+            return
+        }
+        try require(false,"window-unavailable")
+    }
+    private func click(_ x:Double,_ y:Double,_ settle:Double=0.85) throws {
+        try target()
+        let spot=CGPoint(x:left+x,y:top+y)
+        for type in [CGEventType.mouseMoved,.leftMouseDown,.leftMouseUp] {
+            guard let event = CGEvent(mouseEventSource:nil, mouseType:type, mouseCursorPosition:spot,mouseButton:.left) else { throw Problem.stopped }
+            if type != .mouseMoved {event.setIntegerValueField(.mouseEventClickState,value:1)}
+            if type != .leftMouseUp { try require(own(),"focus-lost") }
+            event.post(tap:.cghidEventTap)
+            delay(0.06)
+        }
+        delay(settle)
+    }
+    private func typeInApp(_ text:String) throws {
+        try target()
+        for c in text {
+            try require(own(),"focus-lost")
+            let chars=Array(String(c).utf16)
+            for down in [true,false] {
+                guard let e=CGEvent(keyboardEventSource:nil,virtualKey:0,keyDown:down) else {throw Problem.stopped}
+                e.flags=[]
+                chars.withUnsafeBufferPointer { buf in
+                    if let ptr=buf.baseAddress { e.keyboardSetUnicodeString(stringLength:buf.count,unicodeString:ptr) }
+                }
+                e.postToPid(proc.processIdentifier)
+                delay(0.025)
+            }
+        }
+        delay(0.25)
+    }
+    private func frame() throws -> Frame {
+        try target()
+        let dst=file("current.png")
+        defer { try? FileManager.default.removeItem(at:dst) }
+        let p=Process()
+        p.executableURL=URL(fileURLWithPath:"/usr/sbin/screencapture")
+        p.arguments=["-x","-o","-l"+String(windowID),"-t","png",dst.path]
+        p.standardError=FileHandle.nullDevice
+        p.environment=["HOME":NSHomeDirectory(),"PATH":"/usr/bin:/bin:/usr/sbin:/sbin"]
+        try p.run()
+        p.waitUntilExit()
+        try require(p.terminationStatus==0 && exists("current.png"),"capture-unavailable")
+        return try Frame(Data(contentsOf:dst),height:height,reversed:reversed)
+    }
+    private func hint(_ text:String)->Bool {
+        var seen=0
+        func has(_ e:AXUIElement)->Bool {
+            seen += 1
+            if seen>500 {return false}
+            for key in ["AXTitle","AXDescription","AXValue"] {
+                var value:CFTypeRef?
+                AXUIElementCopyAttributeValue(e,key as CFString,&value)
+                if let t=value as? String, t.contains(text){return true}
+            }
+            var children:CFTypeRef?
+            AXUIElementCopyAttributeValue(e,"AXChildren" as CFString,&children)
+            for child in (children as? [AXUIElement] ?? []) {if has(child) {return true}}
+            return false
+        }
+        return has(AXUIElementCreateApplication(proc.processIdentifier))
     }
     private func systemPrompts(_ mode:String) {
         let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly,.excludeDesktopElements],kCGNullWindowID) as? [[String:Any]] ?? []
@@ -83,41 +161,20 @@ final class SignedUI:XCTestCase {
             }
         }
     }
-    private func target() throws {
-        try require(own(),"application-not-frontmost")
-        let f=window.frame
-        try require(abs(f.width-420)<2 && f.height>=600 && f.height<=705,"unexpected-window")
-        height=Double(f.height)
-    }
-    private func click(_ x:Double,_ y:Double,_ settle:Double=0.85) throws {
-        try target()
-        let point=window.coordinate(withNormalizedOffset:CGVector(dx:0,dy:0)).withOffset(CGVector(dx:x,dy:y))
-        try require(own(),"focus-lost")
-        point.click()
-        delay(settle)
-    }
-    private func frame() throws -> Frame {
-        try target()
-        return try Frame(window.screenshot().pngRepresentation,height:height,reversed:reversed)
-    }
-    private func hint(_ text:String)->Bool {
-        let p=NSPredicate(format:"label CONTAINS %@ OR title CONTAINS %@",text,text)
-        return window.descendants(matching:.any).matching(p).firstMatch.exists
-    }
     private func login() throws {
-        traceUI("checking-signed-login")
-        try require(app.wait(for:.runningForeground,timeout:15),"app-not-running")
-        try require(window.waitForExistence(timeout:10),"app-window-unavailable")
-        delay(1)
+        try target()
+        delay(0.5)
         var page=try frame()
         if !page.login {page.reversed=true;reversed=true}
         try require(page.login,"login-layout-unavailable")
         traceUI("login-window-ready")
-        if exists("probeonly") {
-            try click(210, min(height,679)-235,0.5)
-            traceUI("login-field-clicked")
-            return
-        }
+        let previous=page.rgb(398,140).0
+        try click(61,28)
+        let switched=try frame()
+        try require(abs(switched.rgb(398,140).0-previous)>0.42,"input-unavailable")
+        try click(61,28)
+        try require(try frame().login,"login-view-changed")
+        traceUI("input-verified")
         try mark("ready-for-input")
         let secret=file("credentials")
         let fields=try JSONDecoder().decode([String].self,from:Data(contentsOf:secret))
@@ -128,11 +185,11 @@ final class SignedUI:XCTestCase {
         try click(210,b-235,0.4)
         traceUI("username-focused")
         try require(own(),"username-focus-lost")
-        app.typeText(fields[0])
+        try typeInApp(fields[0])
         try click(210,b-149,0.4)
         traceUI("second-field-focused")
         try require(own(),"password-focus-lost")
-        app.typeText(fields[1])
+        try typeInApp(fields[1])
         try click(210,b-85,0.3)
         traceUI("login-submitted")
         for i in 0..<120 {
@@ -141,7 +198,7 @@ final class SignedUI:XCTestCase {
                 delay(1.7)
                 if try frame().dashboard { traceUI("authenticated");return }
             }
-            if i%6==4 && own() {
+            if i%8==5 && own() {
                 if hint("دستگاه را حذف") {traceUI("device-limit");throw Problem.stopped}
                 if hint("ورود به حساب تأیید نشد") {traceUI("login-rejected");throw Problem.stopped}
                 if hint("جستجوی سرورها") && hint("انتخاب هوشمند") {
@@ -221,10 +278,10 @@ final class SignedUI:XCTestCase {
         throw Problem.stopped
     }
     func testInstalled() throws {
-        continueAfterFailure=false
+
         defer { traceUI("sequence-ended") }
         try login()
-        if exists("probeonly") { return }
+
         delay(6)
         try tryMode("tunnel")
         delay(2)
@@ -232,3 +289,19 @@ final class SignedUI:XCTestCase {
         try tryMode("proxy")
     }
 }
+
+func begin() throws {
+    traceUI("checking-desktop")
+    try require(AXIsProcessTrusted() && CGPreflightPostEventAccess() && CGPreflightScreenCaptureAccess(),"desktop-authorization-unavailable")
+    for _ in 0..<18 {
+        if let app=NSRunningApplication.runningApplications(withBundleIdentifier:identifier).first(where:{$0.bundleURL?.path == product && !$0.isTerminated}) {
+            if !app.isActive { _ = app.activate(options:[.activateIgnoringOtherApps]);delay(1.0) }
+            traceUI("installed-application-running")
+            try DesktopSession(app).testInstalled()
+            return
+        }
+        delay(0.5)
+    }
+    try require(false,"no-application-process")
+}
+do { try begin() } catch { traceUI("test-stopped"); exit(1) }

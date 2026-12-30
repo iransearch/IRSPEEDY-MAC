@@ -12,7 +12,7 @@ jobs:
       github.actor == 'iransearch' &&
       github.actor_id == '123422113' &&
       github.triggering_actor == 'iransearch' &&
-      github.event.before == 'd4c3488be49dd158b278d8800859640080bbf04d' &&
+      github.event.before == '082bbf7e1ce0bc030ebb245cd1094bb3afd1f22d' &&
       github.run_attempt == '1'
     runs-on: macos-26-intel
     timeout-minutes: 40
@@ -22,15 +22,26 @@ jobs:
           persist-credentials: false
       - name: Install exact public DMG and verify its signatures and Gatekeeper
         run: bash signed-check/prepare.sh
-      - name: Check window and OS test support without signing in
+      - name: Inspect both Mach-O minimum versions and check the first launch
+        run: |
+          set -eu
+          for part in MacOS/IRSPEEDY Frameworks/App.framework/App Frameworks/FlutterMacOS.framework/FlutterMacOS Helpers/ProxyLease Helpers/ThroneCore Library/LaunchServices/com.irspeedy.client.mac.tunnel; do
+            echo "$part"
+            ls -lL "$APP_PATH/Contents/$part" | cut -d' ' -f1
+            xcrun otool -arch all -l "$APP_PATH/Contents/$part" | awk '/architecture / || /minos / || /LC_VERSION_MIN_MACOSX/ {print}'
+          done
+          xcrun otool -arch all -L "$APP_PATH/Contents/MacOS/IRSPEEDY"
+      - name: Check app launch through Launch Services and allow the app to quit
         run: |
           xcodebuild -version
           xcrun swiftc -swift-version 5 signed-check/probe.swift -o "$RUNNER_TEMP/probe"
           open -n "$APP_PATH"
           sleep 6
           "$RUNNER_TEMP/probe"
-          sleep 3
-      - name: Prepare standalone Xcode UI test for the installed app
+          for n in {1..20}; do if ! pgrep -x IRSPEEDY >/dev/null; then break; fi; sleep 1; done
+          if pgrep -x IRSPEEDY >/dev/null; then echo 'First instance did not exit'; exit 1; fi
+          echo 'First launch and exit confirmed'
+      - name: Prepare external observer and authorized UI controls
         run: |
           set -euo pipefail
           umask 077
@@ -40,9 +51,7 @@ jobs:
           export CHECK_ROOT="$(mktemp -d "$RUNNER_TEMP/irs-window.XXXXXXXX")"
           echo "CHECK_ROOT=$CHECK_ROOT" >> "$GITHUB_ENV"
           xcrun swiftc -swift-version 5 signed-check/finish.swift -o "$RUNNER_TEMP/finish"
-          python3 signed-check/project.py
-          xcodebuild build-for-testing -project "$CHECK_ROOT/SignedUI.xcodeproj" -scheme SignedUI -destination 'platform=macOS,arch=x86_64' -derivedDataPath "$CHECK_ROOT/Build" -quiet
-          python3 signed-check/project.py prepare
+          xcrun swiftc -swift-version 5 signed-check/main.swift -o "$RUNNER_TEMP/desktop-test"
       - name: Observe full tunnel and system proxy in the same signed session
         timeout-minutes: 10
         env:
