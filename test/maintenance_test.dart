@@ -88,15 +88,45 @@ void main() {
     await tester.enterText(fields.at(0), 'old');
     await tester.enterText(fields.at(1), '01234');
     await tester.enterText(fields.at(2), '01235');
-    await tester.tap(find.text('ثبت تغییر رمز'));
+    await tester.tap(find.byKey(const ValueKey('settings-save')));
     await tester.pumpAndSettle();
     expect(posts, 0);
     expect(results, isEmpty);
     await tester.enterText(fields.at(2), '01234');
-    await tester.tap(find.text('ثبت تغییر رمز'));
+    await tester.tap(find.byKey(const ValueKey('settings-save')));
     await tester.pumpAndSettle();
     expect(posts, 1);
     expect(results, ['01234']);
+  });
+
+  testWidgets('password-only route keeps each field hidden until explicitly revealed', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(420, 610);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    var changed = false;
+    await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) => Scaffold(
+      body: TextButton(onPressed: () => showMaintenance(context, passwordOnly: true,
+        onPassword: (old, next) async { changed = true; }), child: const Text('Open')),
+    ))));
+    Future<void> tap(Finder target) async {
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+    await tap(find.text('Open'));
+    expect(find.text('به‌روزرسانی'), findsNothing);
+    final fields = find.byType(TextField);
+    expect(tester.widgetList<TextField>(fields).every((f) => f.obscureText), isTrue);
+    for (final (i, name) in ['رمز عبور فعلی', 'رمز عبور جدید', 'تکرار رمز عبور جدید'].indexed) {
+      await tap(find.byTooltip('نمایش $name'));
+      expect(tester.widget<TextField>(fields.at(i)).obscureText, isFalse);
+      expect(tester.widgetList<TextField>(fields).where((f) => !f.obscureText), hasLength(1));
+      await tap(find.byTooltip('پنهان کردن $name'));
+    }
+    await tap(find.byKey(const ValueKey('settings-close')));
+    expect(fields, findsNothing);
+    expect(changed, isFalse);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('unverified updates never offer installation', (tester) async {

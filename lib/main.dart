@@ -12,14 +12,18 @@ import 'connection.dart';
 import 'maintenance.dart';
 import 'views.dart';
 
-void main() {
+void main() => runApp(initializeApp());
+
+Widget initializeApp() {
   WidgetsFlutterBinding.ensureInitialized();
   Maintenance.initialize();
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks(
         const ['Vazirmatn'], await rootBundle.loadString('branding/OFL.txt'));
+    yield LicenseEntryWithLineBreaks(
+        const ['Flag icons'], await rootBundle.loadString('branding/FlagsLicense.txt'));
   });
-  runApp(const SpeedyApp());
+  return const SpeedyApp();
 }
 
 class SpeedyApp extends StatelessWidget {
@@ -56,6 +60,7 @@ class _HomeState extends State<Home> {
   Uri? shop;
   bool expired = false, opening = false;
   Phase? _displayed;
+  LoginStep? _step;
   bool _online = true;
 
   void _syncDesktop() {
@@ -183,7 +188,10 @@ class _HomeState extends State<Home> {
       return;
     }
     final id = ++generation;
-    setState(() { pending = true; notice = null; });
+    setState(() { pending = true; notice = null; _step = LoginStep.account; });
+    void progress(LoginStep step) {
+      if (live && generation == id) setState(() => _step = step);
+    }
     try {
       api?.close();
       final client = await MacAccount.client();
@@ -191,13 +199,13 @@ class _HomeState extends State<Home> {
       api = client;
       AccountSession account;
       try {
-        account = await client.login(name, pass);
+        account = await client.login(name, pass, onStep: progress);
       } on DeviceLimit catch (error) {
         if (!live || error.devices.isEmpty) rethrow;
         final device = await _choose(error);
         if (!live || id != generation || device == null) return;
         await client.removeDevice(name, pass, device);
-        account = await client.login(name, pass);
+        account = await client.login(name, pass, onStep: progress);
       }
       if (!live || id != generation) return;
       try {
@@ -226,7 +234,7 @@ class _HomeState extends State<Home> {
       unawaited(Maintenance.report(Fault.login));
       notice = 'ورود انجام نشد. دوباره تلاش کنید.';
     } finally {
-      if (live && id == generation) setState(() => pending = false);
+      if (live && id == generation) setState(() { pending = false; _step = null; });
     }
   }
 
@@ -282,11 +290,11 @@ class _HomeState extends State<Home> {
     }
   }
 
-  Future<void> _maintenance() async {
+  Future<void> _maintenance({bool passwordOnly = false}) async {
     if (!live || pending || session == null) return;
     final id = generation;
     final saved = remember;
-    final next = await showMaintenance(context, onPassword: (oldPassword, newPassword) async {
+    final next = await showMaintenance(context, passwordOnly: passwordOnly, onPassword: (oldPassword, newPassword) async {
       if (!live || refreshing || pending || generation != id || oldPassword != password.text) {
         throw const AccountException('رمز فعلی یا وضعیت حساب را بررسی کنید.');
       }
@@ -344,10 +352,11 @@ class _HomeState extends State<Home> {
 
   @override
   Widget build(BuildContext context) => session == null
-        ? LoginView(username: login, password: password, busy: pending,
+        ? LoginView(step: _step, username: login, password: password, busy: pending,
             message: connection.online ? notice ?? connection.message : 'در انتظار اینترنت',
             onRenew: expired ? _renew : null, remember: remember,
             onRemember: (v) => setState(() => remember = v), onLogin: signIn)
         : Dashboard(account: session!, link: connection, busy: pending, notice: notice,
-            onRenew: _renew, onUsage: _quota, onLogout: () => logout(), onRefresh: _validate, onMaintenance: _maintenance);
+            onRenew: _renew, onUsage: _quota, onLogout: () => logout(), onRefresh: _validate, onMaintenance: _maintenance,
+            onPassword: () => _maintenance(passwordOnly: true));
 }

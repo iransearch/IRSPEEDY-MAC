@@ -77,7 +77,9 @@ void main() {
       return (status: 200, userinfo: header, location: null,
         body: 'trojan://demo@home.example:443#London%2C%20UK%20%2F%20ISP');
     });
-    final account = await client.login('alice', 'demo');
+    final progress = <LoginStep>[];
+    final account = await client.login('alice', 'demo', onStep: progress.add);
+    expect(progress, [LoginStep.account, LoginStep.subscription, LoginStep.servers]);
     final row = account.pools.last;
     expect(row.residential, true);
     expect(account.usage!.exhausted, true);
@@ -111,9 +113,11 @@ void main() {
       calls++;
       return _success(body!, user: {..._user, 'Status': 'Expired'}, shop: url);
     });
-    await expectLater(client.login('alice', 'demo'), throwsA(isA<AccountException>()
+    final progress = <LoginStep>[];
+    await expectLater(client.login('alice', 'demo', onStep: progress.add), throwsA(isA<AccountException>()
       .having((e) => e.expired, 'expired', isTrue)
       .having((e) => e.renewalUrl, 'link', Uri.parse(url))));
+    expect(progress, [LoginStep.account, LoginStep.subscription]);
     expect(await client.fetchRenewalUrl(), Uri.parse(url));
     expect(calls, 1);
   });

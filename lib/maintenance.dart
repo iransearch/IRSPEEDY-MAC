@@ -10,6 +10,7 @@ import 'package:pointycastle/digests/sha256.dart';
 import 'package:pointycastle/macs/hmac.dart';
 
 import 'account.dart';
+import 'settings_chrome.dart';
 import 'updater.dart';
 
 const _version = String.fromEnvironment('APP_VERSION', defaultValue: '0.0.0');
@@ -188,15 +189,18 @@ typedef ChangePassword = Future<void> Function(String current, String next);
 
 /// Returns the queued password only after the shop has confirmed acceptance.
 /// The caller re-authenticates once before offering to persist the change.
-Future<String?> showMaintenance(BuildContext context, {required ChangePassword? onPassword}) =>
+Future<String?> showMaintenance(BuildContext context, {
+  required ChangePassword? onPassword, bool passwordOnly = false,
+}) =>
     showDialog<String>(
       context: context,
       barrierDismissible: false,
-      builder: (context) => _MaintenanceDialog(onPassword),
+      builder: (context) => _MaintenanceDialog(onPassword, passwordOnly && onPassword != null),
     );
 
 class _MaintenanceDialog extends StatefulWidget {
-  const _MaintenanceDialog(this.onPassword);
+  const _MaintenanceDialog(this.onPassword, this.passwordOnly);
+  final bool passwordOnly;
   final ChangePassword? onPassword;
   @override
   State<_MaintenanceDialog> createState() => _MaintenanceDialogState();
@@ -206,10 +210,13 @@ class _MaintenanceDialogState extends State<_MaintenanceDialog> {
   final old = TextEditingController();
   final next = TextEditingController();
   final confirmation = TextEditingController();
-  bool editing = false, busy = false;
+  late bool editing = widget.passwordOnly;
+  bool busy = false;
+  final _visible = <TextEditingController>{};
   String? notice;
 
   void _clear() {
+    _visible.clear();
     old.clear();
     next.clear();
     confirmation.clear();
@@ -225,7 +232,7 @@ class _MaintenanceDialogState extends State<_MaintenanceDialog> {
 
   Future<void> _perform(Future<String?> Function() task) async {
     if (busy) return;
-    setState(() { busy = true; notice = null; });
+    setState(() { busy = true; notice = null; _visible.clear(); });
     String? message;
     try {
       message = await task();
@@ -313,10 +320,59 @@ class _MaintenanceDialogState extends State<_MaintenanceDialog> {
     };
   }
 
-  Widget _secret(TextEditingController controller, String label) => TextField(
-    controller: controller, obscureText: true, enabled: !busy,
-    autocorrect: false, enableSuggestions: false, textDirection: TextDirection.ltr,
-    decoration: InputDecoration(labelText: label, prefixIcon: const Icon(Icons.lock_outline, size: 18)),
+  Widget _secret(TextEditingController controller, String label, String hint) {
+    final visible = _visible.contains(controller);
+    final colors = Theme.of(context).colorScheme;
+    final border = OutlineInputBorder(borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: colors.outlineVariant));
+    return Padding(padding: const EdgeInsets.only(bottom: 8), child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(label, style: TextStyle(color: colors.onSurfaceVariant, fontSize: 11,
+            height: 1.4, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 3),
+        SizedBox(height: 42, child: TextField(
+          controller: controller, obscureText: !visible, enabled: !busy,
+          autocorrect: false, enableSuggestions: false, enableIMEPersonalizedLearning: false,
+          smartDashesType: SmartDashesType.disabled, smartQuotesType: SmartQuotesType.disabled,
+          textAlign: TextAlign.right, textDirection: TextDirection.ltr,
+          textInputAction: controller == confirmation ? TextInputAction.done : TextInputAction.next,
+          style: const TextStyle(fontSize: 13),
+          decoration: InputDecoration(
+            hintText: hint, hintTextDirection: TextDirection.rtl,
+            hintStyle: TextStyle(color: settingsMuted(context), fontSize: 13),
+            filled: true, fillColor: colors.surface, isDense: true,
+            enabledBorder: border, border: border,
+            focusedBorder: border.copyWith(borderSide: BorderSide(color: colors.primary)),
+            contentPadding: const EdgeInsets.symmetric(vertical: 11),
+            prefixIconConstraints: const BoxConstraints.tightFor(width: 36),
+            prefixIcon: const Icon(Icons.lock_outline, size: 14),
+            suffixIconConstraints: const BoxConstraints.tightFor(width: 46),
+            suffixIcon: IconButton(
+              tooltip: '${visible ? 'پنهان کردن' : 'نمایش'} $label',
+              icon: Icon(visible ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                size: 15, color: settingsMuted(context)),
+              onPressed: busy ? null : () => setState(() {
+                if (visible) { _visible.remove(controller); } else { _visible.add(controller); }
+              }),
+            ),
+          ),
+        )),
+      ]));
+  }
+
+  Widget _passwordForm(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const SizedBox(height: 10),
+      Text('رمز عبور خود را برای افزایش امنیت حساب به‌روزرسانی کنید',
+        style: TextStyle(fontSize: 11, height: 1.4, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+      const SizedBox(height: 17),
+      _secret(old, 'رمز عبور فعلی', 'رمز عبور فعلی را وارد کنید'),
+      _secret(next, 'رمز عبور جدید', 'رمز عبور جدید را وارد کنید'),
+      _secret(confirmation, 'تکرار رمز عبور جدید', 'رمز عبور جدید را دوباره وارد کنید'),
+      Text('حداقل ۵ رقم انگلیسی. پس از ثبت با رمز جدید وارد می‌شوید.',
+        style: TextStyle(fontSize: 10.5, color: settingsMuted(context))),
+    ],
   );
 
   Widget _row(IconData symbol, String label, VoidCallback? tap) {
@@ -404,60 +460,38 @@ class _MaintenanceDialogState extends State<_MaintenanceDialog> {
     builder: (context, _) {
       final colors = Theme.of(context).colorScheme;
       final locked = busy || updates.installing;
-      final heading = editing ? 'تغییر رمز' : 'حساب و برنامه';
-      return PopScope(
-        canPop: !locked,
-        child: Dialog(
-          backgroundColor: colors.surface, insetPadding: const EdgeInsets.all(20),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22),
-              side: BorderSide(color: colors.outlineVariant)),
-          child: Directionality(textDirection: TextDirection.rtl, child: SizedBox(
-            width: 400,
-            child: Padding(padding: const EdgeInsets.all(18), child: Column(
-              mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(children: [
-                  Icon(editing ? Icons.lock_outline : Icons.manage_accounts_outlined,
-                      size: 22, color: colors.primary),
-                  const SizedBox(width: 10),
-                  Expanded(child: Text(heading, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17))),
+      void close() {
+        if (locked) return;
+        if (!editing || widget.passwordOnly) {
+          Navigator.of(context).pop();
+        } else {
+          _clear();
+          setState(() { editing = false; notice = null; });
+        }
+      }
+      return Dialog(
+        backgroundColor: colors.surface, insetPadding: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        clipBehavior: Clip.antiAlias,
+        child: Directionality(textDirection: TextDirection.rtl, child: SizedBox(
+          width: 420, height: editing ? 460 : 570,
+          child: TickerMode(enabled: !updates.confirming, child: SettingsPage(
+            title: editing ? 'تغییر رمز عبور' : 'حساب و برنامه',
+            subtitle: editing ? 'به‌روزرسانی رمز عبور حساب کاربری' : 'بررسی و دریافت نسخهٔ جدید',
+            saveLabel: editing ? 'تغییر رمز عبور' : 'بستن',
+            onSave: editing ? () => _perform(_change) : close, onClose: close, busy: locked,
+            notice: notice,
+            child: SingleChildScrollView(
+              key: ValueKey(editing),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 10),
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (!editing && updates.checking) const LinearProgressIndicator(minHeight: 2),
+                  if (editing) _passwordForm(context) else _overview(colors, locked),
                 ]),
-                const SizedBox(height: 10),
-                Flexible(child: SingleChildScrollView(child: editing
-                    ? Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const SizedBox(height: 10),
-                        _secret(old, 'رمز فعلی'),
-                        const SizedBox(height: 12),
-                        _secret(next, 'رمز جدید'),
-                        const SizedBox(height: 12),
-                        _secret(confirmation, 'تکرار رمز جدید'),
-                        const SizedBox(height: 10),
-                        Text('پس از ثبت درخواست، دوباره با رمز جدید وارد می‌شوید. اعمال تغییر ممکن است کمی زمان ببرد.',
-                            style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant)),
-                      ])
-                    : _overview(colors, locked))),
-                if ((locked || updates.checking) && !updates.confirming) const LinearProgressIndicator(minHeight: 2),
-                if (notice != null) Padding(padding: const EdgeInsets.only(top: 10), child:
-                  Semantics(liveRegion: true, child: Text(notice!,
-                      style: TextStyle(fontSize: 13, color: colors.onSurface)))),
-                const SizedBox(height: 10),
-                Wrap(alignment: WrapAlignment.end, spacing: 10, children: [
-                  TextButton(onPressed: locked ? null : () {
-                    if (!editing) {
-                      Navigator.of(context).pop();
-                    } else {
-                      _clear();
-                      setState(() { editing = false; notice = null; });
-                    }
-                  }, child: Text(editing ? 'انصراف' : 'بستن')),
-                  if (editing) FilledButton(onPressed: locked ? null : () => _perform(_change),
-                    child: const Text('ثبت تغییر رمز')),
-                ]),
-              ],
-            )),
+            ),
           )),
-        ),
+        )),
       );
     },
   );

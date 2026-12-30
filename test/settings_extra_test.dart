@@ -48,17 +48,17 @@ void main() {
     await tester.tap(find.text('انتخاب همه'));
     await tester.pumpAndSettle();
     expect(find.textContaining('حداکثر ۱۲۸'), findsOneWidget);
-    expect(find.textContaining('تأیید  ·  ۰'), findsOneWidget);
+    expect(find.textContaining('۰ از ۱۲۸'), findsOneWidget);
     await tester.tap(find.text('Item0'));
     await tester.enterText(find.byType(TextField), 'Item128');
     await tester.pumpAndSettle();
     await tester.tap(find.text('انتخاب همه'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('تأیید  ·  ۲'), findsOneWidget);
+    expect(find.textContaining('۲ از ۱۲۸'), findsOneWidget);
     await tester.tap(find.text('لغو انتخاب همه'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('تأیید  ·  ۱'), findsOneWidget);
-    await tester.tap(find.textContaining('تأیید  ·'));
+    expect(find.textContaining('۱ از ۱۲۸'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('settings-save')));
     await tester.pumpAndSettle();
     expect(find.textContaining('انتخاب برنامه‌ها  ·  ۱'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -83,6 +83,76 @@ void main() {
     await tester.pumpAndSettle();
     expect(link.disabled, 1);
     expect(link.sharing, isNull);
+    expect(link.phase, Phase.connected);
+    expect(tester.takeException(), isNull);
+  });
+
+  Future<void> tapKey(WidgetTester tester, String key) async {
+    final target = find.byKey(ValueKey(key));
+    await tester.ensureVisible(target);
+    await tester.tap(target);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('Windows settings pages keep cancelled edits isolated and confirm compatible methods', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(420, 700);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final link = Connection();
+    addTearDown(link.dispose);
+    messenger.setMockMethodCallHandler(control, (call) async {
+      if (call.method == 'savePreferences') return true;
+      throw StateError(call.method);
+    });
+    var selected = Mode.tunnel;
+    await tester.pumpWidget(window(NetworkSettings(link: link,
+        mode: selected, onMode: (value) => selected = value)));
+    await tapKey(tester, 'settings-ai');
+    await tapKey(tester, 'settings-shield');
+    expect(find.byKey(const ValueKey('shield-malware')), findsOneWidget);
+    await tapKey(tester, 'shield-phishing');
+    await tapKey(tester, 'settings-close');
+    expect(link.preferences.shield, isEmpty);
+    await tapKey(tester, 'settings-shield');
+    await tapKey(tester, 'shield-malware');
+    await tapKey(tester, 'settings-save');
+    expect(link.preferences.shield, ['malware']);
+    expect(link.preferences.smart, isTrue);
+    await tapKey(tester, 'settings-methods');
+    await tapKey(tester, 'mode-proxy');
+    await tapKey(tester, 'settings-save');
+    expect(selected, Mode.proxy);
+    await tapKey(tester, 'settings-methods');
+    await tapKey(tester, 'settings-dns');
+    await tapKey(tester, 'mode-proxy');
+    expect(find.text('ابتدا DNS هوشمند را خاموش کنید.'), findsOneWidget);
+    await tapKey(tester, 'settings-save');
+    expect(selected, Mode.tunnel);
+    expect(link.preferences.gaming, isTrue);
+    expect(link.preferences.split, isFalse);
+    expect(link.preferences.shield, ['malware']);
+    await tapKey(tester, 'settings-share');
+    await tapKey(tester, 'share-hotspot');
+    expect(find.text('هات‌اسپات مستقیم'), findsOneWidget);
+    expect(link.sharing, isNull);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('during a connection only sharing is available and no credentials appear on entry', (tester) async {
+    final lan = Sharing(const LocalNetwork('en0', '192.168.3.8', 4), hotspot: false);
+    final link = _LocalSession()..phase = Phase.connected..sharing = lan;
+    addTearDown(link.dispose);
+    await tester.pumpWidget(window(NetworkSettings(link: link, live: true)));
+    await tapKey(tester, 'settings-methods');
+    expect(find.byKey(const ValueKey('mode-tunnel')), findsNothing);
+    await tapKey(tester, 'settings-share');
+    expect(find.text('جزئیات اشتراک'), findsOneWidget);
+    expect(find.text(lan.password), findsNothing);
+    expect(find.text(lan.network.address), findsNothing);
+    await tapKey(tester, 'share-hotspot');
+    expect(find.text('برای تغییر هات‌اسپات ابتدا اتصال را قطع کنید.'), findsOneWidget);
+    expect(link.disabled, 0);
     expect(link.phase, Phase.connected);
     expect(tester.takeException(), isNull);
   });

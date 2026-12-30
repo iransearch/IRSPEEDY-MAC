@@ -156,16 +156,17 @@ void main() {
     ));
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('انتخاب برنامه‌ها'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('انتخاب برنامه‌ها  ·'));
-    await tester.pumpAndSettle();
+    for (final name in ['settings-methods', 'settings-split', 'split-enable']) {
+      await tester.tap(find.byKey(ValueKey(name)));
+      await tester.pumpAndSettle();
+    }
     await tester.tap(find.text('Example'));
     await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('تأیید  ·'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('ذخیره تنظیمات'));
-    await tester.pumpAndSettle();
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.byKey(const ValueKey('settings-save')));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('open'), findsOneWidget);
     expect(link.preferences.split, isTrue);
     expect(link.preferences.apps, selection.apps);
     expect(tester.takeException(), isNull);
