@@ -7,10 +7,11 @@ import 'package:flutter/services.dart';
 import 'account.dart';
 import 'catalog.dart';
 import 'core.dart';
+import 'insights.dart';
 import 'policy.dart';
 import 'maintenance.dart';
 
-enum Mode { tunnel, proxy }
+enum Mode { tunnel, proxy, perApp }
 enum Phase { idle, starting, connected, reconnecting, stopping }
 
 const control = MethodChannel('com.irspeedy.client.mac/control');
@@ -67,6 +68,198 @@ class Connection extends ChangeNotifier {
   bool _disposed = false, _checking = false;
   Future<void>? _operation;
 
+  final apps = AppUsage();
+  final exit = ExitInfo();
+  bool online = true, zoneChanged = false, zoneBusy = false;
+  bool get automatic => _manual == null;
+  bool get shareBusy => _shareReply != null;
+  Completer<bool>? _shareReply;
+  bool _enabling = false;
+  Timer? _locateLimit, _checkLimit;
+  int _lastSave = 0;
+  Set<String> _activeLinks = const {}, _activeAI = const {};
+  Completer<bool>? _baseline;
+  bool _resetting = false;
+
+  bool stillAllowed(AccountSession account) {
+    if (phase == Phase.idle || phase == Phase.stopping || _choices.isEmpty) return true;
+    final rows = account.pools.where((p) => p.residential == _choices.first.residential &&
+        (_manual == null || p.id == _manual));
+    if (rows.isEmpty) return false;
+    final available = rows.expand((p) => p.links).toSet();
+    return available.containsAll(_activeLinks) && account.aiLinks.toSet().containsAll(_activeAI);
+  }
+
+  void setOnline(bool value) {
+    if (_disposed || value == online) return;
+    online = value;
+    if (!online) {
+      if (phase == Phase.connected) _lost();
+      unawaited(catalog.cancel());
+    } else {
+      final wake = _wake;
+      if (wake != null && !wake.isCompleted) {
+        _timer?.cancel();
+        wake.complete();
+      }
+    }
+    _notify();
+  }
+
+  Future<void> saveUsage() async {
+    if (!apps.dirty) return;
+    apps.dirty = false;
+    try {
+      if (await control.invokeMethod<bool>('saveCounters', apps.save()) != true) apps.dirty = true;
+    } catch (_) { apps.dirty = true; }
+  }
+
+  Future<void> resetUsage() async {
+    if (_resetting) return;
+    _resetting = true;
+    try {
+      if (phase == Phase.connected) {
+        final waiter = _baseline = Completer<bool>();
+        if (!await waiter.future.timeout(const Duration(seconds: 8), onTimeout: () => false)) {
+          message = 'آمار تازه دریافت نشد. آمار قبلی حفظ شد.';
+          return;
+        }
+      }
+      final previous = apps.save();
+      apps.reset();
+      await saveUsage();
+      if (apps.dirty) {
+        apps.addBack(previous);
+        message = 'پاک کردن آمار ذخیره‌شده انجام نشد.';
+      }
+    } finally {
+      _baseline = null;
+      _resetting = false;
+      _notify();
+    }
+  }
+
+  Future<bool> _command(String text) async {
+    if (phase != Phase.connected) return false;
+    try {
+      if (mode == Mode.proxy) return await core.command(text);
+      return await control.invokeMethod<bool>('command', text) == true;
+    } catch (_) { return false; }
+  }
+
+  Future<void> locate() async {
+    if (phase != Phase.connected || exit.locating) return;
+    final id = _revision;
+    exit.requested = exit.locating = true;
+    exit.ip = exit.zone = null;
+    _notify();
+    void failed() {
+      if (id == _revision && exit.locating) {
+        exit.locating = false;
+        _notify();
+      }
+    }
+    _locateLimit?.cancel();
+    _locateLimit = Timer(const Duration(seconds: 18), failed);
+    if (!await _command('LOCATION')) failed();
+  }
+
+  Future<void> checkServices() async {
+    if (phase != Phase.connected || exit.testing) return;
+    final id = _revision;
+    exit.testing = true;
+    exit.checks = null;
+    _notify();
+    void failed() {
+      if (id == _revision && exit.testing) {
+        exit.testing = false;
+        message = 'نتیجهٔ بررسی دریافت نشد.';
+        _notify();
+      }
+    }
+    _checkLimit?.cancel();
+    _checkLimit = Timer(const Duration(seconds: 16), failed);
+    if (!await _command('CHECK')) failed();
+  }
+
+  Future<void> toggleZone() async {
+    if (zoneBusy || phase != Phase.connected || (!zoneChanged && exit.zone == null)) return;
+    final id = _revision;
+    final restore = zoneChanged;
+    zoneBusy = true;
+    _notify();
+    try {
+      final ok = await control.invokeMethod<bool>('timeZone', restore ? '' : exit.zone);
+      if (id != _revision) return;
+      if (ok != true) throw StateError('denied');
+      zoneChanged = !restore;
+      message = null;
+    } catch (_) {
+      if (id == _revision) message = 'تغییر منطقهٔ زمانی انجام نشد. مجوز و تنظیمات ساعت مک را بررسی کنید.';
+    } finally {
+      if (id == _revision) {
+        zoneBusy = false;
+        _notify();
+      }
+    }
+  }
+
+  Future<bool> liveShare(Sharing? next) async {
+    if (phase != Phase.connected || shareBusy || sharing?.hotspot == true ||
+        next?.hotspot == true || (next != null && sharing != null)) return false;
+    final id = _revision;
+    final reply = _shareReply = Completer<bool>();
+    _enabling = next != null;
+    _notify();
+    try {
+      if (next != null && !await next.network.present()) return false;
+      if (id != _revision) return false;
+      // The helper may already have consumed the command when XPC times out.
+      // No accepted listener may outlive an ambiguous acknowledgement.
+      if (!await _command(next?.command ?? 'UNSHARE')) throw TimeoutException('share');
+      final ok = await reply.future.timeout(const Duration(seconds: 12));
+      if (id != _revision) return false;
+      if (!ok && next == null) throw TimeoutException('stop share');
+      if (ok) {
+        sharing = next;
+        message = null;
+      }
+      return ok;
+    } on TimeoutException {
+      if (id == _revision) {
+        message = 'وضعیت اشتراک تأیید نشد. اتصال برای حفظ حریم خصوصی متوقف شد.';
+        unawaited(stop());
+      }
+      return false;
+    } finally {
+      if (_shareReply == reply) _shareReply = null;
+      _notify();
+    }
+  }
+
+  void _update(String line) {
+    // Invalid optional telemetry never tears down a healthy tunnel.
+    try {
+      if (line.startsWith('APPS ')) {
+        apps.read(line.substring(5));
+        final waiter = _baseline;
+        if (waiter != null && !waiter.isCompleted) waiter.complete(true);
+      } else if (line.startsWith('SHARE ')) {
+        final data = jsonDecode(line.substring(6)) as Map;
+        final reply = _shareReply;
+        if (reply != null && !reply.isCompleted) {
+          reply.complete(data['ok'] == true && data['enabled'] == _enabling);
+        } else if (data['enabled'] == false && sharing?.hotspot == false) {
+          sharing = null;
+          message = 'اشتراک پروکسی متوقف شد.';
+        }
+      } else {
+        exit.read(line);
+      }
+    } catch (_) {}
+  }
+
+
   void _notify() {
     if (!_disposed) notifyListeners();
   }
@@ -78,6 +271,10 @@ class Connection extends ChangeNotifier {
     } catch (_) {
       message = 'تنظیمات ذخیره‌شده خوانده نشد. تنظیمات اتصال را بررسی کنید.';
     }
+    try {
+      final stored = await control.invokeMethod<String>('appCounters');
+      if (stored != null) apps.read(stored, restoring: true);
+    } catch (_) {}
     try {
       await core.recover();
     } catch (_) {
@@ -115,19 +312,28 @@ class Connection extends ChangeNotifier {
     _checking = true;
     try {
       final net = sharing?.network;
-      if (net != null && !await net.present()) {
+      if (net != null && sharing!.hotspot && !await net.present()) {
         if (id == _revision) {
           message = 'شبکه تغییر کرد. برای اشتراک دوباره شبکه را انتخاب کنید.';
           await stop();
         }
         return;
       }
-      final sample = mode == Mode.tunnel
-          ? Traffic.parse(await control.invokeMethod<String>('traffic') ?? '')
-          : core.connected ? core.traffic : null;
       if (id != _revision) return;
+      final lines = mode != Mode.proxy
+          ? (await control.invokeMethod<String>('traffic') ?? '').split('\n')
+          : core.takeUpdates();
+      if (id != _revision) return;
+      final sample = mode != Mode.proxy
+          ? Traffic.parse(lines.removeAt(0)) : core.connected ? core.traffic : null;
       if (sample == null) { _lost(); return; }
+      for (final line in lines) { _update(line); }
       traffic = _previous.plus(sample);
+      if (uptime.elapsed.inSeconds - _lastSave >= 15) {
+        _lastSave = uptime.elapsed.inSeconds;
+        unawaited(saveUsage());
+      }
+      if (!exit.requested) unawaited(locate());
       if (uptime.elapsed.inMinutes >= 2 && sample.failures == 0) _retry = 0;
       _notify();
     } catch (_) {
@@ -139,11 +345,11 @@ class Connection extends ChangeNotifier {
 
   void _lost() {
     if (_disposed || phase != Phase.connected) return;
-    unawaited(Maintenance.report(Fault.core));
+    if (online) unawaited(Maintenance.report(Fault.core));
     _monitor?.cancel();
     uptime.stop();
     // Never re-open a network listener or a hotspot after an unexpected loss.
-    if (!preferences.reconnect || sharing != null || _retry >= delays.length) {
+    if (!preferences.reconnect || sharing != null || shareBusy || _retry >= delays.length) {
       message = sharing != null ? 'اتصال قطع شد. اشتراک را دوباره بررسی کنید.' : 'ارتباط قطع شد. دوباره تلاش کنید.';
       unawaited(stop());
       return;
@@ -161,11 +367,18 @@ class Connection extends ChangeNotifier {
       return;
     }
     while (_retry < delays.length && id == _revision) {
+      while (!online && id == _revision) {
+        final waiting = _wake = Completer<void>();
+        await waiting.future;
+        _wake = null;
+      }
+      if (id != _revision) return;
       final wake = _wake = Completer<void>();
       _timer = Timer(Duration(seconds: delays[_retry++]), () => wake.complete());
       await wake.future;
       _wake = null;
       if (id != _revision) return;
+      if (!online) { _retry--; continue; }
       if (_manual == null) await catalog.clear();
       if (id != _revision || await _attempt(id)) return;
     }
@@ -177,6 +390,16 @@ class Connection extends ChangeNotifier {
 
   Future<void> start(List<ServerPool> choices, ServerPool? manual, Mode selected) {
     if (phase != Phase.idle || choices.isEmpty || _disposed) return Future.value();
+    if (!online || manual?.quotaExhausted == true || (manual == null && choices.any((p) => p.residential))) {
+      message = !online ? 'در انتظار اینترنت' : manual == null ? 'یک موقعیت خانگی انتخاب کنید.' : 'حجم آی‌پی خانگی تمام شده است.';
+      _notify();
+      return Future.value();
+    }
+    if (selected == Mode.perApp && (preferences.apps.isEmpty || preferences.gaming)) {
+      message = 'برنامه‌ها را انتخاب کنید و حالت بازی را خاموش کنید.';
+      _notify();
+      return Future.value();
+    }
     if (selected == Mode.proxy && (preferences.requiresTunnel || sharing?.hotspot == true)) {
       message = 'با تنظیمات فعلی، اتصال کامل را انتخاب کنید.';
       _notify();
@@ -208,9 +431,12 @@ class Connection extends ChangeNotifier {
       final share = sharing;
       if (share != null && !await share.network.present()) throw const SocketChanged();
       if (_revision != id) return true;
-      final links = catalog.preferredLinks(pool).take(512).toList();
-      final policy = preferences.policy(aiLinks, share);
-      if (mode == Mode.tunnel) {
+      if (pool.quotaExhausted) throw const QuotaExhausted();
+      final links = manual == null ? catalog.automaticLinks(_choices) : catalog.preferredLinks(pool).take(512).toList();
+      final policy = preferences.policy(aiLinks, share, perApp: mode == Mode.perApp);
+      _activeLinks = links.toSet();
+      _activeAI = preferences.smart ? aiLinks.take(256).toSet() : const {};
+      if (mode != Mode.proxy) {
         final request = utf8.decode(encodePool(links, policy)).trimRight();
         if (await control.invokeMethod<bool>('start', request) != true) throw StateError('Unavailable');
       } else {
@@ -219,9 +445,13 @@ class Connection extends ChangeNotifier {
       }
       if (id != _revision) return true;
       active = pool;
+      apps.begin();
+      exit.clear();
+      _lastSave = 0;
       uptime..reset()..start();
       phase = Phase.connected;
       _monitor = Timer.periodic(interval, (_) => _health(id));
+      if (!online) { _lost(); return true; }
       _notify();
       return true;
     } catch (error) {
@@ -232,6 +462,7 @@ class Connection extends ChangeNotifier {
           'در تنظیمات مک، فعالیت IRSPEEDY در پس‌زمینه را تأیید کنید و دوباره وصل شوید.',
         PlatformException(code: 'installation') =>
           'برنامه را به پوشهٔ Applications منتقل کنید و مجوز اجرا را بررسی کنید.',
+        QuotaExhausted() => 'حجم آی‌پی خانگی تمام شده است.',
         SocketChanged() => 'شبکهٔ انتخاب‌شده در دسترس نیست. اشتراک را دوباره تنظیم کنید.',
         ProxyUnavailable() => 'مجوز شبکه و تنظیمات پروکسی قبلی را بررسی کنید.',
         _ => null,
@@ -250,14 +481,29 @@ class Connection extends ChangeNotifier {
     active = null;
     sharing = null;
     _choices = const [];
+    _activeLinks = _activeAI = const {};
     _manual = null;
     uptime.stop();
     _notify();
   }
 
   Future<bool> _release() async {
+    _locateLimit?.cancel();
+    _checkLimit?.cancel();
+    final waiter = _baseline;
+    if (waiter != null && !waiter.isCompleted) waiter.complete(false);
+    final pending = _shareReply;
+    if (pending != null && !pending.isCompleted) pending.complete(false);
+    exit.clear();
+    if (zoneBusy || zoneChanged) {
+      bool restored = false;
+      try { restored = await control.invokeMethod<bool>('timeZone', '') == true; } catch (_) {}
+      if (!restored) message = 'بازگشت منطقهٔ زمانی تأیید نشد. ساعت مک را بررسی کنید.';
+      zoneBusy = zoneChanged = false;
+    }
+    await saveUsage();
     try {
-      if (mode == Mode.tunnel) {
+      if (mode != Mode.proxy) {
         if (await control.invokeMethod<bool>('stop') != true) throw StateError('stop');
       } else {
         await core.disconnect();
@@ -305,4 +551,8 @@ class Connection extends ChangeNotifier {
 
 class SocketChanged implements Exception {
   const SocketChanged();
+}
+
+class QuotaExhausted implements Exception {
+  const QuotaExhausted();
 }

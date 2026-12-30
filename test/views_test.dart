@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:irspeedy_mac/account.dart';
+import 'package:irspeedy_mac/appearance.dart';
 import 'package:irspeedy_mac/connection.dart';
 import 'package:irspeedy_mac/core.dart';
 import 'package:irspeedy_mac/views.dart';
@@ -162,4 +163,30 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  for (final brightness in Brightness.values) {
+    testWidgets('two-pane Mac layout, $brightness, keeps the server list visible while connected', (tester) async {
+      _size(tester, const Size(968, 716));
+      final link = _LocalConnection();
+      addTearDown(link.dispose);
+      await tester.pumpWidget(_app(Theme(data: desktopTheme(brightness), child: Dashboard(
+        account: AccountSession(username: 'demo', plan: 'PLUS+', pools: _pools),
+        link: link, busy: false, notice: null, onLogout: () {}, onRefresh: () async {},
+      ))));
+      await tester.pumpAndSettle();
+      expect(find.text('موقعیت‌ها'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('b')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('آنکارا'), findsOneWidget);
+      await tester.tap(find.text('اتصال'));
+      await tester.pumpAndSettle();
+      expect(find.text('موقعیت‌ها'), findsOneWidget);
+      expect(find.text('بررسی دسترسی'), findsOneWidget);
+      expect(find.text('آی‌پی خروجی'), findsOneWidget);
+      await tester.tap(find.text('قطع اتصال'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
 }

@@ -46,6 +46,8 @@ String _country(ServerPool pool) {
   return code.isEmpty ? _prefix(pool.title.trim()).$1 : code;
 }
 
+String poolCode(ServerPool pool) => _country(pool);
+
 String poolFlag(ServerPool pool) {
   final code = _country(pool);
   if (code.isEmpty) return '🌐';
@@ -107,8 +109,25 @@ class ServerCatalog extends ChangeNotifier {
   }
 
   List<String> preferredLinks(ServerPool pool) {
+    if (pool.quotaExhausted) return const [];
     final winner = _success[pool]?.link;
     return <String>{if (winner != null) winner, ...pool.links}.toList(growable: false);
+  }
+
+  // One candidate per country in each round. Preserve the measured winner
+  // within its country without letting a large subscription fill every slot.
+  List<String> automaticLinks(List<ServerPool> pools) {
+    final rows = ordered(pools.where((p) => !p.residential && !failed(p)).toList())
+        .map((p) => preferredLinks(p).iterator).toList();
+    final selected = <String>{};
+    while (rows.isNotEmpty && selected.length < 512) {
+      rows.removeWhere((it) {
+        if (!it.moveNext()) return true;
+        if (selected.length < 512) selected.add(it.current);
+        return false;
+      });
+    }
+    return selected.toList();
   }
 
   Future<void> _reap() async {
@@ -166,7 +185,7 @@ class ServerCatalog extends ChangeNotifier {
     _success.clear();
     _failed.clear();
     for (final pool in rows) {
-      final links = pool.links.toSet().iterator;
+      final links = pool.connectableLinks.toSet().iterator;
       if (links.moveNext()) {
         work.add((pool: pool, links: links));
       } else {

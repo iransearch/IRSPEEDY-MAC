@@ -91,6 +91,7 @@ while IFS= read -r -d '' node; do
 done < <(find "$contents/Frameworks" -depth \( -type d -name '*.framework' -o -type f -name '*.dylib' \) -print0)
 sign --identifier com.irspeedy.client.mac.core "$contents/Helpers/ThroneCore"
 sign --identifier com.irspeedy.client.mac.proxy "$contents/Helpers/ProxyLease"
+sign --identifier com.irspeedy.client.mac.update "$contents/Helpers/UpdateAgent"
 sign --identifier com.irspeedy.client.mac.tunnel "$contents/Library/LaunchServices/com.irspeedy.client.mac.tunnel"
 sign "$app"
 codesign --verify --deep --strict --all-architectures --verbose=2 "$app"
@@ -130,6 +131,7 @@ codesign --verify --deep --strict --all-architectures --verbose=2 "$installed"
 xcrun stapler validate "$installed"
 spctl --assess --type execute --verbose=4 "$installed"
 syspolicy_check distribution "$installed"
+"$installed/Contents/Helpers/UpdateAgent" --verify-release "$work/$dmg" "$installed" "$APP_VERSION" "$BUILD_NUMBER"
 hdiutil detach "$mount"
 mkdir -p dist
 cp "$work/$dmg" build/ThroneCore-source.tar.gz dist/

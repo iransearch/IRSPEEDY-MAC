@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'account.dart';
+import 'appearance.dart';
 import 'connection.dart';
 import 'maintenance.dart';
 import 'views.dart';
@@ -24,37 +25,17 @@ void main() {
 class SpeedyApp extends StatelessWidget {
   const SpeedyApp({super.key});
   @override
-  Widget build(BuildContext context) {
-    final scheme = ColorScheme.fromSeed(seedColor: blue).copyWith(
-      primary: blue, onSurface: navy, surface: Colors.white,
-    );
-    return MaterialApp(
-      title: 'IRSPEEDY',
-      debugShowCheckedModeBanner: false,
-      locale: const Locale('fa'),
-      supportedLocales: const [Locale('fa')],
+  Widget build(BuildContext context) => ValueListenableBuilder<ThemeMode>(
+    valueListenable: appearance,
+    builder: (_, mode, home) => MaterialApp(
+      title: 'IRSPEEDY', debugShowCheckedModeBanner: false,
+      locale: const Locale('fa'), supportedLocales: const [Locale('fa')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      theme: ThemeData(
-        fontFamily: 'Vazirmatn',
-        colorScheme: scheme,
-        scaffoldBackgroundColor: const Color(0xfff6f9fe),
-        inputDecorationTheme: InputDecorationTheme(
-          filled: true, fillColor: Colors.white,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-          enabledBorder: OutlineInputBorder(
-            borderSide: const BorderSide(color: Color(0xffd9e2f2)),
-            borderRadius: BorderRadius.circular(14),
-          ),
-        ),
-        filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(
-          minimumSize: const Size(88, 52),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-          textStyle: const TextStyle(fontFamily: 'Vazirmatn', fontSize: 16, fontWeight: FontWeight.bold),
-        )),
-      ),
-      home: const Home(),
-    );
-  }
+      themeMode: mode, theme: desktopTheme(Brightness.light), darkTheme: desktopTheme(Brightness.dark),
+      home: home,
+    ),
+    child: const Home(),
+  );
 }
 
 class Home extends StatefulWidget {
@@ -72,6 +53,56 @@ class _HomeState extends State<Home> {
   AccountSession? session;
   Timer? refresh, expiry;
   String? notice;
+  Uri? shop;
+  bool expired = false, opening = false;
+  Phase? _displayed;
+  bool _online = true;
+
+  void _syncDesktop() {
+    if (!live) return;
+    if (_displayed != connection.phase) {
+      _displayed = connection.phase;
+      unawaited(_setStatus(connection.phase.name));
+    }
+    if (_online == connection.online) return;
+    _online = connection.online;
+    setState(() {});
+    if (_online && !pending && session != null) unawaited(_validate());
+  }
+
+  Future<void> _setStatus(String name) async {
+    try { await control.invokeMethod<void>('status', name); } catch (_) {}
+  }
+
+  Future<void> _renew() async {
+    if (!live || opening || pending) return;
+    opening = true;
+    final id = generation;
+    AccountClient? temporary;
+    try {
+      Uri? target = session?.renewalUrl ?? shop;
+      if (target == null) {
+        temporary = await MacAccount.client();
+        target = await temporary.fetchRenewalUrl();
+      }
+      if (!live || generation != id) return;
+      if (target == null || await control.invokeMethod<bool>('renew', target.toString()) != true) {
+        throw StateError('unavailable');
+      }
+    } catch (_) {
+      if (live && id == generation) setState(() => notice = 'صفحهٔ تمدید در دسترس نیست.');
+    } finally {
+      temporary?.close();
+      opening = false;
+    }
+  }
+
+  Future<void> _quota() async {
+    final account = session;
+    if (!live || account == null || pending || refreshing || !account.hasResidential) return;
+    await api!.refreshUsage(account);
+    if (live && identical(session, account)) setState(() {});
+  }
   bool pending = true, remember = false, refreshing = false, ending = false;
   int generation = 0;
   bool get live => mounted && !ending;
@@ -79,6 +110,13 @@ class _HomeState extends State<Home> {
   @override
   void initState() {
     super.initState();
+    Maintenance.canInstall = () => live && !pending && !refreshing && connection.phase == Phase.idle;
+    connection.addListener(_syncDesktop);
+    control.setMethodCallHandler((call) async {
+      if (!live) return;
+      if (call.method == 'online' && call.arguments is bool) connection.setOnline(call.arguments as bool);
+      if (call.method == 'disconnect') await connection.stop();
+    });
     life = AppLifecycleListener(onExitRequested: () async {
       ending = true;
       generation++;
@@ -94,6 +132,10 @@ class _HomeState extends State<Home> {
   }
 
   Future<void> _prepare() async {
+    try {
+      final mode = await control.invokeMethod<String>('desktopReady');
+      appearance.value = ThemeMode.values.where((item) => item.name == mode).firstOrNull ?? ThemeMode.system;
+    } catch (_) {}
     await connection.recover();
     try {
       final saved = await MacAccount.read();
@@ -165,10 +207,14 @@ class _HomeState extends State<Home> {
       }
       if (!live || id != generation) return;
       session = account;
+      expired = false;
+      shop = account.renewalUrl;
       connection.updateAccount(account);
       _schedule(account);
     } on AccountException catch (error) {
       notice = error.message;
+      expired = error.expired;
+      shop = error.renewalUrl;
       if (error.rejected && remember) {
         try { await MacAccount.forget(); } catch (_) {}
       }
@@ -186,22 +232,28 @@ class _HomeState extends State<Home> {
     refresh = Timer(const Duration(minutes: 30), _validate);
     final remaining = account.remaining;
     if (remaining != null) {
-      expiry = Timer(remaining, () => logout('اعتبار اشتراک تمام شده است.'));
+      expiry = Timer(remaining, () => _expire());
     }
+  }
+
+  Future<void> _expire() {
+    expired = true;
+    shop = session?.renewalUrl ?? shop;
+    return logout('اعتبار اشتراک تمام شده است.');
   }
 
   Future<void> _validate() async {
     if (!live || session == null || refreshing || pending) return;
-    if (session!.expired) return logout('اعتبار اشتراک تمام شده است.');
+    if (session!.expired) return _expire();
     refreshing = true;
     final id = generation;
     bool retry = true;
     try {
       final updated = await api!.login(login.text.trim(), password.text);
       if (!live || generation != id) return;
-      final active = connection.active;
-      if (active != null && !updated.pools.any((p) => p.id == active.id)) {
+      if (!connection.stillAllowed(updated)) {
         await connection.stop();
+        connection.message = 'موقعیت‌های حساب تغییر کردند. دوباره وصل شوید.';
       }
       if (!live || generation != id) return;
       connection.updateAccount(updated);
@@ -210,6 +262,8 @@ class _HomeState extends State<Home> {
       retry = false;
     } on AccountException catch (error) {
       if (generation == id && live && error.rejected) {
+        expired = error.expired;
+        shop = error.renewalUrl ?? session?.renewalUrl;
         await logout(error.message);
       }
     } finally {
@@ -273,6 +327,9 @@ class _HomeState extends State<Home> {
     ending = true;
     refresh?.cancel();
     expiry?.cancel();
+    Maintenance.canInstall = null;
+    control.setMethodCallHandler(null);
+    connection.removeListener(_syncDesktop);
     life.dispose();
     api?.close();
     connection.dispose();
@@ -284,8 +341,9 @@ class _HomeState extends State<Home> {
   @override
   Widget build(BuildContext context) => session == null
         ? LoginView(username: login, password: password, busy: pending,
-            message: notice ?? connection.message, remember: remember,
+            message: connection.online ? notice ?? connection.message : 'در انتظار اینترنت',
+            onRenew: expired ? _renew : null, remember: remember,
             onRemember: (v) => setState(() => remember = v), onLogin: signIn)
         : Dashboard(account: session!, link: connection, busy: pending, notice: notice,
-            onLogout: () => logout(), onRefresh: _validate, onMaintenance: _maintenance);
+            onRenew: _renew, onUsage: _quota, onLogout: () => logout(), onRefresh: _validate, onMaintenance: _maintenance);
 }

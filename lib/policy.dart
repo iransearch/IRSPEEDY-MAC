@@ -47,7 +47,7 @@ List<String> parseDestinations(String text) {
 }
 
 bool validBundle(String path) =>
-    path.startsWith('/') && path.endsWith('.app') &&
+    path.startsWith('/') &&
     utf8.encode(path).length <= 1024 && !RegExp(r'[\x00-\x1f\x7f]').hasMatch(path) &&
     !path.substring(1).split('/').any((part) => part.isEmpty || part == '.' || part == '..');
 
@@ -81,8 +81,9 @@ class RoutePreferences {
   });
 
   // Keys and subscriptions only travel through the live connection channel.
-  Map<String, dynamic> policy(List<String> aiLinks, Sharing? sharing) => {
-    'apps': split ? apps : <String>[], 'direct': direct, 'vpn': vpn,
+  Map<String, dynamic> policy(List<String> aiLinks, Sharing? sharing, {bool perApp = false}) => {
+    if (perApp) 'perApp': true,
+    'apps': split || perApp ? apps : <String>[], 'direct': direct, 'vpn': vpn,
     'shield': shield, 'smart': smart, 'gaming': gaming,
     if (smart) 'ai': aiLinks.take(256).toList(),
     if (sharing != null && sharing.hotspot) 'hotspot': sharing.network.address,
@@ -132,6 +133,11 @@ class Sharing {
   final int port;
   static const user = 'irspeedy';
   late final String password = _randomPassword();
+  String get command => 'SHARE ' + jsonEncode({
+    'address': network.address, 'port': port, 'user': user, 'password': password,
+  });
+  String get qr => 'socks5://$user:$password@' + network.address + ':$port';
+
   static String _randomPassword() {
     final random = Random.secure();
     return base64UrlEncode(List.generate(15, (_) => random.nextInt(256)));

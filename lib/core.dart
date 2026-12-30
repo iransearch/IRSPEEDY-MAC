@@ -36,6 +36,9 @@ class _Child {
             if (record != null) {
               traffic = record;
               heartbeat.reset();
+            } else if (line.length <= 65536) {
+              final key = line.split(' ').first;
+              if (const {'APPS', 'LOCATION', 'SHARE', 'CHECK'}.contains(key)) updates[key] = line;
             }
           }
         }, onError: (_) => _eof(), onDone: _eof);
@@ -46,6 +49,7 @@ class _Child {
     unawaited(process.stdin.done.catchError((_) {}));
   }
 
+  final updates = <String, String>{};
   final Process process;
   Traffic traffic = Traffic.zero;
   final heartbeat = Stopwatch();
@@ -89,6 +93,22 @@ class ThroneCore {
   Future<void>? _closing;
 
   Traffic get traffic => _engine?.traffic ?? Traffic.zero;
+
+  List<String> takeUpdates() {
+    final pending = _engine?.updates;
+    if (pending == null) return const [];
+    final result = pending.values.toList();
+    pending.clear();
+    return result;
+  }
+
+  Future<bool> command(String value) async {
+    final child = _engine;
+    if (child == null || !connected || value.length > 512 || value.contains('\n')) return false;
+    child.process.stdin.writeln(value);
+    await child.process.stdin.flush().timeout(const Duration(seconds: 4));
+    return child == _engine && connected;
+  }
 
   bool get connected =>
       _active && _engine?.exited == false && _preferences?.exited == false &&

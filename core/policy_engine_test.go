@@ -40,21 +40,15 @@ func TestEnginePolicySchema(t *testing.T) {
 // Use the pinned engine's compiled matchers against synthetic metadata,
 // without privileged network changes or relying on a particular user account.
 func TestCompiledRoutingDecisions(t *testing.T) {
-	p := connectionPolicy{Apps: []string{"/Applications/Speed (QA)+.app"}, Smart: true, Shield: []string{"category-gambling", "google-ads"}, VPN: []string{"always.example"}}
+	p := connectionPolicy{session: true, Apps: []string{"/Applications/Speed (QA)+.app", "/usr/bin/curl"}, Smart: true, Shield: []string{"category-gambling", "google-ads"}, VPN: []string{"always.example"}}
 	cfg := sampleConfig()
 	policy, err := p.compile(cfg, true, true, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var restrictions []object
 	// Only ephemeral test sockets on 127.0.0.1. Supply LAN clients via
 	// metadata to exercise public, private, missing-auth and rebound cases.
 	lease := lanLease{subnet: netip.MustParsePrefix("192.168.3.0/24"), addr: netip.MustParseAddr("192.168.3.1")}
-	applyLAN(cfg, &restrictions, &sharing{Address: "127.0.0.1", User: "test", Password: "local-test-only-user"}, lease)
-	listener := cfg["inbounds"].([]object)[2]
-	delete(listener, "bind_interface")
-	route := cfg["route"].(object)
-	route["rules"] = append(restrictions, route["rules"].([]object)...)
 	raw, err := json.Marshal(cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -88,25 +82,34 @@ func TestCompiledRoutingDecisions(t *testing.T) {
 	assert(meta, "direct")
 	meta.ProcessInfo.ProcessPaths = append(meta.ProcessInfo.ProcessPaths, "/Applications/Speed (QA)+.app/Contents/Frameworks/X.app/Contents/MacOS/X")
 	assert(meta, "pool")
+	meta.ProcessInfo.ProcessPaths = []string{"/usr/bin/curl-dev"}
+	assert(meta, "direct")
+	meta.ProcessInfo.ProcessPaths = []string{"/usr/bin/curl"}
+	assert(meta, "pool")
 	meta.Domain = "bet365.com"
 	assert(meta, "reject")
 	meta.Domain = "gemini.google.com"
 	assert(meta, "ai-pool")
 	meta.Inbound = "probe"
 	assert(meta, "pool")
-	lan := adapter.InboundContext{Inbound: "lan", Network: "tcp", User: "test"}
+	lan := adapter.InboundContext{Inbound: "lan", Network: "tcp", User: "irspeedy"}
 	lan.Destination.Port = 443
 	lan.Destination.Fqdn = "alias.example"
 	lan.DestinationAddresses = []netip.Addr{netip.MustParseAddr("1.1.1.1")}
 	lan.Source.Addr = netip.MustParseAddr("8.8.8.8")
 	assert(lan, "reject")
 	lan.Source.Addr = netip.MustParseAddr("192.168.4.3")
-	assert(lan, "reject")
+	if lease.client(lan.Source.Addr) {
+		t.Fatal("cross-subnet client accepted before authentication")
+	}
 	lan.Source.Addr = netip.MustParseAddr("192.168.3.3")
+	if !lease.client(lan.Source.Addr) {
+		t.Fatal("same subnet client refused")
+	}
 	assert(lan, "pool")
 	lan.User = ""
 	assert(lan, "reject")
-	lan.User = "test"
+	lan.User = "irspeedy"
 	lan.DestinationAddresses = append(lan.DestinationAddresses, netip.MustParseAddr("127.0.0.1"))
 	assert(lan, "reject")
 }
@@ -129,7 +132,7 @@ func TestSignedEmbeddedShieldAndLoopback(t *testing.T) {
 	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }))
 	defer target.Close()
 	// Forces all 10 SRS inputs through the live engine and control path.
-	if err := serve([]object{{"type": "xray", "protocol": "freedom", "settings": object{}}}, target.URL, true, false, make(chan struct{}), connectionPolicy{Shield: keys, Smart: true}); err != nil {
+	if err := serve([]object{{"type": "xray", "protocol": "freedom", "settings": object{}}}, target.URL, true, false, make(chan struct{}), connectionPolicy{session: true, Shield: keys, Smart: true}, nil); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -141,7 +144,7 @@ func TestMeterOnLivePipe(t *testing.T) {
 	defer remote.Close()
 	_ = local.SetDeadline(time.Now().Add(4 * time.Second))
 	_ = remote.SetDeadline(time.Now().Add(4 * time.Second))
-	c := m.RoutedConnection(t.Context(), local, adapter.InboundContext{Inbound: "device"}, nil, meterOutbound{"pool", nil})
+	c := m.RoutedConnection(t.Context(), local, adapter.InboundContext{Inbound: "device", ProcessInfo: &adapter.ConnectionOwner{ProcessPaths: []string{"/Applications/Browser.app/Contents/MacOS/Browser"}}}, nil, meterOutbound{"pool", nil})
 	go func() {
 		_, _ = remote.Write([]byte("abcd"))
 		_, _ = io.ReadFull(remote, make([]byte, 2))
@@ -154,6 +157,15 @@ func TestMeterOnLivePipe(t *testing.T) {
 	}
 	if m.report(2) != "STATS 4 2 2 0" {
 		t.Fatal(m.report(2))
+	}
+	if m.usage.frame() != `APPS {"Browser":[4,2]}` {
+		t.Fatal("TCP app counter")
+	}
+	flow := m.RoutedFlow(t.Context(), adapter.InboundContext{Inbound: "lan"}, nil, meterOutbound{"pool", nil})
+	flow.CountForward(8)
+	flow.CountReverse(16)
+	if m.usage.frame() != `APPS {"Browser":[4,2],"__shared__":[8,16]}` || m.report(0) != "STATS 12 18 0 0" {
+		t.Fatal("forwarded flow counter")
 	}
 	if m.observe(adapter.InboundContext{Inbound: "probe"}, meterOutbound{"pool", nil}) ||
 		m.observe(adapter.InboundContext{Inbound: "device"}, meterOutbound{"direct", nil}) {

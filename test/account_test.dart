@@ -25,19 +25,21 @@ AccountClient _client(AccountRequest send) => AccountClient(
 );
 
 AccountReply _response(int status, Object json) =>
-    (status: status, body: jsonEncode(json), location: null);
+    (status: status, body: jsonEncode(json), userinfo: null, location: null);
 
 AccountReply _success(String body, {
   Map<String, Object> user = _user,
   String? overrideId,
   List<String> urls = const [_node],
   List<Map<String, Object>> ais = const [],
+  String? shop,
 }) {
   final id = jsonDecode(body)['id'];
   final envelope = {
     'id': overrideId ?? id,
     'user_data': user,
     'ais': ais,
+    if (shop != null) 'settings': {'setting': {'shop_url': shop}},
     'groups': [
       {
         'id': 1,
@@ -66,6 +68,73 @@ AccountReply _success(String body, {
 }
 
 void main() {
+  test('quota refresh preserves pool identity and limits only new Residential starts', () async {
+    var reads = 0;
+    String? header = 'upload=8; download=4; total=12';
+    final client = _client((uri, headers, body, timeout) async {
+      if (body != null) return _success(body);
+      reads++;
+      return (status: 200, userinfo: header, location: null,
+        body: 'trojan://demo@home.example:443#London%2C%20UK%20%2F%20ISP');
+    });
+    final account = await client.login('alice', 'demo');
+    final row = account.pools.last;
+    expect(row.residential, true);
+    expect(account.usage!.exhausted, true);
+    expect(row.quotaExhausted, true);
+    expect(row.links, isNotEmpty);
+    expect(row.connectableLinks, isEmpty);
+    expect(account.pools.first.connectableLinks, isNotEmpty);
+    await client.refreshUsage(account);
+    expect(reads, 1);
+    header = null;
+    await client.refreshUsage(account, force: true);
+    expect(row.quotaExhausted, true);
+    header = 'upload=8;download=4;total=24';
+    await Future.wait([client.refreshUsage(account, force: true),
+        client.refreshUsage(account, force: true)]);
+    expect(reads, 3);
+    expect(account.pools.last, same(row));
+    expect(row.quotaExhausted, false);
+    expect(row.connectableLinks, isNotEmpty);
+    expect(account.usage?.remainingBytes, 12);
+    expect(account.usage?.fraction, 0.5);
+    client.close();
+    await client.refreshUsage(account, force: true);
+    expect(reads, 3);
+  });
+
+  test('expiry retains a trusted embedded renewal URL with no extra network request', () async {
+    const url = 'https://shop.ir-speedy.online/renew';
+    var calls = 0;
+    final client = _client((uri, headers, body, timeout) async {
+      calls++;
+      return _success(body!, user: {..._user, 'Status': 'Expired'}, shop: url);
+    });
+    await expectLater(client.login('alice', 'demo'), throwsA(isA<AccountException>()
+      .having((e) => e.expired, 'expired', isTrue)
+      .having((e) => e.renewalUrl, 'link', Uri.parse(url))));
+    expect(await client.fetchRenewalUrl(), Uri.parse(url));
+    expect(calls, 1);
+  });
+
+  test('expired pre-login response permits a separate credential-free settings GET', () async {
+    final calls = <Uri>[];
+    final client = _client((uri, headers, body, timeout) async {
+      calls.add(uri);
+      if (body != null) return _response(403, {'message': 'اشتراک منقضی شده است'});
+      return _response(200, {
+        'data': {'setting': {'shop_url': 'https://t.me/DigiSpeedy'}}
+      });
+    });
+    await expectLater(client.login('alice', 'demo'), throwsA(isA<AccountException>()
+      .having((e) => e.expired, 'expired', isTrue)));
+    expect(await client.fetchRenewalUrl(), Uri.parse('https://t.me/DigiSpeedy'));
+    expect(calls, hasLength(2));
+    expect(calls.last.path, '/api/version');
+    expect(calls.last.queryParameters, {'type': 'windows', 'version_number': '1.4.168'});
+  });
+
   test('Smart IP links are distinct, bounded and separate from the catalog', () async {
     const ai = 'vless://test@ai.example:443';
     final client = _client((uri, headers, body, timeout) async {
@@ -171,7 +240,7 @@ void main() {
       fetched.add(uri.toString());
       if (headers.containsKey('X-Requested-By')) fetched.add('leaked header');
       return (
-        status: 200, location: null,
+        status: 200, userinfo: null, location: null,
         body: uri.toString() == _home
             ? 'trojan://demo@home.example:443#London%2C%20UK%20%2F%20ISP'
             : '$_node#dup\nhy2://first.example:443',
@@ -203,7 +272,7 @@ void main() {
             urls: [_feed, _node]);
       }
       calls.add(uri.toString());
-      return (status: 302, body: '', location: 'http://downgrade.example/');
+      return (status: 302, body: '', userinfo: null, location: 'http://downgrade.example/');
     });
     final account = await client.login('alice', 'demo');
     expect(calls, [_feed]);
@@ -242,14 +311,15 @@ void main() {
   });
 
   test('stale or malformed HTTP 200, gateway errors and ambiguous POST never replay', () async {
-    for (final scenario in ['stale', 'malformed', 'gateway', 'timeout']) {
+    for (final scenario in ['stale', 'malformed', 'gateway', 'timeout', 'server']) {
       var calls = 0;
       final client = _client((uri, headers, body, timeout) async {
         calls++;
         return switch (scenario) {
           'stale' => _success(body!, overrideId: 'different'),
           'malformed' => _response(200, {'data': 'invalid'}),
-          'gateway' => (status: 403, body: '<html>', location: null),
+          'server' => _response(500, {'message': 'unknown'}),
+          'gateway' => (status: 403, body: '<html>', userinfo: null, location: null),
           _ => throw TimeoutException('contains sensitive response'),
         };
       });

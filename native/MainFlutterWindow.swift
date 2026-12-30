@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 // XPC responses and errors arrive on arbitrary queues and can race the timeout.
 // Consume the Flutter callback only once, always on the platform thread.
 @MainActor
-private final class TunnelResponse<Value> {
+private final class TunnelResponse<Value: Sendable> {
     private var completion: ((Value) -> Void)?
 
     init(_ completion: @escaping (Value) -> Void) { self.completion = completion }
@@ -24,6 +24,9 @@ private final class TunnelResponse<Value> {
 class MainFlutterWindow: NSWindow, NSWindowDelegate {
     private var bridge: FlutterMethodChannel?
     private var client: NSXPCConnection?
+    private var clock: NSXPCConnection?
+    private var clockInterrupted = false
+    private lazy var desktop = Desktop(self)
     private var stopping = false
     private let keychainQueue = DispatchQueue(label: "com.irspeedy.client.mac.keychain", qos: .userInitiated)
     private let service = SMAppService.daemon(plistName: tunnelLabel + ".plist")
@@ -42,7 +45,7 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
         super.awakeFromNib()
         delegate = self
         contentMinSize = NSSize(width: 420, height: 610)
-        setContentSize(NSSize(width: 500, height: 740))
+        setContentSize(NSSize(width: 968, height: 716))
         if let screen {
             var bounds = constrainFrameRect(frame, to: screen)
             bounds.size.height = min(bounds.height, screen.visibleFrame.height)
@@ -52,7 +55,7 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
-        NSApp.terminate(self)
+        sender.orderOut(nil)
         return false
     }
 
@@ -93,6 +96,7 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
     }
 
     private func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
+        if let bridge, desktop.handle(call, result, bridge) { return }
         if Maintenance.handle(call, result) { return }
         switch call.method {
         case "preferences":
@@ -140,31 +144,11 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
                   client == nil,
                   let requirement = peerRequirement(tunnelLabel) else { return result(false) }
             guard let request = try? JSONDecoder().decode(SessionRequest.self, from: data),
-                  (request.policy.apps ?? []).allSatisfy({ applicationPath(URL(fileURLWithPath: $0)) == $0 })
+                  (request.policy.apps ?? []).allSatisfy({ selectedPath(URL(fileURLWithPath: $0)) == $0 })
             else { return result(FlutterError(code: "apps", message: nil, details: nil)) }
-            do {
-                // Older already-loaded daemons accepted only an array of links.
-                // Upgrade on the first explicit tunnel start, respecting denial.
-                let defaults = UserDefaults.standard
-                let serviceVersion = "irspeedyServiceProtocol"
-                if service.status == .enabled && defaults.integer(forKey: serviceVersion) < 2 {
-                    try service.unregister()
-                }
-                if service.status == .notRegistered { try service.register() }
-                defaults.set(2, forKey: serviceVersion)
-                guard service.status == .enabled else {
-                    guard service.status == .requiresApproval else {
-                        return result(FlutterError(code: "installation", message: nil, details: nil))
-                    }
-                    SMAppService.openSystemSettingsLoginItems()
-                    return result(FlutterError(code: "approval", message: nil, details: nil))
-                }
-            } catch {
-                if service.status == .requiresApproval {
-                    SMAppService.openSystemSettingsLoginItems()
-                    return result(FlutterError(code: "approval", message: nil, details: nil))
-                }
-                return result(FlutterError(code: "installation", message: nil, details: nil))
+            guard ensureService() else {
+                return result(FlutterError(code: service.status == .requiresApproval ? "approval" : "installation",
+                                           message: nil, details: nil))
             }
             let link = NSXPCConnection(machServiceName: tunnelLabel, options: .privileged)
             link.remoteObjectInterface = NSXPCInterface(with: TunnelPeer.self)
@@ -185,6 +169,53 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
             guard let link = client else { return result(true) }
             stopping = true
             invoke(link, result, close: true) { peer, callback in peer.stop(callback) }
+        case "command":
+            guard let link = client, !stopping, let line = call.arguments as? String,
+                  SessionRequest.command(line) != nil else { return result(false) }
+            let reply = TunnelResponse<Bool> { [weak self] value in result(self?.client === link && value) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 6) { reply.receive(false) }
+            guard let peer = link.remoteObjectProxyWithErrorHandler({ _ in reply.receive(false) }) as? TunnelPeer
+            else { return reply.receive(false) }
+            peer.command(line, reply: reply.receive)
+        case "timeZone":
+            guard let zone = call.arguments as? String else { return result(false) }
+            if zone.isEmpty && clock == nil {
+                let clean = !clockInterrupted
+                clockInterrupted = false
+                return result(clean)
+            }
+            if clock == nil {
+                guard let rule = peerRequirement(tunnelLabel), ensureService() else { return result(false) }
+                let link = NSXPCConnection(machServiceName: tunnelLabel, options: .privileged)
+                link.remoteObjectInterface = NSXPCInterface(with: TunnelPeer.self)
+                link.setCodeSigningRequirement(rule)
+                let interrupted: @Sendable () -> Void = { [weak self, weak link] in
+                    DispatchQueue.main.async { [weak self, weak link] in
+                        guard let self, let link, self.clock === link else { return }
+                        self.clockInterrupted = true
+                        self.clock = nil
+                        link.invalidate()
+                    }
+                }
+                link.invalidationHandler = interrupted
+                link.interruptionHandler = interrupted
+                clockInterrupted = false
+                clock = link
+                link.resume()
+            }
+            guard let link = clock else { return result(false) }
+            let reply = TunnelResponse<Bool> { [weak self] value in
+                guard let self, self.clock === link else { return result(false) }
+                if zone.isEmpty || !value {
+                    self.clock = nil
+                    link.invalidate()
+                }
+                result(value)
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 12) { reply.receive(false) }
+            guard let peer = link.remoteObjectProxyWithErrorHandler({ _ in reply.receive(false) }) as? TunnelPeer
+            else { return reply.receive(false) }
+            peer.timeZone(zone, reply: reply.receive)
         case "traffic":
             guard let link = client else { return result("") }
             let response = TunnelResponse<String> { [weak self] value in
@@ -196,6 +227,34 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
             proxy.traffic(response.receive)
         default: result(FlutterMethodNotImplemented)
         }
+    }
+
+    private func ensureService() -> Bool {
+            do {
+                // Reload an earlier daemon once when its XPC contract changes.
+                // Upgrade on the first explicit tunnel start, respecting denial.
+                let defaults = UserDefaults.standard
+                let serviceVersion = "irspeedyServiceProtocol"
+                if service.status == .enabled && defaults.integer(forKey: serviceVersion) < 3 {
+                    try service.unregister()
+                }
+                if service.status == .notRegistered { try service.register() }
+                defaults.set(3, forKey: serviceVersion)
+                guard service.status == .enabled else {
+                    guard service.status == .requiresApproval else {
+                        return false
+                    }
+                    SMAppService.openSystemSettingsLoginItems()
+                    return false
+                }
+            } catch {
+                if service.status == .requiresApproval {
+                    SMAppService.openSystemSettingsLoginItems()
+                    return false
+                }
+                return false
+            }
+        return true
     }
 
     private func invoke(_ link: NSXPCConnection, _ result: @escaping FlutterResult,

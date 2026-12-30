@@ -1,0 +1,167 @@
+import Network
+import CoreImage
+
+private func selectedPath(_ url: URL) -> String? {
+    let path = url.resolvingSymlinksInPath().standardizedFileURL
+    if path.pathExtension == "app" { return applicationPath(path) }
+    guard path.path.utf8.count <= 1024, FileManager.default.isExecutableFile(atPath: path.path),
+          (try? path.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
+    else { return nil }
+    return path.path
+}
+
+private func selectedFolder(_ root: URL) -> [String]? {
+    let keys: [URLResourceKey] = [.isSymbolicLinkKey, .isDirectoryKey]
+    guard let items = FileManager.default.enumerator(at: root, includingPropertiesForKeys: keys,
+        options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { return nil }
+    var paths = Set<String>(), seen = 0
+    while let file = items.nextObject() as? URL {
+        seen += 1
+        if seen > 25000 { return nil }
+        guard let values = try? file.resourceValues(forKeys: Set(keys)), values.isSymbolicLink == false,
+              values.isDirectory == false || file.pathExtension == "app" else { continue }
+        if let match = selectedPath(file) { paths.insert(match) }
+        if paths.count > 128 { return nil }
+    }
+    return paths.sorted()
+}
+
+@MainActor
+private func qrImage(_ value: String) -> Data? {
+    guard value.hasPrefix("socks5://"), value.utf8.count < 256,
+          let filter = CIFilter(name: "CIQRCodeGenerator") else { return nil }
+    filter.setValue(Data(value.utf8), forKey: "inputMessage")
+    filter.setValue("M", forKey: "inputCorrectionLevel")
+    guard let output = filter.outputImage?.transformed(by: CGAffineTransform(scaleX: 8, y: 8)),
+          let image = CIContext().createCGImage(output, from: output.extent) else { return nil }
+    return NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
+}
+
+@MainActor
+private final class Desktop: NSObject {
+    private weak var window: NSWindow?
+    private var bridge: FlutterMethodChannel?
+    private let network = NWPathMonitor()
+    private var started = false
+    private lazy var status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+    private let state = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    private let disconnect = NSMenuItem(title: "قطع اتصال", action: #selector(Desktop.stopLink), keyEquivalent: "")
+    init(_ window: NSWindow) { self.window = window; super.init() }
+
+    @objc private func reveal() {
+        NSApp.activate(ignoringOtherApps: true)
+        if window?.isMiniaturized == true { window?.deminiaturize(nil) }
+        window?.makeKeyAndOrderFront(nil)
+    }
+    @objc private func stopLink() { bridge?.invokeMethod("disconnect", arguments: nil) }
+    @objc private func quit() { NSApp.terminate(self) }
+
+    private func start() {
+        if started { return }
+        started = true
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        state.isEnabled = false
+        menu.addItem(state)
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "نمایش IRSPEEDY", action: #selector(reveal), keyEquivalent: "").target = self
+        disconnect.target = self
+        menu.addItem(disconnect)
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "خروج از برنامه", action: #selector(quit), keyEquivalent: "q").target = self
+        status.menu = menu
+        update("idle")
+        network.pathUpdateHandler = { [weak self] path in
+            let online = path.status != .unsatisfied
+            DispatchQueue.main.async { [weak self] in self?.bridge?.invokeMethod("online", arguments: online) }
+        }
+        network.start(queue: DispatchQueue(label: "com.irspeedy.client.mac.network"))
+    }
+
+    private func update(_ phase: String) {
+        let labels = ["connected": "متصل", "starting": "در حال اتصال", "stopping": "در حال قطع",
+                      "reconnecting": "در انتظار اتصال", "idle": "قطع"]
+        let label = "IRSPEEDY  ·  " + (labels[phase] ?? "قطع")
+        state.title = label
+        disconnect.isEnabled = ["connected", "reconnecting", "starting"].contains(phase)
+        let symbol = phase == "connected" ? "checkmark.shield.fill" : "shield"
+        status.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
+        status.button?.toolTip = label
+    }
+
+    private func appearance(_ value: String) {
+        NSApp.appearance = value == "dark" ? NSAppearance(named: .darkAqua)
+            : value == "light" ? NSAppearance(named: .aqua) : nil
+    }
+
+    func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult, _ channel: FlutterMethodChannel) -> Bool {
+        let defaults = UserDefaults.standard
+        switch call.method {
+        case "desktopReady":
+            bridge = channel
+            start()
+            let mode = defaults.string(forKey: "appearance") ?? "system"
+            appearance(mode)
+            result(mode)
+        case "appearance":
+            guard let mode = call.arguments as? String, ["system","light","dark"].contains(mode)
+            else { result(false); return true }
+            defaults.set(mode, forKey: "appearance")
+            appearance(mode)
+            result(true)
+        case "status":
+            update(call.arguments as? String ?? "idle")
+            result(nil)
+        case "appCounters":
+            result(defaults.string(forKey: "localUsage.v1"))
+        case "saveCounters":
+            guard let text = call.arguments as? String, text.utf8.count <= 256 * 1024,
+                  let rows = try? JSONDecoder().decode([String:[UInt64]].self, from: Data(text.utf8)),
+                  rows.count <= 512,
+                  rows.allSatisfy({ !$0.key.contains("/") && $0.key.utf8.count <= 256 && $0.value.count == 2 })
+            else { result(false); return true }
+            defaults.set(text, forKey: "localUsage.v1")
+            result(true)
+        case "qr":
+            if let value = call.arguments as? String, let data = qrImage(value) {
+                result(FlutterStandardTypedData(bytes: data))
+            } else { result(nil) }
+        case "renew":
+            guard let text = call.arguments as? String, text.utf8.count <= 2048,
+                  let url = URL(string: text), url.scheme?.lowercased() == "https",
+                  let host = url.host?.lowercased(), url.user == nil, url.password == nil,
+                  url.fragment == nil, (url.port ?? 443) == 443,
+                  ["ir-speedy.online", "irspeedy.us", "irspeedy.com", "irspeedy.ir"].contains(where: {
+                      host == $0 || host.hasSuffix("." + $0)
+                  }) || (host == "t.me" && url.path.lowercased().range(
+                      of: "^/(digi|ir)speedy(_?bot)?(/|$)", options: .regularExpression) != nil)
+            else { result(false); return true }
+            result(NSWorkspace.shared.open(url))
+        case "pickFolder", "pickFiles":
+            guard let window else { result(nil); return true }
+            let folder = call.method == "pickFolder"
+            let panel = NSOpenPanel()
+            panel.canChooseDirectories = folder
+            panel.canChooseFiles = !folder
+            panel.allowsMultipleSelection = !folder
+            panel.treatsFilePackagesAsDirectories = !folder
+            panel.beginSheetModal(for: window) { answer in
+                guard answer == .OK, let first = panel.urls.first else { result([String]()); return }
+                let urls = panel.urls
+                DispatchQueue.global(qos: .userInitiated).async {
+                    let paths: [String]? = folder ? selectedFolder(first) : urls.compactMap(selectedPath)
+                    DispatchQueue.main.async {
+                        guard let paths, !paths.isEmpty, paths.count <= 128,
+                              folder || paths.count == urls.count else {
+                            result(FlutterError(code: "selection", message: nil, details: nil))
+                            return
+                        }
+                        result(paths)
+                    }
+                }
+            }
+        default: return false
+        }
+        return true
+    }
+}

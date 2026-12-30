@@ -32,6 +32,10 @@ printf '\n' >> "$runner/MainFlutterWindow.swift"
 cat native/Peer.swift >> "$runner/MainFlutterWindow.swift"
 printf '\n' >> "$runner/MainFlutterWindow.swift"
 cat native/Maintenance.swift >> "$runner/MainFlutterWindow.swift"
+for source in native/UpdateKit.swift native/Desktop.swift; do
+    printf '\n' >> "$runner/MainFlutterWindow.swift"
+    cat "$source" >> "$runner/MainFlutterWindow.swift"
+done
 xcrun swift ci/icon.swift branding/AppIcon.png "$work/square.png"
 for px in 16 32 64 128 256 512 1024; do
     sips -z "$px" "$px" "$work/square.png" \

@@ -8,7 +8,14 @@ plutil -lint "$out/LaunchDaemons/$name.plist"
 for arch in arm64 x86_64; do
   xcrun swiftc -O -swift-version 5 -target "$arch-apple-macosx13.0" \
     native/Peer.swift native/Daemon.swift -o "build/daemon-$arch"
+  xcrun swiftc -O -swift-version 5 -target "$arch-apple-macosx13.0" \
+    native/Peer.swift native/UpdateKit.swift native/UpdateAgent.swift -o "build/update-$arch"
 done
+agent="$1/Contents/Helpers/UpdateAgent"
+xcrun lipo -create build/update-arm64 build/update-x86_64 -output "$agent"
+chmod 755 "$agent"
+codesign --force --sign - "$agent"
+"$agent" --self-test
 xcrun lipo -create build/daemon-arm64 build/daemon-x86_64 -output "$out/LaunchServices/$name"
 chmod 755 "$out/LaunchServices/$name"
 xcrun lipo -info "$out/LaunchServices/$name"

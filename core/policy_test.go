@@ -18,7 +18,9 @@ func TestRequestBoundary(t *testing.T) {
 		{`{"links":["node"],"policy":{"smart":true,"ai":["ai"]}}`, true, true},
 		{`{"links":["node"],"policy":{"apps":["/Applications/A.app"]}}`, false, false},
 		{`{"links":["node"],"policy":{"apps":["/Applications/A.app"],"gaming":true}}`, true, false},
-		{`{"links":["node"],"policy":{"hotspot":"192.168.3.1","share":{}}}`, true, false},
+		{`{"links":["node"],"policy":{"perApp":true}}`, true, false},
+		{`{"links":["node"],"policy":{"perApp":true,"apps":["/usr/bin/curl"]}}`, true, true},
+		{`{"links":["node"],"policy":{"perApp":true,"apps":["/usr/bin/curl"]}}`, false, false},
 		{`{"links":["node"],"policy":{"share":{"listen":"0.0.0.0"}}}`, true, false},
 		{`{"links":["node"],"policy":{"outbounds":[]}}`, false, false},
 		{`{"links":["node"]}{}`, true, false},
@@ -154,14 +156,41 @@ func TestLANAndHotspotAreScoped(t *testing.T) {
 	if rule["outbound"] != "pool" || rule["rules"].([]object)[1]["invert"] != true {
 		t.Fatal("hotspot escape")
 	}
-	cfg := sampleConfig()
 	var rules []object
-	applyLAN(cfg, &rules, &sharing{Address: lease.addr.String(), Port: 10888, User: "user", Password: "random-value-here"}, lease)
-	listener := cfg["inbounds"].([]object)[2]
-	if listener["listen"] != lease.addr.String() || listener["bind_interface"] != lease.name || len(listener["users"].([]object)) != 1 {
-		t.Fatal("LAN listener exposure")
-	}
-	if rules[0]["action"] != "reject" || rules[1]["rules"].([]object)[1]["auth_user"] != "user" || rules[2]["rules"].([]object)[1]["invert"] != true || rules[5]["action"] != "resolve" || rules[6]["ip_is_private"] != true {
+	appendLANRules(&rules)
+	if rules[0]["action"] != "reject" || rules[1]["rules"].([]object)[1]["auth_user"] != "irspeedy" || rules[2]["rules"].([]object)[1]["invert"] != true || rules[4]["action"] != "resolve" || rules[5]["ip_is_private"] != true {
 		t.Fatal("LAN network scope")
 	}
+}
+
+func TestDedicatedAppMode(t *testing.T) {
+	r, err := readRequest([]byte(`{"links":["node"],"policy":{"perApp":true,"apps":["/Users/Name/Tools/example+tool"],"vpn":["always.example"],"smart":true}}`), true)
+	if err != nil || !r.Policy.session {
+		t.Fatal("session flag")
+	}
+	cfg := sampleConfig()
+	_, err = r.Policy.compile(cfg, true, true, false)
+	if err != nil || cfg["route"].(object)["find_process"] != true {
+		t.Fatal("routing unavailable")
+	}
+	if len(cfg["inbounds"].([]object)) != 2 {
+		t.Fatal("policy unexpectedly opens a sharing socket")
+	}
+	for _, rule := range cfg["route"].(object)["rules"].([]object) {
+		if rule["outbound"] == "ai-pool" || rule["domain_suffix"] != nil && rule["outbound"] == "pool" {
+			t.Fatal("unselected app would enter secure route")
+		}
+		if rule["outbound"] == "direct" {
+			sub := rule["rules"].([]object)
+			if sub[0]["process_path_regex"] != "^/" || sub[1]["invert"] != true {
+				t.Fatal("unknown app exposed")
+			}
+			selected := regexp.MustCompile(sub[1]["process_path_regex"].([]string)[1])
+			if !selected.MatchString("/Users/Name/Tools/example+tool") || selected.MatchString("/Users/Name/Tools/example+tool-helper") {
+				t.Fatal("literal executable mode")
+			}
+			return
+		}
+	}
+	t.Fatal("missing application bypass")
 }

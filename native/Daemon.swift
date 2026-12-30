@@ -6,6 +6,95 @@ import Darwin
 private let queue = DispatchQueue(label: "com.irspeedy.client.mac.tunnel.lifecycle")
 // Accessed only from queue. Retain a disconnecting session until exit is confirmed.
 private var owner: Tunnel?
+// Keep systemsetup outside the tunnel queue. While it waits for macOS the
+// tunnel must still be able to stop, publish status or react to client exit.
+private let clockQueue = DispatchQueue(label: "com.irspeedy.client.mac.clock")
+private var clockOwner: Tunnel?
+
+private func currentZone() -> String {
+    NSTimeZone.resetSystemTimeZone()
+    return NSTimeZone.system.identifier
+}
+
+private func validZone(_ id: String) -> Bool {
+    id.utf8.count <= 80 &&
+        id.range(of: "^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$", options: .regularExpression) != nil &&
+        (TimeZone.knownTimeZoneIdentifiers.contains(id) || ["GMT", "UTC", "Etc/UTC", "Etc/GMT"].contains(id))
+}
+
+private func sameZone(_ first: String, _ second: String) -> Bool {
+    if first == second { return true }
+    let universal: Set<String> = ["GMT", "UTC", "Etc/GMT", "Etc/UTC"]
+    if universal.contains(first) && universal.contains(second) { return true }
+    guard validZone(first), validZone(second) else { return false }
+    let base = URL(fileURLWithPath: "/usr/share/zoneinfo", isDirectory: true)
+    return base.appendingPathComponent(first).resolvingSymlinksInPath().path ==
+        base.appendingPathComponent(second).resolvingSymlinksInPath().path
+}
+
+// Never run a shell, accept a path or compare regions by offset alone.
+private func changeZone(_ id: String) -> Bool {
+    guard validZone(id) else { return false }
+    if sameZone(currentZone(), id) { return true }
+    let task = Process()
+    task.executableURL = URL(fileURLWithPath: "/usr/sbin/systemsetup")
+    task.arguments = ["-settimezone", id]
+    task.environment = ["PATH": "/usr/bin:/bin:/usr/sbin:/sbin"]
+    task.standardInput = FileHandle.nullDevice
+    task.standardError = FileHandle.nullDevice
+    task.standardOutput = FileHandle.nullDevice
+    do { try task.run() } catch { return false }
+    DispatchQueue.global().asyncAfter(deadline: .now() + 6) {
+        if task.isRunning { task.terminate() }
+    }
+    task.waitUntilExit()
+    return sameZone(currentZone(), id)
+}
+
+// Retain a root-only record across restarts. Recover on the next daemon launch.
+// Only a matching applied zone may be reverted. An intervening manual change
+// always wins, even when it has the same UTC offset as the temporary zone.
+private struct ZoneLease: Codable {
+    let original: String
+    let applied: String
+    private static let path = "/private/var/db/com.irspeedy.client.mac.timezone"
+    func save() -> Bool {
+        guard let data = try? JSONEncoder().encode(self) else { return false }
+        let fd = open(Self.path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0o600)
+        guard fd >= 0 else { return false }
+        let file = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        defer { try? file.close() }
+        do {
+            try file.write(contentsOf: data)
+            try file.synchronize()
+            return true
+        } catch {
+            unlink(Self.path)
+            return false
+        }
+    }
+
+    func restore() -> Bool {
+        guard validZone(original), validZone(applied) else { return false }
+        if sameZone(currentZone(), applied) && !changeZone(original) { return false }
+        return unlink(Self.path) == 0 || errno == ENOENT
+    }
+
+    static func recover() -> Bool {
+        let fd = open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)
+        guard fd >= 0 else { return errno == ENOENT }
+        let file = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        defer { try? file.close() }
+        var meta = stat()
+        guard fstat(fd, &meta) == 0, meta.st_uid == 0,
+              (meta.st_mode & mode_t(S_IFMT)) == mode_t(S_IFREG),
+              (meta.st_mode & 0o077) == 0, meta.st_size > 0, meta.st_size < 1024,
+              let data = try? file.readToEnd(),
+              let lease = try? JSONDecoder().decode(Self.self, from: data)
+        else { return false }
+        return lease.restore()
+    }
+}
 
 // Only accept one tunnel, owned by a live, signed, foreground client.
 // Run a verified private copy so a path change between validation and exec
@@ -77,10 +166,90 @@ private final class Tunnel: NSObject, TunnelPeer {
     private var stats = "STATS 0 0 0 0"
     private var heartbeat = ProcessInfo.processInfo.systemUptime
 
+    // Access only on clockQueue. A clock peer can outlive the tunnel and
+    // must independently revoke its lease on logout or fast user switching.
+    private var lease: ZoneLease?
+    private var clockClosed = false
+    private var pendingRestore = false
+    private var clockRevision = 0
+
+    private func restoreZone() -> Bool {
+        guard clockOwner === self, let value = lease else {
+            if pendingRestore && clockOwner == nil { pendingRestore = !ZoneLease.recover() }
+            return !pendingRestore
+        }
+        pendingRestore = true
+        guard value.restore() else { return false }
+        pendingRestore = false
+        lease = nil
+        clockOwner = nil
+        clockRevision += 1
+        return true
+    }
+
+    private func monitorClock(_ revision: Int, attempts: Int = 0) {
+        clockQueue.asyncAfter(deadline: .now() + 5) { [weak self] in
+            guard let self, self.clockRevision == revision, clockOwner === self,
+                  let active = self.lease else { return }
+            if self.pendingRestore || self.clockClosed || !consoleUser(self.uid) ||
+                !sameZone(currentZone(), active.applied) {
+                if self.restoreZone() { return }
+                if attempts >= 2 {
+                    // Keep the journal. Recover on the next explicit request
+                    // or daemon start instead of repeatedly invoking a failing tool.
+                    self.lease = nil
+                    clockOwner = nil
+                    return
+                }
+                self.monitorClock(revision, attempts: attempts + 1)
+            } else {
+                self.monitorClock(revision)
+            }
+        }
+    }
+
+    func timeZone(_ zone: String, reply: @escaping (Bool) -> Void) {
+        clockQueue.async {
+            if zone.isEmpty { return reply(self.restoreZone()) }
+            guard !self.clockClosed, clockOwner == nil, consoleUser(self.uid),
+                  validZone(zone), ZoneLease.recover() else { return reply(false) }
+            let original = currentZone()
+            guard validZone(original), consoleUser(self.uid) else { return reply(false) }
+            let value = ZoneLease(original: original, applied: zone)
+            guard value.save() else { return reply(false) }
+            self.pendingRestore = false
+            self.lease = value
+            clockOwner = self
+            self.clockRevision += 1
+            self.monitorClock(self.clockRevision)
+            guard sameZone(currentZone(), original), changeZone(zone), consoleUser(self.uid)
+            else {
+                _ = self.restoreZone()
+                return reply(false)
+            }
+            reply(true)
+        }
+    }
+
+    private var updates = [String: String]()
+    func command(_ request: String, reply: @escaping (Bool) -> Void) {
+        queue.async {
+            guard self.ready, self.child?.isRunning == true, consoleUser(self.uid),
+                  let data = SessionRequest.command(request), let pipe = self.input
+            else { return reply(false) }
+            do {
+                try pipe.fileHandleForWriting.write(contentsOf: data)
+                reply(true)
+            } catch { reply(false) }
+        }
+    }
+
     func traffic(_ reply: @escaping (String) -> Void) {
         queue.async {
             if !consoleUser(self.uid) || ProcessInfo.processInfo.systemUptime - self.heartbeat > 25 { self.shutdown() }
-            reply(self.ready && self.child?.isRunning == true ? self.stats : "")
+            let snapshot = ([self.stats] + Array(self.updates.values)).joined(separator: "\n")
+            self.updates.removeAll()
+            reply(self.ready && self.child?.isRunning == true ? snapshot : "")
         }
     }
 
@@ -105,6 +274,8 @@ private final class Tunnel: NSObject, TunnelPeer {
             owner = self
             self.child = proc
             self.input = stdin
+            self.stats = "STATS 0 0 0 0"
+            self.updates.removeAll()
             self.pending = reply
             payload.append(10)
             let data = payload
@@ -124,6 +295,9 @@ private final class Tunnel: NSObject, TunnelPeer {
                                     if line.hasPrefix("STATS "), line.utf8.count <= 120 {
                                         self.stats = line
                                         self.heartbeat = ProcessInfo.processInfo.systemUptime
+                                    } else if line.utf8.count <= 65536,
+                                              let key = ["APPS", "CHECK", "LOCATION", "SHARE"].first(where: { line.hasPrefix($0 + " ") }) {
+                                        self.updates[key] = line
                                     }
                                     return
                                 }
@@ -136,7 +310,7 @@ private final class Tunnel: NSObject, TunnelPeer {
                                 self.checkConsole(proc)
                             }
                         }
-                        if buffer.count > 120 { break }
+                        if buffer.count > 65536 { break }
                     }
                     queue.async { if self.child === proc { self.shutdown() } }
                 } catch { queue.async { if self.child === proc { self.shutdown() } } }
@@ -201,6 +375,7 @@ private final class Tunnel: NSObject, TunnelPeer {
     }
     func invalidate() {
         queue.async { self.closed = true; self.shutdown() }
+        clockQueue.async { self.clockClosed = true; _ = self.restoreZone() }
     }
 }
 
@@ -220,6 +395,7 @@ private final class Daemon: NSObject, NSXPCListenerDelegate {
     static func main() {
         guard let rule = peerRequirement("com.irspeedy.client.mac") else { exit(EXIT_FAILURE) }
         signal(SIGPIPE, SIG_IGN)
+        clockQueue.async { _ = ZoneLease.recover() }
         let daemon = Daemon()
         let listener = NSXPCListener(machServiceName: tunnelLabel)
         listener.setConnectionCodeSigningRequirement(rule)

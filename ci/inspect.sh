@@ -26,7 +26,7 @@ check CFBundleVersion "${BUILD_NUMBER:?Missing build number}"
 check LSMinimumSystemVersion 13.0
 programs=(MacOS/IRSPEEDY)
 if [[ "${2:-}" != --runner ]]; then
-    programs+=(Helpers/ThroneCore Helpers/ProxyLease Library/LaunchServices/com.irspeedy.client.mac.tunnel)
+    programs+=(Helpers/ThroneCore Helpers/ProxyLease Helpers/UpdateAgent Library/LaunchServices/com.irspeedy.client.mac.tunnel)
     plutil -lint "$contents"/Library/LaunchDaemons/*.plist
 fi
 for binary in "${programs[@]}"; do

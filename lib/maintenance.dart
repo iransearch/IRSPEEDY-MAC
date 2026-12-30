@@ -10,6 +10,7 @@ import 'package:pointycastle/digests/sha256.dart';
 import 'package:pointycastle/macs/hmac.dart';
 
 import 'account.dart';
+import 'updater.dart';
 
 const _version = String.fromEnvironment('APP_VERSION', defaultValue: '0.0.0');
 const _build = String.fromEnvironment('BUILD_NUMBER', defaultValue: '0');
@@ -136,14 +137,18 @@ class CrashRelay {
 }
 
 class Maintenance {
+  static final updates = MacUpdates();
+  static bool Function()? canInstall;
   static final _relay = CrashRelay.parse(const String.fromEnvironment('IRSPEEDY_CRASHRELAY_DSN'));
   static bool _installed = false;
   static bool get configured => _relay != null;
   static bool get consent => _relay?.enabled ?? false;
 
   static void initialize() {
-    if (_installed || !configured) return;
+    if (_installed) return;
     _installed = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(updates.start()));
+    if (!configured) return;
     final framework = FlutterError.onError;
     FlutterError.onError = (details) {
       unawaited(report(Fault.flutter));
@@ -252,74 +257,207 @@ class _MaintenanceDialogState extends State<_MaintenanceDialog> {
     return 'پس از دریافت نسخهٔ جدید، فایل را اینجا انتخاب کنید.';
   }
 
-  Future<String?> _verify() async {
-    final outcome = await _channel.invokeMethod<String>('verifyUpdate');
-    return switch (outcome) {
-      'cancelled' => null,
-      'older' => 'نسخهٔ انتخاب‌شده جدیدتر از نسخهٔ فعلی نیست.',
-      'ready' => 'نسخه تأیید شد. اتصال را قطع کنید، از برنامه خارج شوید و برنامهٔ جدید را به Applications منتقل کنید.',
-      _ => 'اصالت فایل تأیید نشد. نسخهٔ جدید را از صفحهٔ دریافت بگیرید.',
+  final updates = Maintenance.updates;
+
+  Future<String?> _verify() async =>
+      _outcome(await _channel.invokeMethod<String>('verifyUpdate'));
+
+  String? _outcome(String? outcome) => switch (outcome) {
+    'cancelled' => null,
+    'blocked' => 'اتصال را قطع کنید و پس از پایان کارهای در جریان، دوباره تلاش کنید.',
+    'older' => 'نسخهٔ انتخاب‌شده جدیدتر از نسخهٔ فعلی نیست.',
+    'ready' => 'نسخه تأیید شد. اتصال را قطع کنید، از برنامه خارج شوید و برنامهٔ جدید را به Applications منتقل کنید.',
+    'failed' => 'به‌روزرسانی انجام نشد. دوباره تلاش کنید یا فایل را از مرورگر بگیرید.',
+    'installing' => 'برنامه برای نصب نسخهٔ جدید بسته می‌شود.',
+    _ => 'اصالت فایل تأیید نشد. نسخهٔ جدید را از صفحهٔ دریافت بگیرید.',
+  };
+
+  Future<String?> _update() async {
+    if (updates.available == null) {
+      await updates.check();
+      return null;
+    }
+    final result = await updates.install(
+      canInstall: () => mounted && (Maintenance.canInstall?.call() ?? false),
+      confirm: (version) async {
+        if (!mounted) return false;
+        return await showDialog<bool>(
+          context: context,
+          barrierDismissible: false,
+          builder: (context) => AlertDialog(
+            scrollable: true,
+            title: const Text('نصب نسخهٔ جدید'),
+            content: Text('نسخهٔ $version تأیید شد. برای نصب، برنامه بسته می‌شود و دوباره باز خواهد شد. ادامه می‌دهید؟'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('بعداً')),
+              FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('نصب و اجرای مجدد')),
+            ],
+          ),
+        ) ?? false;
+      },
+    );
+    return _outcome(result);
+  }
+
+  String get _status {
+    if (updates.installing) return 'در حال آماده‌سازی نصب…';
+    if (updates.downloading) return 'در حال دریافت و تأیید نسخه…';
+    if (updates.checking) return 'در حال بررسی نسخه‌ها…';
+    if (updates.available case final String version) return 'نسخهٔ $version در دسترس است.';
+    return switch (updates.status) {
+      'current' => 'برنامه به‌روز است.',
+      'manual' => 'در این مک می‌توانید نسخه را از مرورگر بگیرید.',
+      'unavailable' => 'دسترسی به نسخه‌ها برقرار نشد. از مرورگر هم می‌توانید دریافت کنید.',
+      _ => 'بررسی نسخهٔ جدید برنامه',
     };
   }
 
   Widget _secret(TextEditingController controller, String label) => TextField(
     controller: controller, obscureText: true, enabled: !busy,
     autocorrect: false, enableSuggestions: false, textDirection: TextDirection.ltr,
-    decoration: InputDecoration(labelText: label),
+    decoration: InputDecoration(labelText: label, prefixIcon: const Icon(Icons.lock_outline, size: 18)),
   );
 
-  @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: !busy,
-    child: AlertDialog(
-      scrollable: true,
-      title: Text(editing ? 'تغییر رمز' : 'حساب و برنامه'),
-      content: SizedBox(width: 350, child: Column(
-        mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (editing) ...[
-            _secret(old, 'رمز فعلی'),
+  Widget _row(IconData symbol, String label, VoidCallback? tap) {
+    final colors = Theme.of(context).colorScheme;
+    return ListTile(
+      dense: true,
+      enabled: tap != null,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+      minLeadingWidth: 18, horizontalTitleGap: 10,
+      leading: Icon(symbol, color: colors.primary, size: 20),
+      title: Text(label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+      trailing: const Icon(Icons.chevron_left, size: 17),
+      onTap: tap,
+    );
+  }
+
+  Widget _overview(ColorScheme colors, bool locked) {
+    final canCheck = !locked && !updates.checking;
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (widget.onPassword != null)
+        _row(Icons.key_outlined, 'تغییر رمز',
+            locked ? null : () => setState(() { editing = true; notice = null; })),
+      const SizedBox(height: 8),
+      DecoratedBox(
+        decoration: BoxDecoration(color: colors.primaryContainer.withValues(alpha: .42),
+            borderRadius: BorderRadius.circular(17)),
+        child: Padding(padding: const EdgeInsets.all(14), child: Column(
+          mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(children: [
+              Icon(Icons.system_update_alt_rounded, color: colors.primary, size: 20),
+              const SizedBox(width: 8),
+              const Expanded(child: Text('به‌روزرسانی', style: TextStyle(fontWeight: FontWeight.bold))),
+              const Text('v' + _version, textDirection: TextDirection.ltr,
+                  style: TextStyle(fontWeight: FontWeight.w600)),
+            ]),
+            const SizedBox(height: 8),
+            if (updates.rolledBack)
+              Text('اجرای نسخهٔ جدید انجام نشد و به نسخهٔ قبلی برگشتید.', style: TextStyle(color: colors.error)),
+            Text(_status, style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant)),
             const SizedBox(height: 10),
-            _secret(next, 'رمز جدید'),
-            const SizedBox(height: 10),
-            _secret(confirmation, 'تکرار رمز جدید'),
-            const SizedBox(height: 10),
-            const Text('پس از ثبت درخواست، دوباره با رمز جدید وارد می‌شوید. اعمال تغییر ممکن است کمی زمان ببرد.'),
-          ] else ...[
-            if (widget.onPassword != null)
-              ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.lock_outline),
-                title: const Text('تغییر رمز'), enabled: !busy,
-                onTap: () => setState(() { editing = true; notice = null; })),
-            ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.system_update_alt),
-              title: const Text('دریافت نسخهٔ جدید'), subtitle: const Text('نسخهٔ فعلی ' + _version),
-              enabled: !busy, onTap: () => _perform(_releases)),
-            ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.verified_outlined),
-              title: const Text('بررسی و باز کردن فایل به‌روزرسانی'),
-              enabled: !busy, onTap: () => _perform(_verify)),
-            if (Maintenance.configured)
-              SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('گزارش خطا'),
-                subtitle: const Text('ارسال نوع خطا، زمان و نسخهٔ برنامه، بدون اطلاعات حساب'),
-                value: Maintenance.consent, onChanged: busy ? null : (value) => _perform(() async {
-                  await Maintenance.setConsent(value);
+            FilledButton.icon(
+              style: FilledButton.styleFrom(minimumSize: const Size(72, 39),
+                  textStyle: const TextStyle(fontFamily: 'Vazirmatn', fontWeight: FontWeight.w600, fontSize: 13)),
+              onPressed: canCheck ? () => _perform(_update) : null,
+              icon: Icon(updates.available == null ? Icons.refresh : Icons.download_outlined, size: 18),
+              label: Text(updates.available == null ? 'بررسی نسخهٔ جدید' : 'دریافت و بررسی نسخه'),
+            ),
+            const SizedBox(height: 5),
+            Row(children: [
+              const Expanded(child: Text('بررسی خودکار هر ۳۰ دقیقه', style: TextStyle(fontSize: 13))),
+              Switch.adaptive(
+                value: updates.automatic,
+                onChanged: !canCheck ? null : (value) => _perform(() async {
+                  await updates.setAutomatic(value);
                   return null;
-                })),
+                }),
+              ),
+            ]),
           ],
-          if (busy) const LinearProgressIndicator(),
-          if (notice != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(notice!)),
-        ],
-      )),
-      actions: [
-        TextButton(onPressed: busy ? null : () {
-          if (!editing) {
-            Navigator.of(context).pop();
-          } else {
-            _clear();
-            setState(() { editing = false; notice = null; });
-          }
-        }, child: Text(editing ? 'انصراف' : 'بستن')),
-        if (editing) FilledButton(onPressed: busy ? null : () => _perform(_change),
-          child: const Text('ثبت تغییر رمز')),
+        )),
+      ),
+      const SizedBox(height: 6),
+      _row(Icons.open_in_browser_outlined, 'دریافت از مرورگر', locked ? null : () => _perform(_releases)),
+      _row(Icons.verified_outlined, 'بررسی و باز کردن فایل به‌روزرسانی',
+          !canCheck ? null : () => _perform(_verify)),
+      if (Maintenance.configured) ...[
+        Divider(color: colors.outlineVariant),
+        SwitchListTile.adaptive(contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+          title: const Text('گزارش خطا', style: TextStyle(fontSize: 14)),
+          subtitle: const Text('ارسال نوع خطا، زمان و نسخهٔ برنامه، بدون اطلاعات حساب',
+              style: TextStyle(fontSize: 12)),
+          value: Maintenance.consent, onChanged: locked ? null : (value) => _perform(() async {
+            await Maintenance.setConsent(value);
+            return null;
+          })),
       ],
-    ),
+    ]);
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: updates,
+    builder: (context, _) {
+      final colors = Theme.of(context).colorScheme;
+      final locked = busy || updates.installing;
+      final heading = editing ? 'تغییر رمز' : 'حساب و برنامه';
+      return PopScope(
+        canPop: !locked,
+        child: Dialog(
+          backgroundColor: colors.surface, insetPadding: const EdgeInsets.all(20),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22),
+              side: BorderSide(color: colors.outlineVariant)),
+          child: Directionality(textDirection: TextDirection.rtl, child: SizedBox(
+            width: 400,
+            child: Padding(padding: const EdgeInsets.all(18), child: Column(
+              mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(children: [
+                  Icon(editing ? Icons.lock_outline : Icons.manage_accounts_outlined,
+                      size: 22, color: colors.primary),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(heading, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17))),
+                ]),
+                const SizedBox(height: 10),
+                Flexible(child: SingleChildScrollView(child: editing
+                    ? Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const SizedBox(height: 10),
+                        _secret(old, 'رمز فعلی'),
+                        const SizedBox(height: 12),
+                        _secret(next, 'رمز جدید'),
+                        const SizedBox(height: 12),
+                        _secret(confirmation, 'تکرار رمز جدید'),
+                        const SizedBox(height: 10),
+                        Text('پس از ثبت درخواست، دوباره با رمز جدید وارد می‌شوید. اعمال تغییر ممکن است کمی زمان ببرد.',
+                            style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant)),
+                      ])
+                    : _overview(colors, locked))),
+                if (locked || updates.checking) const LinearProgressIndicator(minHeight: 2),
+                if (notice != null) Padding(padding: const EdgeInsets.only(top: 10), child:
+                  Semantics(liveRegion: true, child: Text(notice!,
+                      style: TextStyle(fontSize: 13, color: colors.onSurface)))),
+                const SizedBox(height: 10),
+                Wrap(alignment: WrapAlignment.end, spacing: 10, children: [
+                  TextButton(onPressed: locked ? null : () {
+                    if (!editing) {
+                      Navigator.of(context).pop();
+                    } else {
+                      _clear();
+                      setState(() { editing = false; notice = null; });
+                    }
+                  }, child: Text(editing ? 'انصراف' : 'بستن')),
+                  if (editing) FilledButton(onPressed: locked ? null : () => _perform(_change),
+                    child: const Text('ثبت تغییر رمز')),
+                ]),
+              ],
+            )),
+          )),
+        ),
+      );
+    },
   );
 }

@@ -19,30 +19,59 @@ the macOS Keychain is opt-in. The account is rechecked every 30 minutes.
   the session. When enabled, automatic recovery retries after loss of a
   previously established session. A manual stop or logout cancels retries.
 
+## Desktop controls
+
+- The Flutter window uses a persistent location sidebar at desktop widths and a
+  compact layout below 800 points. Choose the system, light or dark appearance.
+  Closing the window hides it. Reopen it from the Dock or menu bar. Quit or
+  disconnect explicitly to end the connection.
+- Automatic selection interleaves normal countries, skips failed rows and
+  preserves the first measured working profile in each country. Residential
+  connections require a selection. The subscription meter blocks new sessions
+  after exhaustion without terminating an existing connection solely for usage.
+- The displayed exit address and IANA zone are sampled together from
+  ipwho.is over the main pool. A subsequent connection may exit elsewhere.
+  Changing the Mac time zone is a separate, confirmed, system-wide action.
+  The signed daemon restores the original zone on disconnect or user switch
+  and checks its private journal on restart. A manual change takes precedence.
+- The access panel checks TLS handshakes with Google, YouTube, Instagram and
+  Telegram through the same primary pool. It does not check login, media
+  playback or messaging. Local traffic totals group identified apps by display
+  name and aggregate unknown owners. Only names and byte counts persist.
+- Login can retry resolution using HTTPS DNS on a pre-send failure. Redirects
+  and ambiguous writes never trigger a second credential submission. Renewal
+  uses a validated shop link from account settings.
+
 ## Connection settings
 
-- Full tunnel supports selecting .app bundles. Recognized unselected processes
+- Full tunnel supports selecting .app bundles and individual executables,
+  including folder selection and filtered bulk selection (128 items). Recognized unselected processes
   connect directly. Unknown owners and shared WebKit helpers stay on VPN.
   Moving an app requires reselecting it. Game mode turns off app selection
   and connects ordinary traffic directly. Review both modes before enabling.
 - Protected destinations and the separate Smart IP pool take precedence over
-  app selection. An enabled Smart IP list without usable members rejects its
+  regular split rules. In dedicated Applications mode, known unselected
+  processes bypass these destination rules. An enabled Smart IP list without usable members rejects its
   matched domains. Explicit direct destinations are inactive in app mode.
   Eight Shield categories use embedded, version-pinned data. Rules cannot
   identify every encrypted name or separate services behind a shared IP.
 - Per-session LAN proxy sharing uses a generated password and accepts local TCP
-  connections on the selected private subnet only. Use a trusted network.
+  connections on the selected private subnet only. It can be enabled and
+  disabled during a session. The QR contains temporary credentials. Use a trusted network.
   The credentials are visible only during the session and transport to the
   proxy is not encrypted by the app. Connection recovery stays off while sharing.
-- For direct sharing, enable Internet Sharing in macOS, refresh the list,
+- For direct sharing, enable Internet Sharing in macOS, wait for discovery,
   choose the sharing bridge and use full tunnel. The app routes captured
   bridge flows through the primary pool. The flow count cannot prove that
   other flows, NAT, DNS or IPv6 follow the same path. Verify with a second
   device and turn off Internet Sharing in macOS after use.
 - Account maintenance queues a password change and requests a fresh login.
-  Updates use the private GitHub Releases page in the signed-in browser.
-  Choose the downloaded image inside the app to check publisher, bundle IDs,
-  signatures, Gatekeeper and increasing build number before installing in Finder.
+  Automatic update checks use an existing authenticated GitHub CLI in
+  /opt/homebrew/bin or /usr/local/bin with private repository read access.
+  Download and installation require explicit confirmation. The updater
+  verifies digest, publisher, bundle, all slices, version and Gatekeeper,
+  then swaps writable Applications installs after quit. If the CLI or write
+  permission is unavailable, the signed-in browser and Finder remain available.
   No GitHub access token is distributed with the app.
 
 Before wider distribution, verify login, a real subscription, both network

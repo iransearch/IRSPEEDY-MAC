@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -57,7 +56,7 @@ func (r *reservations) release() {
 
 // Xray profiles each get one authenticated loopback bridge and one exact
 // inbound rule. The outer Throne selector is the only balancing layer.
-func serve(profiles []object, target string, check, tun bool, stop <-chan struct{}, policy connectionPolicy) error {
+func serve(profiles []object, target string, check, tun bool, stop <-chan struct{}, policy connectionPolicy, commands <-chan string) error {
 	if len(profiles) == 0 || len(profiles) > 512 {
 		return failed
 	}
@@ -229,6 +228,8 @@ func serve(profiles []object, target string, check, tun bool, stop <-chan struct
 		return err
 	}
 	defer engine.CloseWithTimeout(cancel, 2*time.Second, func(...any) {}, false)
+	sharing := &shareController{engine: engine}
+	defer sharing.stop()
 
 	// A bound socket alone is not evidence that the remote service works.
 	proxy := &url.URL{User: auth, Scheme: "http", Host: fmt.Sprintf("%s:%d", loopback, probePort)}
@@ -259,8 +260,11 @@ func serve(profiles []object, target string, check, tun bool, stop <-chan struct
 		if tun {
 			port = 0
 		}
+		if policy.Share != nil && sharing.start(*policy.Share) != nil {
+			return failed
+		}
 		fmt.Printf("READY %d %d\n", port, max(1, time.Since(start).Milliseconds()))
-		return usage.monitor(client, target, state, stop)
+		return usage.monitor(client, target, state, stop, commands, proxy, sharing)
 	}
 	return failed
 }
@@ -273,7 +277,7 @@ func run() error {
 			w.WriteHeader(http.StatusNoContent)
 		}))
 		defer s.Close()
-		return serve([]object{{"type": "xray", "protocol": "freedom", "settings": object{}}}, s.URL, true, false, stop, connectionPolicy{})
+		return serve([]object{{"type": "xray", "protocol": "freedom", "settings": object{}}}, s.URL, true, false, stop, connectionPolicy{session: true}, nil)
 	}
 	tun := len(os.Args) == 2 && os.Args[1] == "--tun"
 	if (len(os.Args) != 1 && !tun) || (os.Geteuid() == 0) != tun {
@@ -281,8 +285,8 @@ func run() error {
 	}
 	// The profile is never placed in argv, the environment or a file. EOF
 	// from the Flutter process ends the session even if that process crashed.
-	input := bufio.NewReader(io.LimitReader(os.Stdin, 8<<20))
-	line, err := input.ReadBytes('\n')
+	input := bufio.NewReader(os.Stdin)
+	line, err := initialFrame(input)
 	if err != nil {
 		return err
 	}
@@ -293,7 +297,11 @@ func run() error {
 	signals := make(chan os.Signal, 1)
 	signal.Notify(signals, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	done := make(chan struct{})
-	go func() { _, _ = input.ReadByte(); close(done) }()
+	var commands chan string
+	if request.Policy.session {
+		commands = make(chan string, 8)
+	}
+	go func() { readControls(input, commands); close(done) }()
 	go func() {
 		select {
 		case <-signals:
@@ -303,7 +311,7 @@ func run() error {
 		// Startup can stall in a resolver outside the lifetime of the app.
 		time.AfterFunc(6*time.Second, func() { os.Exit(1) })
 	}()
-	return serve(parseProfiles(request.Links), probeURL, false, tun, stop, request.Policy)
+	return serve(parseProfiles(request.Links), probeURL, false, tun, stop, request.Policy, commands)
 }
 
 func main() {

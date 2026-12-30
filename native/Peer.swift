@@ -7,6 +7,8 @@ let tunnelLabel = "com.irspeedy.client.mac.tunnel"
 protocol TunnelPeer {
     func start(_ request: Data, reply: @escaping (Bool) -> Void)
     func stop(_ reply: @escaping (Bool) -> Void)
+    func timeZone(_ zone: String, reply: @escaping (Bool) -> Void)
+    func command(_ request: String, reply: @escaping (Bool) -> Void)
     func traffic(_ reply: @escaping (String) -> Void)
 }
 
@@ -34,12 +36,23 @@ struct SessionRequest: Codable {
     }
     struct Policy: Codable {
         let apps, direct, vpn, shield, ai: [String]?
-        let smart, gaming: Bool?
+        let smart, gaming, perApp: Bool?
         let share: Share?
         let hotspot: String?
     }
     let links: [String]
     let policy: Policy
+
+    static func command(_ value: String) -> Data? {
+        if ["CHECK", "LOCATION", "UNSHARE"].contains(value) { return Data((value + "\n").utf8) }
+        guard value.utf8.count <= 512, value.hasPrefix("SHARE "),
+              let share = try? JSONDecoder().decode(Share.self, from: Data(value.dropFirst(6).utf8)),
+              share.user == "irspeedy", (1024...65535).contains(share.port),
+              share.password.range(of: "^[A-Za-z0-9_-]{16,96}$", options: .regularExpression) != nil,
+              share.address.range(of: "^[0-9.]{7,15}$", options: .regularExpression) != nil,
+              let data = try? JSONEncoder().encode(share) else { return nil }
+        return Data("SHARE ".utf8) + data + Data([10])
+    }
 
     static func canonical(_ data: Data) -> Data? {
         let limit = 8 * 1024 * 1024
@@ -52,7 +65,13 @@ struct SessionRequest: Codable {
               (rules.shield ?? []).count <= 8,
               apps.isEmpty || rules.gaming != true,
               rules.share == nil || rules.hotspot == nil,
-              apps.allSatisfy({ $0.hasPrefix("/") && $0.hasSuffix(".app") && $0.utf8.count <= 1024 }),
+              rules.perApp != true || !apps.isEmpty,
+              apps.allSatisfy({ path in
+                  path.hasPrefix("/") && path.utf8.count <= 1024 &&
+                  path.rangeOfCharacter(from: .controlCharacters) == nil &&
+                  path.dropFirst().split(separator: "/", omittingEmptySubsequences: false)
+                    .allSatisfy { !$0.isEmpty && $0 != ".." && $0 != "." }
+              }),
               (direct + vpn).allSatisfy({ !$0.isEmpty && $0.utf8.count <= 253 }),
               (req.links + ai).allSatisfy({ !$0.isEmpty && $0.utf8.count <= 262144 && !$0.contains("\n") })
         else { return nil }

@@ -10,13 +10,19 @@ import 'package:pointycastle/block/desede_engine.dart';
 import 'package:pointycastle/padded_block_cipher/padded_block_cipher_impl.dart';
 import 'package:pointycastle/paddings/pkcs7.dart';
 
+import 'account_support.dart';
+import 'login_dns.dart';
+
+export 'account_support.dart';
+
 typedef _Json = Map<String, dynamic>;
 
 class AccountException implements Exception {
-  const AccountException(this.message, {this.rejected = false});
+  const AccountException(this.message, {this.rejected = false, this.expired = false, this.renewalUrl});
   final String message;
   // Only a definitive server rejection should revoke an existing session.
-  final bool rejected;
+  final bool rejected, expired;
+  final Uri? renewalUrl;
 
   @override
   String toString() => message;
@@ -24,7 +30,8 @@ class AccountException implements Exception {
 
 const _unavailable = AccountException('ارتباط با سرویس برقرار نشد. دوباره تلاش کنید.');
 const _invalid = AccountException('اطلاعات حساب دریافت نشد. دوباره تلاش کنید.');
-const _expired = AccountException('اعتبار اشتراک تمام شده است.', rejected: true);
+AccountException _expired(Uri? url) => AccountException(
+    'اعتبار اشتراک تمام شده است.', rejected: true, expired: true, renewalUrl: url);
 
 class AccountDevice {
   const AccountDevice._(this.id, this._name, this._token);
@@ -47,6 +54,7 @@ class ServerPool {
     required this.country,
     required this.links,
     this.residential = false,
+    this.quota,
   });
 
   final String id;
@@ -54,6 +62,27 @@ class ServerPool {
   final String country;
   final List<String> links;
   final bool residential;
+  final ResidentialQuota? quota;
+  bool get quotaExhausted => residential && quota?.usage?.exhausted == true;
+  List<String> get connectableLinks => quotaExhausted ? const [] : links;
+}
+
+// The session and its Residential rows share one meter. Updating traffic
+// preserves selected rows, probe results and an already-running connection.
+class ResidentialQuota {
+  ResidentialQuota(ResidentialUsage? initial) : _usage = initial;
+  ResidentialUsage? _usage;
+  ResidentialUsage? get usage => _usage;
+  Uri? _feed;
+  final _age = Stopwatch()..start();
+  Future<void>? _pending;
+
+  void _update(String? value) {
+    final measured = ResidentialUsage.parse(value);
+    // A missing header must not lift a previously confirmed quota block.
+    if (measured != null || _usage?.exhausted != true) _usage = measured;
+    _age..reset()..start();
+  }
 }
 
 class AccountSession {
@@ -63,6 +92,8 @@ class AccountSession {
     required this.pools,
     this.aiLinks = const [],
     this.expiresAt,
+    this.renewalUrl,
+    this.quota,
     DateTime? serverTime,
     Stopwatch? clock,
   })  : _sample = serverTime,
@@ -73,6 +104,10 @@ class AccountSession {
   final List<ServerPool> pools;
   final List<String> aiLinks;
   final DateTime? expiresAt;
+  final Uri? renewalUrl;
+  final ResidentialQuota? quota;
+  ResidentialUsage? get usage => quota?.usage;
+  bool get hasResidential => quota != null || pools.any((p) => p.residential);
   final DateTime? _sample;
   final Stopwatch _clock;
 
@@ -220,11 +255,9 @@ _Json _openEnvelope(String data, String key, String id) {
   }
 }
 
-typedef AccountReply = ({int status, String body, String? location});
+typedef AccountReply = ({int status, String body, String? location, String? userinfo});
 typedef AccountRequest = Future<AccountReply> Function(
     Uri uri, Map<String, String> headers, String? body, Duration timeout);
-
-class _NotSent implements Exception {}
 
 class AccountClient {
   AccountClient({
@@ -251,6 +284,9 @@ class AccountClient {
   final String _requestId;
   final AccountRequest? _override;
   final Set<HttpClient> _active = {};
+  final _dns = LoginDns();
+  Uri? _renewal;
+  ResidentialQuota? _currentQuota;
   int _preferred = 0;
   bool _closed = false;
 
@@ -269,6 +305,9 @@ class AccountClient {
 
   void close() {
     _closed = true;
+    _dns.close();
+    _currentQuota = null;
+    _renewal = null;
     for (final client in _active) {
       client.close(force: true);
     }
@@ -280,13 +319,27 @@ class AccountClient {
     if (_closed) throw _unavailable;
     final fake = _override;
     if (fake != null) return fake(uri, headers, body, timeout);
-    final client = HttpClient()..connectionTimeout = timeout;
+    if (_hosts.contains(uri.host) &&
+        (uri.path == '/api/server/list/all' || uri.path == '/api/version')) {
+      return _dns.dispatch(uri.host, timeout,
+          (address, left) => _exchange(uri, headers, body, left, address: address, login: true));
+    }
+    return _exchange(uri, headers, body, timeout);
+  }
+
+  Future<AccountReply> _exchange(Uri uri, Map<String, String> headers,
+      String? body, Duration timeout, {InternetAddress? address, bool login = false}) async {
+    if (_closed) throw _unavailable;
+    final client = HttpClient()..connectionTimeout = login
+        ? Duration(milliseconds: min(timeout.inMilliseconds, 4200)) : timeout;
+    if (address != null) useVerifiedAddress(client, uri, address);
     _active.add(client);
-    var sent = false;
+    var sent = false, discarded = false;
 
     Future<AccountReply> run() async {
-      final request = await client.openUrl(body == null ? 'GET' : 'POST', uri);
-      if (_closed) throw _unavailable;
+      final request = await client.openUrl(body == null ? 'GET' : 'POST', uri)
+          .timeout(client.connectionTimeout!);
+      if (_closed || discarded) throw _unavailable;
       request.followRedirects = false;
       headers.forEach((name, value) => request.headers.set(name, value));
       final payload = body == null ? null : utf8.encode(body);
@@ -306,15 +359,17 @@ class AccountClient {
         status: response.statusCode,
         body: utf8.decode(data.takeBytes()),
         location: response.headers.value(HttpHeaders.locationHeader),
+        userinfo: response.headers['subscription-userinfo']?.join(','),
       );
     }
 
     try {
       return await run().timeout(timeout);
     } catch (_) {
-      if (!sent && !_closed) throw _NotSent();
+      if (!sent && !_closed) throw BeforeSend();
       throw _unavailable;
     } finally {
+      discarded = true;
       _active.remove(client);
       client.close(force: true);
     }
@@ -347,14 +402,13 @@ class AccountClient {
           'Content-Type': 'application/json',
           'X-Requested-By': _requestId,
         }, payload, Duration(milliseconds: min(left.inMilliseconds, 20000)));
-      } on _NotSent {
+      } on BeforeSend {
         continue;
       } catch (_) {
         // A timeout after transmission never authorizes a credential replay.
         throw _unavailable;
       }
       if (_closed) throw _unavailable;
-      if (login && reply.status == 500) continue;
       _Json json = {};
       try {
         final parsed = jsonDecode(reply.body);
@@ -365,6 +419,14 @@ class AccountClient {
       if (login && reply.status == 406) {
         final devices = _devices(json['data']);
         if (devices.isNotEmpty) throw DeviceLimit(devices);
+      }
+      if (login && const [401, 403, 406, 410].contains(reply.status)) {
+        final data = json['data'];
+        final status = json['status'] ?? (data is _Json ? data['status'] ?? data['Status'] : null);
+        final reason = _field(json, 'message').toLowerCase();
+        if (status == 'Expired' || RegExp(r'\bexpired\b|منقضی|اتمام اعتبار|اعتبار.*تمام شده').hasMatch(reason)) {
+          throw _expired(_setting(json) ?? _setting(data) ?? _renewal);
+        }
       }
       if (reply.status != 200) {
         if (login && const [401, 403, 406].contains(reply.status) &&
@@ -437,7 +499,7 @@ class AccountClient {
         if (_closed || response.body.length > 32768) throw unknown;
         status = response.status;
         parsed = jsonDecode(response.body);
-      } on _NotSent {
+      } on BeforeSend {
         throw _unavailable;
       } catch (_) {
         throw unknown;
@@ -460,6 +522,38 @@ class AccountClient {
     }
   }
 
+  static Uri? _setting(Object? envelope) => envelope is _Json
+      ? renewalLink(envelope['settings'] ?? envelope['Settings'] ?? envelope) : null;
+
+  // Match NewServiceController.GetSettings. The settings route requires no
+  // account details and can be requested before login or after an expiry.
+  Future<Uri?> fetchRenewalUrl() async {
+    if (_closed) return null;
+    if (_renewal != null) return _renewal;
+    final clock = Stopwatch()..start();
+    for (var i = 0; i < _hosts.length && !_closed; i++) {
+      final left = const Duration(seconds: 4) - clock.elapsed;
+      if (left.inMilliseconds < 100) break;
+      try {
+        final endpoint = Uri.https(_hosts[(_preferred + i) % _hosts.length],
+            '/api/version', {'type': 'windows', 'version_number': '1.4.168'});
+        final settings = await _send(endpoint, {
+          'Accept': 'application/json',
+          if (_requestId.isNotEmpty) 'X-Requested-By': _requestId,
+        }, null, left);
+        if (_closed) return null;
+        if (settings.status != 200 || settings.body.length > 131072) continue;
+        final json = jsonDecode(settings.body);
+        if (json is! _Json) continue;
+        final link = _setting(json['data']) ?? _setting(json);
+        if (link != null) return _renewal = link;
+      } catch (_) {
+        // An optional shop lookup must never interfere with a session.
+      }
+    }
+    return null;
+  }
+
   Future<AccountSession> login(String username, String password) async {
     final reply = await _post('/api/server/list/all', username, password, _name, deviceToken);
     final data = reply.json['data'];
@@ -472,8 +566,9 @@ class AccountClient {
       if (_closed) throw _unavailable;
       final user = envelope['user_data'];
       if (user is! _Json || user.isEmpty) throw _invalid;
+      _renewal = _setting(envelope) ?? _renewal;
       final status = user['Status'] ?? user['status'];
-      if (status == 'Expired') throw _expired;
+      if (status == 'Expired') throw _expired(_renewal);
       if (status == 'AuthServerError') throw _unavailable;
       if (status != null && status != 'FirstUse' && status != 'OK') {
         throw const AccountException('حساب غیرفعال است.', rejected: true);
@@ -487,7 +582,7 @@ class AccountClient {
       }
       if (expiry != null) {
         if (sample == null) throw _invalid;
-        if (!expiry.isAfter(sample)) throw _expired;
+        if (!expiry.isAfter(sample)) throw _expired(_renewal);
       }
       if (envelope['groups'] is! List) throw _invalid;
       _preferred = reply.host;
@@ -498,18 +593,20 @@ class AccountClient {
       final plan = groupName.isNotEmpty ? groupName :
           (eco ? 'ECO' : (num.tryParse('$groupId') == 4 ? 'PLUS+' : ''));
       final residential = envelope['residential_vpn'] ?? user['residential_vpn'];
-      final pools = await _catalog(envelope['groups'],
+      final (pools, quota) = await _catalog(envelope['groups'],
           eco || residential is! _Json ? null : residential);
       if (_closed) throw _unavailable;
       final session = AccountSession(
         username: username.trim(), plan: plan, pools: pools, expiresAt: expiry,
         aiLinks: _smartLinks(envelope['ais']),
+        renewalUrl: _renewal, quota: quota,
         serverTime: sample, clock: clock,
       );
-      if (session.expired) throw _expired;
+      if (session.expired) throw _expired(_renewal);
       if (pools.isEmpty) {
         throw const AccountException('فهرست سرورها در دسترس نیست. دوباره تلاش کنید.');
       }
+      _currentQuota = quota;
       return session;
     } on AccountException {
       rethrow;
@@ -518,27 +615,50 @@ class AccountClient {
     }
   }
 
-  Future<List<String>> _feed(Uri uri, Stopwatch timer) async {
+  Future<AccountSession> refreshUsage(AccountSession session, {bool force = false}) async {
+    final meter = session.quota;
+    if (_closed || session.expired || meter == null || !identical(meter, _currentQuota) ||
+        meter._feed == null || !force && meter._age.elapsed < const Duration(seconds: 30)) {
+      return session;
+    }
+    Future<void> readUsage() async {
+      try {
+        final result = await _readFeed(meter._feed!, Stopwatch()..start());
+        if (!_closed && identical(_currentQuota, meter) && result != null) {
+          meter._update(result.userinfo);
+        }
+      } catch (_) {
+        // Never discard an established limit on a transient transport failure.
+      } finally {
+        meter._pending = null;
+      }
+    }
+    await (meter._pending ??= readUsage());
+    return session;
+  }
+
+  Future<AccountReply?> _readFeed(Uri uri, Stopwatch timer) async {
     for (var i = 0; i <= 3; i++) {
       final left = const Duration(seconds: 20) - timer.elapsed;
       if (left <= Duration.zero || _closed) break;
       final reply = await _send(uri, const {
         'Accept': 'text/plain', 'Cache-Control': 'no-cache',
       }, null, Duration(milliseconds: min(10000, left.inMilliseconds)));
-      if (reply.status >= 200 && reply.status < 300) return parseSubscription(reply.body);
+      if (reply.status >= 200 && reply.status < 300) return reply;
       if (reply.status < 300 || reply.status >= 400 || reply.location == null) break;
       final next = _subscription(uri.resolve(reply.location!).toString());
       if (next == null) break;
       uri = next;
     }
-    return const [];
+    return null;
   }
 
-  Future<List<ServerPool>> _catalog(Object? groups, _Json? residential) async {
+  Future<(List<ServerPool>, ResidentialQuota?)> _catalog(Object? groups, _Json? residential) async {
     final rows = <({String id, String title, String country, List<String> sources})>[];
     final feeds = <Uri, List<String>>{};
     final home = residential != null && _enabled(residential['enabled'])
         ? _subscription(_field(residential, 'subscription_url')) : null;
+    final quota = home == null ? null : (ResidentialQuota(null).._feed = home);
     if (home != null) feeds[home] = [];
     for (final group in _rows(groups)) {
       if (group['status'] != null && !_enabled(group['status'])) continue;
@@ -569,7 +689,9 @@ class AccountClient {
       while (!_closed && timer.elapsed < const Duration(seconds: 20) && work.moveNext()) {
         final uri = work.current;
         try {
-          feeds[uri] = await _feed(uri, timer);
+          final reply = await _readFeed(uri, timer);
+          if (uri == home && reply != null) quota?._update(reply.userinfo);
+          feeds[uri] = reply == null ? [] : parseSubscription(reply.body);
         } catch (_) {
           feeds[uri] = [];
         }
@@ -602,8 +724,8 @@ class AccountClient {
     }
     for (final entry in locations.entries) {
       pools.add(ServerPool(id: 'home-${entry.key}', title: entry.key, country: entry.key,
-          links: List.unmodifiable(entry.value), residential: true));
+          links: List.unmodifiable(entry.value), residential: true, quota: quota));
     }
-    return List.unmodifiable(pools);
+    return (List<ServerPool>.unmodifiable(pools), quota);
   }
 }

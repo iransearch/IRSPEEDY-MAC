@@ -19,6 +19,8 @@ type sessionRequest struct {
 }
 
 type connectionPolicy struct {
+	session bool     // real connection, never selectable by external JSON
+	PerApp  bool     `json:"perApp"`
 	Apps    []string `json:"apps"`
 	Direct  []string `json:"direct"`
 	VPN     []string `json:"vpn"`
@@ -38,7 +40,7 @@ type sharing struct {
 }
 
 // Only the app's small policy language is accepted, never user-supplied JSON
-// configs, filesystem paths to rule files, outbound tags or executable names.
+// configs, filesystem paths to rule files, outbound tags or commands.
 func readRequest(line []byte, tun bool) (sessionRequest, error) {
 	var r sessionRequest
 	data := bytes.TrimSpace(line)
@@ -48,12 +50,14 @@ func readRequest(line []byte, tun bool) (sessionRequest, error) {
 	if len(data) > 0 && data[0] == '[' && !tun {
 		// One-shot link probes run without the user's policy.
 		dst = &r.Links
+	} else {
+		r.Policy.session = true
 	}
 	if decoder.Decode(dst) != nil || decoder.Decode(new(any)) != io.EOF ||
 		len(r.Links) < 1 || len(r.Links) > 512 || len(r.Policy.AI) > 256 ||
 		len(r.Policy.Apps) > 128 || len(r.Policy.VPN) > 256 || len(r.Policy.Direct) > 256 ||
 		len(r.Policy.Shield) > 8 || len(r.Policy.Apps) > 0 && r.Policy.Gaming ||
-		r.Policy.Share != nil && r.Policy.Hotspot != "" ||
+		r.Policy.PerApp && (!tun || len(r.Policy.Apps) == 0) ||
 		!tun && (len(r.Policy.Apps) > 0 || r.Policy.Gaming || r.Policy.Hotspot != "") {
 		return sessionRequest{}, failed
 	}
@@ -80,7 +84,6 @@ type lanLease struct {
 var (
 	bridgePattern = regexp.MustCompile(`^bridge1[0-9]{2}$`)
 	lanPattern    = regexp.MustCompile(`^(en|bridge)[0-9]+$`)
-	shareUser     = regexp.MustCompile(`^[a-zA-Z0-9_.-]{1,32}$`)
 	sharePassword = regexp.MustCompile(`^[a-zA-Z0-9_-]{16,96}$`)
 )
 
@@ -168,7 +171,8 @@ func appPatterns(paths []string) ([]string, error) {
 	patterns := []string{`(?i)/(com\.apple\.WebKit\.[^/]+\.xpc/|mDNSResponder$|nsurlsessiond$|AppTranslocation/)`}
 	for _, app := range paths {
 		if !path.IsAbs(app) || path.Clean(app) != app || len(app) > 1024 ||
-			!strings.HasSuffix(strings.ToLower(app), ".app") ||
+			app == "/" || strings.HasPrefix(app, "/etc/") || strings.HasPrefix(app, "/private/etc/") ||
+			strings.HasPrefix(app, "/dev/") ||
 			strings.IndexFunc(app, unicode.IsControl) >= 0 {
 			return nil, failed
 		}
@@ -181,7 +185,14 @@ func appPatterns(paths []string) ([]string, error) {
 		if logical != app {
 			logical = "/" + logical
 		}
-		patterns = append(patterns, `(?i)^(/System/Volumes/Data)?`+regexp.QuoteMeta(logical)+`/`)
+		// The unprivileged picker resolves files and verifies executable
+		// permissions. Treat these paths as literals only. Never open them
+		// from the privileged service, even to determine the file type.
+		end := "$"
+		if strings.HasSuffix(strings.ToLower(app), ".app") {
+			end = "/"
+		}
+		patterns = append(patterns, `(?i)^(/System/Volumes/Data)?`+regexp.QuoteMeta(logical)+end)
 		if strings.HasSuffix(strings.ToLower(app), "/safari.app") {
 			patterns = append(patterns, `(?i)^/System/(Volumes/Preboot/)?Cryptexes/App/System/Applications/Safari\.app/`)
 		}
@@ -190,8 +201,8 @@ func appPatterns(paths []string) ([]string, error) {
 }
 
 type activePolicy struct {
-	lan, hotspot lanLease
-	shield       shieldRules
+	hotspot lanLease
+	shield  shieldRules
 }
 
 func (p connectionPolicy) compile(cfg object, tun, haveAI, ipv4Only bool) (activePolicy, error) {
@@ -220,16 +231,9 @@ func (p connectionPolicy) compile(cfg object, tun, haveAI, ipv4Only bool) (activ
 			dns["strategy"] = "ipv4_only"
 		}
 	}
-	if p.Share != nil {
-		s := p.Share
-		if s.Port < 1024 || s.Port > 65535 || !shareUser.MatchString(s.User) || !sharePassword.MatchString(s.Password) {
-			return state, failed
-		}
-		state.lan, err = lookupLAN(s.Address, false)
-		if err != nil {
-			return state, err
-		}
-		applyLAN(cfg, &rules, s, state.lan)
+	if p.session {
+		route["find_process"] = true
+		appendLANRules(&rules)
 	}
 	if tun && (p.Smart || len(vpn)+len(direct)+len(p.Shield) > 0) {
 		dns["reverse_mapping"] = true
@@ -239,7 +243,7 @@ func (p connectionPolicy) compile(cfg object, tun, haveAI, ipv4Only bool) (activ
 		rules = append(rules, shield.route...)
 		dns["rules"] = shield.dns
 	}
-	if p.Share != nil {
+	if p.session {
 		rules = append(rules, object{"inbound": "lan", "action": "route", "outbound": "pool"})
 	}
 	if p.Hotspot != "" {
@@ -248,6 +252,25 @@ func (p connectionPolicy) compile(cfg object, tun, haveAI, ipv4Only bool) (activ
 			return state, err
 		}
 		rules = append(rules, hotspotRule(state.hotspot))
+	}
+	var bypass object
+	if len(p.Apps) > 0 {
+		patterns, err := appPatterns(p.Apps)
+		if err != nil {
+			return state, err
+		}
+		route["find_process"] = true
+		// Require a known owner. Inverting just the selected set could
+		// disclose traffic when Darwin returns an empty connection owner.
+		bypass = object{"type": "logical", "mode": "and", "rules": []object{
+			{"inbound": "device", "process_path_regex": `^/`},
+			{"process_path_regex": patterns, "invert": true},
+		}, "action": "route", "outbound": "direct"}
+		// Dedicated per-app mode takes precedence over destination rules.
+		// Normal split mode still honors global secure destination rules.
+		if p.PerApp {
+			rules = append(rules, bypass)
+		}
 	}
 	rules = append(rules, vpn...)
 	if p.Smart {
@@ -262,17 +285,9 @@ func (p connectionPolicy) compile(cfg object, tun, haveAI, ipv4Only bool) (activ
 		cfg["outbounds"] = append(cfg["outbounds"].([]object), object{"type": "direct", "tag": "direct", "domain_resolver": "dns-direct"})
 	}
 	if len(p.Apps) > 0 {
-		patterns, err := appPatterns(p.Apps)
-		if err != nil {
-			return state, err
+		if !p.PerApp {
+			rules = append(rules, bypass)
 		}
-		route["find_process"] = true
-		// Both tests are required. Inverting just the selected set can
-		// disclose traffic when Darwin returns an empty connection owner.
-		rules = append(rules, object{"type": "logical", "mode": "and", "rules": []object{
-			{"inbound": "device", "process_path_regex": `^/`},
-			{"process_path_regex": patterns, "invert": true},
-		}, "action": "route", "outbound": "direct"})
 		rules = append(rules, object{"inbound": "device", "action": "route", "outbound": "pool"})
 	}
 	rules = append(rules, direct...)
@@ -290,23 +305,16 @@ func hotspotRule(l lanLease) object {
 	}, "action": "route", "outbound": "pool"}
 }
 
-func applyLAN(cfg object, rules *[]object, s *sharing, l lanLease) {
-	cfg["inbounds"] = append(cfg["inbounds"].([]object), object{
-		"type": "mixed", "tag": "lan", "listen": s.Address, "listen_port": s.Port,
-		"bind_interface": l.name,
-		"users":          []object{{"username": s.User, "password": s.Password}},
-	})
-	// Reject clients outside the exact private interface subnet. Require an
+func appendLANRules(rules *[]object) {
+	// Listener checks the exact subnet before accepting the connection.
+	// Defense in depth for traffic injected into the router. Require an
 	// authenticated TCP stream per destination, not a datagram association
 	// whose destination could change after the first packet. Resolve names
 	// before checking local ranges to catch DNS aliases.
 	*rules = append(*rules,
 		object{"inbound": "lan", "network": "udp", "action": "reject"},
 		object{"type": "logical", "mode": "and", "rules": []object{
-			{"inbound": "lan"}, {"auth_user": s.User, "invert": true},
-		}, "action": "reject"},
-		object{"type": "logical", "mode": "and", "rules": []object{
-			{"inbound": "lan"}, {"source_ip_cidr": l.subnet.String(), "invert": true},
+			{"inbound": "lan"}, {"auth_user": "irspeedy", "invert": true},
 		}, "action": "reject"},
 		object{"type": "logical", "mode": "and", "rules": []object{
 			{"inbound": "lan"}, {"source_ip_cidr": []string{"10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"}, "invert": true},
