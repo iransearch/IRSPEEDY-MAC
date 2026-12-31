@@ -2,10 +2,10 @@ part of 'settings.dart';
 
 class _Methods extends StatefulWidget {
   const _Methods({required this.initial, required this.mode, required this.onSave,
-    required this.hotspot, required this.pickOnOpen});
+    required this.hotspot});
   final RoutePreferences initial;
   final Mode mode;
-  final bool hotspot, pickOnOpen;
+  final bool hotspot;
   final Future<void> Function(RoutePreferences, Mode) onSave;
 
   @override
@@ -17,32 +17,19 @@ class _MethodsState extends State<_Methods> {
   late Set<String> apps = widget.initial.apps.toSet();
   late bool split = widget.initial.split;
   late bool gaming = widget.initial.gaming;
-  late bool reconnect = widget.initial.reconnect;
   late List<String> vpn = widget.initial.vpn, direct = widget.initial.direct;
   bool busy = false;
   String? notice;
 
-  @override
-  void initState() {
-    super.initState();
-    if (widget.pickOnOpen) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _pickApps(perApp: true);
-      });
-    }
-  }
-
-  Future<void> _pickApps({bool perApp = false}) async {
+  Future<void> _pickApps() async {
     final picked = await Navigator.push<_AppSelection>(context, MaterialPageRoute(
-      builder: (_) => _AppPicker(apps, enabled: split || perApp, perApp: perApp)));
+      builder: (_) => _AppPicker(apps, enabled: split)));
     if (picked == null || !mounted) return;
     setState(() {
       apps = picked.apps;
-      split = !perApp && picked.enabled;
+      split = picked.enabled;
       if (picked.enabled) {
         gaming = false;
-        mode = perApp ? Mode.perApp : Mode.tunnel;
-      } else if (mode == Mode.perApp && apps.isEmpty) {
         mode = Mode.tunnel;
       }
       notice = null;
@@ -50,10 +37,6 @@ class _MethodsState extends State<_Methods> {
   }
 
   void _choose(Mode value) {
-    if (value == Mode.perApp) {
-      _pickApps(perApp: true);
-      return;
-    }
     setState(() {
       if (value == Mode.proxy && (widget.hotspot || split || gaming)) {
         notice = widget.hotspot ? 'ابتدا اشتراک مستقیم را خاموش کنید.'
@@ -67,7 +50,7 @@ class _MethodsState extends State<_Methods> {
 
   Future<void> _routes() async {
     final updated = await Navigator.push<_Destinations>(context, MaterialPageRoute(
-      builder: (_) => _RouteEditor(vpn: vpn, direct: direct, split: split || mode == Mode.perApp)));
+      builder: (_) => _RouteEditor(vpn: vpn, direct: direct, split: split)));
     if (updated != null && mounted) {
       setState(() { vpn = updated.vpn; direct = updated.direct; notice = null; });
     }
@@ -75,14 +58,14 @@ class _MethodsState extends State<_Methods> {
 
   Future<void> _save() async {
     if (busy) return;
-    if ((split || mode == Mode.perApp) && apps.isEmpty) {
+    if (split && apps.isEmpty) {
       setState(() => notice = 'حداقل یک برنامه را انتخاب کنید.');
       return;
     }
     setState(() { busy = true; notice = null; });
     try {
       await widget.onSave(RoutePreferences(apps: apps.toList(), split: split, gaming: gaming,
-          direct: direct, vpn: vpn, reconnect: reconnect, shield: widget.initial.shield), mode);
+          direct: direct, vpn: vpn, shield: widget.initial.shield), mode);
       if (mounted) Navigator.pop(context);
     } catch (_) {
       if (mounted) setState(() => notice = _saveError);
@@ -95,34 +78,55 @@ class _MethodsState extends State<_Methods> {
   Widget build(BuildContext context) => SettingsPage(
     title: 'روش‌های اتصال', subtitle: 'فعال‌سازی و غیرفعال‌سازی روش‌های اتصال',
     onSave: _save, busy: busy, notice: notice,
-    child: _CardList(children: [
-      _Option(key: const ValueKey('mode-tunnel'), icon: Icons.language,
+    child: _MethodGroup(children: [
+      _Option(grouped: true, large: true, height: 80, key: const ValueKey('mode-tunnel'), icon: Icons.language,
         title: 'وی‌پی‌ان سراسری', hint: split ? 'تقسیم تونل روشن است' : gaming ? 'DNS هوشمند روشن است' : 'اتصال کل ترافیک مک به VPN',
         value: mode == Mode.tunnel, onTap: () => _choose(Mode.tunnel)),
-      _Option(key: const ValueKey('mode-proxy'), icon: Icons.dns_outlined, accent: const Color(0xff7c3aed),
+      _Option(grouped: true, large: true, height: 80, key: const ValueKey('mode-proxy'), icon: Icons.dns_outlined, accent: const Color(0xff7c3aed),
         title: 'پروکسی سیستمی', hint: 'اعمال روی تنظیمات شبکه مک',
         value: mode == Mode.proxy, onTap: () => _choose(Mode.proxy)),
-      _Option(key: const ValueKey('mode-apps'), icon: Icons.shuffle, accent: const Color(0xfff59e0b),
-        title: 'پروکسی‌فایر', hint: mode == Mode.perApp
-            ? 'انتخاب برنامه‌ها  ·  ${faDigits(apps.length)}' : 'اتصال برنامه‌های خاص در مک',
-        value: mode == Mode.perApp, onTap: () => _choose(Mode.perApp)),
-      _Option(key: const ValueKey('settings-dns'), icon: Icons.language, accent: const Color(0xff2563eb),
+      _Option(grouped: true, large: true, height: 80, key: const ValueKey('settings-dns'), icon: Icons.language, accent: const Color(0xff2563eb),
         title: 'DNS هوشمند', hint: 'حالت بازی با اینترنت مستقیم و DNS امن',
         value: gaming, onTap: () => setState(() {
           gaming = !gaming;
           if (gaming) { mode = Mode.tunnel; split = false; }
           notice = null;
         })),
-      _Option(key: const ValueKey('settings-split'), icon: Icons.call_split, accent: const Color(0xff0d9488),
+      _Option(grouped: true, large: true, height: 80, key: const ValueKey('settings-split'), icon: Icons.call_split, accent: const Color(0xff0d9488),
         title: 'تقسیم تونل', hint: 'انتخاب برنامه‌هایی که از تونل امن عبور کنند',
         status: split ? 'فعال' : 'غیرفعال', onTap: () => _pickApps()),
-      _Option(key: const ValueKey('settings-routes'), icon: Icons.route_outlined, accent: const Color(0xff64748b),
+      _Option(grouped: true, large: true, height: 80, key: const ValueKey('settings-routes'), icon: Icons.route_outlined, accent: const Color(0xff64748b),
         title: 'مسیر سایت‌ها و نشانی‌ها', hint: 'انتخاب مقصدهای امن یا مستقیم', onTap: _routes),
-      _Option(key: const ValueKey('settings-reconnect'), icon: Icons.sync, accent: const Color(0xff0891b2),
-        title: 'اتصال مجدد خودکار', hint: 'هنگام اشتراک‌گذاری غیرفعال است',
-        value: reconnect, onTap: () => setState(() => reconnect = !reconnect)),
     ]),
   );
+}
+
+class _MethodGroup extends StatelessWidget {
+  const _MethodGroup({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Material(
+        color: colors.surface,
+        shape: RoundedRectangleBorder(
+          side: BorderSide(color: colors.outlineVariant),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0) Divider(height: 1, thickness: 1, indent: 15, endIndent: 15,
+                color: colors.outlineVariant.withValues(alpha: .75)),
+            children[i],
+          ],
+        ]),
+      ),
+    );
+  }
 }
 
 typedef _Destinations = ({List<String> vpn, List<String> direct});
@@ -243,9 +247,9 @@ class _ShieldState extends State<_Shield> {
 typedef _AppSelection = ({Set<String> apps, bool enabled});
 
 class _AppPicker extends StatefulWidget {
-  const _AppPicker(this.selected, {required this.enabled, required this.perApp});
+  const _AppPicker(this.selected, {required this.enabled});
   final Set<String> selected;
-  final bool enabled, perApp;
+  final bool enabled;
   @override
   State<_AppPicker> createState() => _AppPickerState();
 }
@@ -310,7 +314,7 @@ class _AppPickerState extends State<_AppPicker> {
       ..sort((a, b) => _name(a).toLowerCase().compareTo(_name(b).toLowerCase()));
     final checked = visible.where(selected.contains).length;
     return SettingsPage(
-      title: widget.perApp ? 'انتخاب برنامه‌ها' : 'تقسیم تونل',
+      title: 'تقسیم تونل',
       subtitle: 'انتخاب برنامه‌هایی که از تونل امن عبور کنند',
       notice: error,
       onSave: loading ? null : () {
@@ -322,14 +326,12 @@ class _AppPickerState extends State<_AppPicker> {
       },
       child: Padding(padding: const EdgeInsets.fromLTRB(18, 14, 18, 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (!widget.perApp) ...[
-            _Option(key: const ValueKey('split-enable'), soft: true, height: 53,
-              title: 'فعال‌سازی تقسیم تونل',
-              hint: enabled ? 'برنامه‌های انتخابی و ناشناس از تونل عبور می‌کنند' : 'غیرفعال',
-              hintColor: enabled ? const Color(0xff17a366) : null,
-              value: enabled, onTap: () => setState(() { enabled = !enabled; error = null; })),
-            const SizedBox(height: 10),
-          ],
+          _Option(key: const ValueKey('split-enable'), soft: true, height: 53,
+            title: 'فعال‌سازی تقسیم تونل',
+            hint: enabled ? 'برنامه‌های انتخابی و ناشناس از تونل عبور می‌کنند' : 'غیرفعال',
+            hintColor: enabled ? const Color(0xff17a366) : null,
+            value: enabled, onTap: () => setState(() { enabled = !enabled; error = null; })),
+          const SizedBox(height: 10),
           Expanded(child: ExcludeFocus(excluding: !enabled, child:
             IgnorePointer(ignoring: !enabled, child:
               AnimatedOpacity(opacity: enabled ? 1 : .4, duration: const Duration(milliseconds: 160),

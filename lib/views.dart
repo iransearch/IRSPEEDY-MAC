@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math';
 import 'package:flutter/material.dart';
 
 import 'account.dart';
@@ -115,6 +114,35 @@ class _Notice extends StatelessWidget {
     liveRegion: true, child: Padding(padding: const EdgeInsets.symmetric(vertical: 5),
       child: Text(text!, style: TextStyle(color: _colors(context).error, fontSize: 12),
           maxLines: 3, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center)));
+}
+
+class DashboardHeader extends StatelessWidget {
+  const DashboardHeader({super.key, required this.link, required this.busy,
+    required this.onLogout, required this.onRefresh, required this.onSettings});
+  final Connection link;
+  final bool busy;
+  final VoidCallback onLogout, onRefresh, onSettings;
+
+  @override
+  Widget build(BuildContext context) {
+    final idle = link.phase == Phase.idle;
+    final connected = link.phase == Phase.connected;
+    return WindowHeader(
+      actions: [
+        if (idle) ...[
+          IconButton(tooltip: 'خروج از حساب', onPressed: busy ? null : onLogout,
+              icon: const Icon(Icons.logout_rounded, size: 18)),
+          IconButton(tooltip: 'بررسی مجدد', onPressed: busy || !link.online ? null : onRefresh,
+              icon: const Icon(Icons.refresh_rounded, size: 20)),
+        ],
+      ],
+      settings: idle || connected ? IconButton(
+        key: const ValueKey('open-settings'), tooltip: 'تنظیمات اتصال',
+        onPressed: busy ? null : onSettings,
+        icon: Badge(isLabelVisible: Maintenance.updates.available != null,
+            child: const Icon(Icons.settings_outlined, size: 19))) : null,
+    );
+  }
 }
 
 class Dashboard extends StatefulWidget {
@@ -237,13 +265,13 @@ class _DashboardState extends State<Dashboard> {
 
   ServerPool? get _picked => _choices.where((p) => p.id == _selected).firstOrNull;
 
-  Future<void> _settings({bool applications = false, bool live = false}) async {
+  Future<void> _settings({bool live = false}) async {
     if (_loading || link.phase != (live ? Phase.connected : Phase.idle)) return;
     final saved = await Navigator.push<bool>(context, MaterialPageRoute(
       builder: (context) => NetworkSettings(
-        link: link, live: live, pickOnOpen: applications, mode: _mode,
+        link: link, live: live, mode: _mode,
         onMode: (mode) { if (mounted) setState(() => _mode = mode); },
-        onMaintenance: widget.onMaintenance, onPassword: widget.onPassword,
+        onMaintenance: widget.onMaintenance, onPassword: widget.onPassword, onRenew: widget.onRenew,
       )));
     if (saved == true && mounted && live && link.sharing != null) await showSharing(context, link);
   }
@@ -278,87 +306,15 @@ class _DashboardState extends State<Dashboard> {
     await link.start(_choices, _picked, _mode);
   }
 
-  Future<void> _account() => showDialog<void>(context: context, builder: (dialog) {
-    final account = widget.account;
-    return AlertDialog(
-      title: const Text('حساب کاربری'),
-      content: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(account.plan, maxLines: 1, overflow: TextOverflow.ellipsis),
-        Text(accountValidity(account)),
-        if (account.expiresAt case final date?) Text(jalaliTehran(date)),
-        if (widget.onRenew != null)
-          TextButton(onPressed: widget.onRenew, child: const Text('تمدید اشتراک')),
-        TextButton(onPressed: () {
-          Navigator.pop(dialog);
-          _usage();
-        }, child: const Text('مصرف برنامه‌ها')),
-        const AppearanceMenu(),
-      ]),
-      actions: [TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('بستن'))],
-    );
-  });
-
-  Widget _toolbar() {
-    final idle = link.phase == Phase.idle;
-    final connected = link.phase == Phase.connected;
-    return WindowHeader(
-      onBrandTap: _loading || !(idle || connected) ? null : _account,
-      brandTooltip: 'حساب کاربری',
-      actions: [
-        if (idle) ...[
-          IconButton(tooltip: 'خروج از حساب', onPressed: _loading ? null : _logout,
-              icon: const Icon(Icons.logout_rounded, size: 18)),
-          IconButton(tooltip: 'بررسی مجدد', onPressed: _loading || !link.online ? null : _refresh,
-              icon: const Icon(Icons.refresh_rounded, size: 20)),
-        ],
-      ],
-      settings: idle || connected ? IconButton(
-        key: const ValueKey('open-settings'), tooltip: 'تنظیمات اتصال',
-        onPressed: _loading ? null : () => _settings(live: connected),
-        icon: Badge(isLabelVisible: Maintenance.updates.available != null,
-            child: const Icon(Icons.settings_outlined, size: 19))) : null,
-    );
+  Future<void> _usage() async {
+    if (link.phase != Phase.connected) return;
+    try {
+      await control.invokeMethod<void>('toggleUsage');
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('آمار مصرف باز نشد. دوباره تلاش کنید.')));
+    }
   }
-
-  Future<void> _usage() => showDialog<void>(context: context, builder: (dialog) =>
-    AnimatedBuilder(animation: link, builder: (_, child) {
-      final rows = link.apps.totals.entries.toList()..sort((a,b) =>
-          (b.value.up + b.value.down).compareTo(a.value.up + a.value.down));
-      final maxBytes = rows.isEmpty ? 1 : max(1, rows.first.value.up + rows.first.value.down);
-      return AlertDialog(title: const Text('مصرف برنامه‌ها'),
-        content: SizedBox(width: 440, height: 320, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (link.phase == Phase.connected) ...[
-            Text('↓ ' + formatBytes(link.traffic.down) + '     ↑ ' + formatBytes(link.traffic.up),
-              textDirection: TextDirection.ltr, style: const TextStyle(fontWeight: _bold)),
-            const Divider(),
-          ],
-          const Text('از آخرین پاک‌سازی روی این مک', style: TextStyle(fontSize: 12)),
-          const SizedBox(height: 12),
-          Expanded(child: rows.isEmpty ? const Center(child: Text('هنوز مصرفی ثبت نشده است.'))
-            : ListView.builder(itemCount: rows.length, itemBuilder: (_, i) {
-              final row = rows[i];
-              final name = switch (row.key) {
-                '__other__' => 'سایر برنامه‌ها', '__shared__' => 'دستگاه‌های مشترک', _ => row.key,
-              };
-              return Padding(padding: const EdgeInsets.symmetric(vertical: 9), child: Column(children: [
-                Row(children: [
-                  Expanded(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis)),
-                  Text('↓ ' + formatBytes(row.value.down) + '     ↑ ' + formatBytes(row.value.up),
-                    textDirection: TextDirection.ltr, style: const TextStyle(fontSize: 12)),
-                ]),
-                const SizedBox(height: 6),
-                LinearProgressIndicator(value: (row.value.up + row.value.down) / maxBytes),
-              ]));
-            })),
-        ])),
-        actions: [
-          TextButton(onPressed: rows.isEmpty ? null : () async {
-            if (await confirm(dialog, 'پاک کردن آمار', 'آمار مصرف برنامه‌ها در این مک پاک شود؟', 'پاک کردن') &&
-                mounted) await link.resetUsage();
-          }, child: const Text('پاک‌سازی')),
-          TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('بستن')),
-        ]);
-    }));
 
   Future<void> _timeZone() async {
     final zone = link.exit.zone;
@@ -591,7 +547,8 @@ class _DashboardState extends State<Dashboard> {
       builder: (_, child) => Center(child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420),
         child: Column(children: [
-          _toolbar(),
+          DashboardHeader(link: link, busy: _loading, onLogout: _logout, onRefresh: _refresh,
+              onSettings: () => _settings(live: link.phase == Phase.connected)),
           Expanded(child: link.phase == Phase.idle ? _locations() : ConnectedView(
             link: link, account: widget.account, notice: widget.notice, busy: _loading,
             onTimeZone: _timeZone, onServices: _services, onUsage: _usage,

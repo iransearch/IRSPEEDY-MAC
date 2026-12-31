@@ -102,6 +102,7 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
+        desktop.hideUsage()
         sender.orderOut(nil)
         return false
     }
@@ -208,7 +209,7 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
         case "savePreferences":
             guard let text = call.arguments as? String, text.utf8.count < 512 * 1024,
                   let object = try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any],
-                  Set(object.keys).isSubset(of: ["apps", "split", "direct", "vpn", "shield", "smart", "gaming", "reconnect"])
+                  Set(object.keys).isSubset(of: ["apps", "split", "direct", "vpn", "shield", "smart", "gaming"])
             else { return result(false) }
             UserDefaults.standard.set(text, forKey: "routePreferences.v1")
             result(true)

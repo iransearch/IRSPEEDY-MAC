@@ -28,7 +28,38 @@ void main() {
     theme: ThemeData.dark(), home: child,
   );
 
-  testWidgets('shortcut opens picker, bulk operations preserve hidden choices and reject overflow', (tester) async {
+  Future<void> tapKey(WidgetTester tester, String key) async {
+    final target = find.byKey(ValueKey(key));
+    await tester.ensureVisible(target);
+    await tester.tap(target);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('method rows stay together on compact and tall windows', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(420, 700);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final link = Connection();
+    addTearDown(link.dispose);
+    await tester.pumpWidget(window(NetworkSettings(link: link)));
+    await tapKey(tester, 'settings-methods');
+    for (final height in [700.0, 610.0, 820.0]) {
+      tester.view.physicalSize = Size(420, height);
+      await tester.pumpAndSettle();
+      final rows = [
+        for (final key in ['mode-tunnel', 'mode-proxy', 'settings-dns', 'settings-split', 'settings-routes'])
+          tester.getRect(find.byKey(ValueKey(key))),
+      ];
+      for (var i = 1; i < rows.length; i++) {
+        expect(rows[i].top - rows[i - 1].bottom, closeTo(1, .01));
+      }
+      expect(rows.last.bottom, lessThan(tester.getTopLeft(find.byKey(const ValueKey('settings-save'))).dy));
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('split picker bulk operations preserve hidden choices and reject overflow', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(420, 610);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -40,9 +71,14 @@ void main() {
       if (call.method == 'applications') return paths;
       throw StateError(call.method);
     });
-    await tester.pumpWidget(window(NetworkSettings(link: link, pickOnOpen: true)));
+    await tester.pumpWidget(window(NetworkSettings(link: link)));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+    await tapKey(tester, 'settings-methods');
+    expect(find.text('پروکسی‌فایر'), findsNothing);
+    expect(find.text('اتصال مجدد خودکار'), findsNothing);
+    await tapKey(tester, 'settings-split');
+    await tapKey(tester, 'split-enable');
     expect(find.text('۱۲۹ مورد'), findsOneWidget);
     expect(find.text('Item0'), findsOneWidget);
     await tester.tap(find.text('انتخاب همه'));
@@ -60,7 +96,7 @@ void main() {
     expect(find.textContaining('۱ از ۱۲۸'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('settings-save')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('انتخاب برنامه‌ها  ·  ۱'), findsOneWidget);
+    expect(find.text('تقسیم تونل روشن است'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -86,13 +122,6 @@ void main() {
     expect(link.phase, Phase.connected);
     expect(tester.takeException(), isNull);
   });
-
-  Future<void> tapKey(WidgetTester tester, String key) async {
-    final target = find.byKey(ValueKey(key));
-    await tester.ensureVisible(target);
-    await tester.tap(target);
-    await tester.pumpAndSettle();
-  }
 
   testWidgets('Windows settings pages keep cancelled edits isolated and confirm compatible methods', (tester) async {
     tester.view.devicePixelRatio = 1;

@@ -173,6 +173,25 @@ func TestMeterOnLivePipe(t *testing.T) {
 	}
 }
 
+func TestAppTableIncludesTrackedDirectOnlyOnce(t *testing.T) {
+	m := new(meter)
+	meta := adapter.InboundContext{Inbound: "device", ProcessInfo: &adapter.ConnectionOwner{ProcessPaths: []string{"/Applications/Browser.app/Contents/MacOS/Browser"}}}
+	direct := meterOutbound{"direct", nil}
+	up, down := m.counters(meta, direct)
+	up[0].Add(1024)
+	down[0].Add(2048)
+	f := m.RoutedFlow(t.Context(), meta, nil, direct)
+	f.CountForward(1)
+	f.CountReverse(2)
+	meta.Inbound = "probe"
+	if a, b := m.counters(meta, direct); a != nil || b != nil || m.RoutedFlow(t.Context(), meta, nil, direct) != nil {
+		t.Fatal("probe tracked")
+	}
+	if m.report(0) != "STATS 0 0 0 0" || m.usage.frame() != `APPS {"Browser":[1025,2050]}` {
+		t.Fatal("incorrect direct traffic attribution")
+	}
+}
+
 type meterOutbound struct {
 	name string
 	adapter.Outbound

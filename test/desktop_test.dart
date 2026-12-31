@@ -20,7 +20,7 @@ void main() {
   // Create and close each session in the same zone as its timers and
   // ServerCatalog futures. Widget tests use a separate virtual clock.
   Future<void> withConnection(Future<void> Function() body) async {
-    link = Connection(interval: const Duration(seconds: 1), delays: const [2]);
+    link = Connection(interval: const Duration(seconds: 1));
     calls = [];
     messenger.setMockMethodCallHandler(control, (call) async {
       calls.add(call);
@@ -146,16 +146,18 @@ void main() {
     expect(jsonDecode(saved), {'Mail': [500, 1000]});
   });
 
-  clockTest('offline wait consumes no retry slots and disconnect cancels waiting', (tester) async {
+  clockTest('restored internet requires a manual connection', (tester) async {
     await link.start([de], de, Mode.tunnel);
     link.setOnline(false);
     await tester.pump();
     await tester.pump(const Duration(hours: 1));
-    expect(link.phase, Phase.reconnecting);
+    expect(link.phase, Phase.idle);
     expect(calls.where((c) => c.method == 'start'), hasLength(1));
     link.setOnline(true);
     await tester.pump();
     await tester.pump(const Duration(seconds: 2));
+    expect(link.phase, Phase.idle);
+    await link.start([de], de, Mode.tunnel);
     expect(link.phase, Phase.connected);
     link.setOnline(false);
     await link.stop();
@@ -185,7 +187,7 @@ void main() {
     expect(calls.where((c) => c.method == 'start'), hasLength(1));
   });
 
-  clockTest('manual stop while sleeping cancels reconnect and never restarts on wake', (tester) async {
+  clockTest('sleep does not restart a lost session on wake', (tester) async {
     link.setEnvironment('ENV ON 1');
     await link.start([de], de, Mode.tunnel);
     link.setEnvironment('ENV OFFLINE 2');
@@ -194,7 +196,7 @@ void main() {
     await tester.pump();
     link.setEnvironment('ENV SLEEP 3');
     await tester.pump(const Duration(minutes: 5));
-    expect(link.phase, Phase.reconnecting);
+    expect(link.phase, Phase.idle);
     await link.stop();
     link.setEnvironment('ENV ON 4');
     await tester.pump(const Duration(minutes: 1));

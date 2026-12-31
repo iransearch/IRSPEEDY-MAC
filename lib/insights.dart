@@ -34,15 +34,19 @@ class AppUsage {
     for (final item in totals.entries) item.key: [item.value.up, item.value.down]
   });
 
-  void read(String data, {bool restoring = false}) {
-    if (data.length > 262144) return;
+  bool read(String data, {bool restoring = false}) {
+    if (data.length > 262144) return false;
     final obj = jsonDecode(data);
-    if (obj is! Map || obj.length > 512) return;
+    if (obj is! Map || obj.length > 512) return false;
+    var complete = true;
     for (final item in obj.entries) {
       final name = item.key, pair = item.value;
       if (name is! String || name.isEmpty || utf8.encode(name).length > 256 ||
           RegExp(r'[/\\\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]').hasMatch(name) ||
-          pair is! List || pair.length != 2 || !pair.every((n) => n is int && n >= 0)) continue;
+          pair is! List || pair.length != 2 || !pair.every((n) => n is int && n >= 0)) {
+        complete = false;
+        continue;
+      }
       final Bytes value = (up: pair[0] as int, down: pair[1] as int);
       if (restoring) {
         totals[name] = value;
@@ -57,6 +61,7 @@ class AppUsage {
       totals[key] = (up: old.up + up, down: old.down + down);
       dirty = true;
     }
+    return complete;
   }
 }
 

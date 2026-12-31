@@ -8,6 +8,8 @@ if [[ -e macos ]]; then
 fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+cat native/TrafficHistory.swift ci/test_traffic_history.swift > "$work/usage-check.swift"
+MACOSX_DEPLOYMENT_TARGET=13.0 xcrun swift "$work/usage-check.swift"
 cat native/Peer.swift native/TunnelService.swift ci/test_tunnel_service.swift > "$work/service-check.swift"
 MACOSX_DEPLOYMENT_TARGET=13.0 xcrun swift "$work/service-check.swift"
 cat native/Peer.swift > "$work/proxy-check.swift"
@@ -43,7 +45,7 @@ printf '\n' >> "$runner/MainFlutterWindow.swift"
 cat native/Peer.swift >> "$runner/MainFlutterWindow.swift"
 printf '\n' >> "$runner/MainFlutterWindow.swift"
 cat native/Maintenance.swift >> "$runner/MainFlutterWindow.swift"
-for source in native/UpdateKit.swift native/Desktop.swift native/TunnelService.swift; do
+for source in native/UpdateKit.swift native/Desktop.swift native/TunnelService.swift native/TrafficHistory.swift native/TrafficDrawer.swift; do
     printf '\n' >> "$runner/MainFlutterWindow.swift"
     cat "$source" >> "$runner/MainFlutterWindow.swift"
 done

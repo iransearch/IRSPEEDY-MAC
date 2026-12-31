@@ -30,8 +30,8 @@ the macOS Keychain is opt-in. The account is rechecked every 30 minutes.
   no kill switch. Check scoped DNS, IPv6 and network transitions on real Macs.
 - System proxy covers applications that use the macOS proxy settings. It
   refuses to replace an active third-party proxy. A network change can end
-  the session. When enabled, automatic recovery retries after loss of a
-  previously established session. A manual stop or logout cancels retries.
+  the session. Only an explicit user action can start another session.
+  Pool recovery is limited to the currently running connection.
   The installed app uses the same approved background service for both
   modes. The proxy engine still runs as the signed-in user. Only a verified
   loopback listener owned by the app's signed child can be selected. The
@@ -47,7 +47,7 @@ the macOS Keychain is opt-in. The account is rechecked every 30 minutes.
 
 - The Flutter window opens at 420 × 700. Use the theme icon on the sign-in
   screen to switch between light and dark. Secondary-click it to follow macOS.
-  The IRSPEEDY wordmark opens subscription details and appearance after login.
+  After sign-in the settings menu offers renewal and appearance controls.
   Closing the window hides it. Reopen it from the Dock or menu bar. Quit or
   disconnect explicitly to end the connection.
 - The server list has separate VPN and RESIDENTIAL tabs. Choose a method
@@ -86,10 +86,18 @@ the macOS Keychain is opt-in. The account is rechecked every 30 minutes.
 - The access panel checks TLS handshakes with Google, YouTube, Instagram and
   Telegram through the same primary pool. It does not check login, media
   playback or messaging. Local traffic totals group identified apps by display
-  name and aggregate unknown owners. Only names and byte counts persist.
+  name and aggregate unknown owners. Only names, byte counts and the start
+  time of the counting period persist. Imported usage has no recorded start
+  time until the first reset.
+  The left drawer shows downloads, uploads and totals since the last reset,
+  including direct routes observed by the core. Internal probes are excluded.
+  The VPN session meter remains separate. Click a heading to sort, the reset
+  arrow to confirm clearing, or press Escape to dismiss. Statistics are saved
+  locally every ten seconds and at teardown. Counters opened in a previous
+  release keep their totals, which excluded tracked direct traffic.
 - Login can retry resolution using HTTPS DNS on a pre-send failure. Redirects
   and ambiguous writes never trigger a second credential submission. Renewal
-  uses a validated shop link from account settings.
+  uses a validated shop link from the settings menu.
 
 ## Connection settings
 
@@ -99,8 +107,7 @@ the macOS Keychain is opt-in. The account is rechecked every 30 minutes.
   Moving an app requires reselecting it. Game mode turns off app selection
   and connects ordinary traffic directly. Review both modes before enabling.
 - Protected destinations and the separate Smart IP pool take precedence over
-  regular split rules. In dedicated Applications mode, known unselected
-  processes bypass these destination rules. An enabled Smart IP list without usable members rejects its
+  split rules. An enabled Smart IP list without usable members rejects its
   matched domains. Explicit direct destinations are inactive in app mode.
   Eight Shield categories use embedded, version-pinned data. Rules cannot
   identify every encrypted name or separate services behind a shared IP.

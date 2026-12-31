@@ -19,8 +19,9 @@ import (
 	N "github.com/sagernet/sing/common/network"
 )
 
-// Count payload at the inbound boundary. Exclude health checks and explicit
-// bypass traffic. Only sanitized application totals are retained in memory.
+// Count payload at the inbound boundary. Direct routes tracked by the core
+// count only in the per-application table, never in the tunnel meter.
+// Exclude internal probes and keep only sanitized labels.
 type meter struct {
 	upload, download, hotspotFlows atomic.Int64
 	hotspot                        lanLease
@@ -49,27 +50,42 @@ func (m *meter) observe(meta adapter.InboundContext, out adapter.Outbound) bool 
 	return true
 }
 
-func (m *meter) RoutedConnection(_ context.Context, conn net.Conn, meta adapter.InboundContext, _ adapter.Rule, out adapter.Outbound) net.Conn {
-	if !m.observe(meta, out) {
-		return conn
+func (m *meter) counters(meta adapter.InboundContext, out adapter.Outbound) (up, down []*atomic.Int64) {
+	if out == nil || meta.Inbound == "probe" {
+		return nil, nil
 	}
 	app := m.application(meta)
-	return counter.NewInt64CounterConn(conn, []*atomic.Int64{&m.upload, &app.upload}, []*atomic.Int64{&m.download, &app.download})
+	if !m.observe(meta, out) {
+		return []*atomic.Int64{&app.upload}, []*atomic.Int64{&app.download}
+	}
+	return []*atomic.Int64{&m.upload, &app.upload}, []*atomic.Int64{&m.download, &app.download}
+}
+
+func (m *meter) RoutedConnection(_ context.Context, conn net.Conn, meta adapter.InboundContext, _ adapter.Rule, out adapter.Outbound) net.Conn {
+	up, down := m.counters(meta, out)
+	if up == nil {
+		return conn
+	}
+	return counter.NewInt64CounterConn(conn, up, down)
 }
 
 func (m *meter) RoutedPacketConnection(_ context.Context, conn N.PacketConn, meta adapter.InboundContext, _ adapter.Rule, out adapter.Outbound) N.PacketConn {
-	if !m.observe(meta, out) {
+	up, down := m.counters(meta, out)
+	if up == nil {
 		return conn
 	}
-	app := m.application(meta)
-	return counter.NewInt64CounterPacketConn(conn, []*atomic.Int64{&m.upload, &app.upload}, nil, []*atomic.Int64{&m.download, &app.download}, nil)
+	return counter.NewInt64CounterPacketConn(conn, up, nil, down, nil)
 }
 
 func (m *meter) RoutedFlow(_ context.Context, meta adapter.InboundContext, _ adapter.Rule, out adapter.Outbound) tun.FlowTracker {
-	if !m.observe(meta, out) {
+	if out == nil || meta.Inbound == "probe" {
 		return nil
 	}
-	flow := &meteredFlow{total: m, app: m.application(meta)}
+	flow := &meteredFlow{app: m.application(meta)}
+	if !m.observe(meta, out) {
+		return flow
+	}
+	flow.total = m
 	// Flow outbounds (including WireGuard) bypass the selector's stream wrapper.
 	for _, hop := range meta.OutboundChain {
 		if main, ok := hop.(*group.AutoSelector); ok && main.Tag() == "pool" {
@@ -87,12 +103,19 @@ type meteredFlow struct {
 }
 
 func (m *meteredFlow) AttachFlow(tun.FlowHandle) {}
-func (m *meteredFlow) CountForward(n int)        { m.total.upload.Add(int64(n)); m.app.upload.Add(int64(n)) }
+func (m *meteredFlow) CountForward(n int) {
+	if m.total != nil {
+		m.total.upload.Add(int64(n))
+	}
+	m.app.upload.Add(int64(n))
+}
 func (m *meteredFlow) CountReverse(n int) {
 	if n > 0 && m.main != nil {
 		m.main.ObserveMainReply()
 	}
-	m.total.download.Add(int64(n))
+	if m.total != nil {
+		m.total.download.Add(int64(n))
+	}
 	m.app.download.Add(int64(n))
 }
 func (m *meteredFlow) FlowEstablished()              {}
@@ -113,7 +136,8 @@ func physicalName() string {
 }
 
 func (m *meter) monitor(ctx context.Context, state activePolicy, commands <-chan string, probe *url.URL, share *shareController, p *poolSession) error {
-	ticker := time.NewTicker(2 * time.Second)
+	ticker := time.NewTicker(time.Second)
+	var usageOnly bool
 	defer ticker.Stop()
 	defer group.SetScreenOff(false)
 	responses := make(chan probeReply, 2)
@@ -207,6 +231,13 @@ func (m *meter) monitor(ctx context.Context, state activePolicy, commands <-chan
 				return err
 			}
 		case now := <-ticker.C:
+			usageOnly = !usageOnly
+			if usageOnly {
+				if !env.paused() && env.mode != "OFF" {
+					fmt.Fprintln(protocolOutput, m.usage.frame())
+				}
+				continue
+			}
 			if (retiredDone != nil && now.After(retirementDeadline)) || (cancel != nil && now.After(reviewDeadline)) {
 				return failed
 			}

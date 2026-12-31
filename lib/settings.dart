@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show PlatformException;
 
+import 'appearance.dart';
 import 'catalog.dart';
 import 'connection.dart';
 import 'policy.dart';
@@ -27,14 +28,14 @@ String formatBytes(int count) {
 
 class NetworkSettings extends StatefulWidget {
   const NetworkSettings({
-    super.key, required this.link, this.live = false, this.pickOnOpen = false,
-    this.mode, this.onMode, this.onPassword, this.onMaintenance,
+    super.key, required this.link, this.live = false,
+    this.mode, this.onMode, this.onPassword, this.onMaintenance, this.onRenew,
   });
   final Connection link;
-  final bool live, pickOnOpen;
+  final bool live;
   final Mode? mode;
   final ValueChanged<Mode>? onMode;
-  final VoidCallback? onPassword, onMaintenance;
+  final VoidCallback? onPassword, onMaintenance, onRenew;
   @override
   State<NetworkSettings> createState() => _NetworkSettingsState();
 }
@@ -50,11 +51,6 @@ class _NetworkSettingsState extends State<NetworkSettings> {
   void initState() {
     super.initState();
     if (widget.live) link.addListener(_liveChanged);
-    if (widget.pickOnOpen && !widget.live) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _methods(pickOnOpen: true);
-      });
-    }
   }
 
   void _liveChanged() {
@@ -79,7 +75,7 @@ class _NetworkSettingsState extends State<NetworkSettings> {
     await link.configure(RoutePreferences(
       apps: current.apps, split: current.split, gaming: current.gaming,
       direct: current.direct, vpn: current.vpn, shield: shield ?? current.shield,
-      smart: smart, reconnect: current.reconnect,
+      smart: smart,
     ), next);
     if (!mounted) return;
     setState(() { mode = nextMode; notice = null; });
@@ -99,9 +95,9 @@ class _NetworkSettingsState extends State<NetworkSettings> {
     }
   }
 
-  Future<void> _methods({bool pickOnOpen = false}) async {
+  Future<void> _methods() async {
     await Navigator.push<void>(context, MaterialPageRoute(builder: (_) => _Methods(
-      initial: link.preferences, mode: mode, pickOnOpen: pickOnOpen,
+      initial: link.preferences, mode: mode,
       hotspot: link.sharing?.hotspot == true,
       onSave: (prefs, selected) => _commit(methods: prefs, selected: selected),
     )));
@@ -126,10 +122,8 @@ class _NetworkSettingsState extends State<NetworkSettings> {
     final shareAvailable = !locked || link.phase == Phase.connected;
     return SettingsPage(
       title: 'تنظیمات سرویس', subtitle: 'شخصی‌سازی رفتار اتصال',
-      action: !locked && widget.onMaintenance != null
-          ? IconButton(key: const ValueKey('settings-maintenance'),
-            tooltip: 'نگهداری و به‌روزرسانی', onPressed: busy ? null : widget.onMaintenance,
-            icon: Icon(Icons.more_horiz, color: settingsMuted(context))) : null,
+      action: busy ? null : SettingsMenu(
+        onMaintenance: locked ? null : widget.onMaintenance, onRenew: widget.onRenew),
       busy: busy, onSave: locked ? null : _save,
       notice: !shareAvailable ? 'اتصال متوقف شده است.' : notice,
       child: _CardList(gap: 12, children: [
@@ -185,7 +179,7 @@ class _CardList extends StatelessWidget {
 class _Option extends StatelessWidget {
   const _Option({super.key, required this.title, required this.hint, required this.onTap,
     this.icon, this.accent, this.value, this.large = false, this.hintColor,
-    this.status, this.ltr = false, this.soft = false, this.height});
+    this.status, this.ltr = false, this.soft = false, this.height, this.grouped = false});
 
   final String title, hint;
   final String? status;
@@ -194,24 +188,24 @@ class _Option extends StatelessWidget {
   final IconData? icon;
   final double? height;
   final bool? value;
-  final bool large, ltr, soft;
+  final bool large, ltr, soft, grouped;
 
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final tint = accent ?? Theme.of(context).colorScheme.primary;
-    final radius = BorderRadius.circular(large ? 18 : 15);
+    final radius = grouped ? BorderRadius.zero : BorderRadius.circular(large ? 18 : 15);
     final softFill = dark ? const Color(0xff222d40) : const Color(0xfff5f7fb);
     return Semantics(toggled: value, enabled: onTap != null, button: value == null,
       child: Opacity(opacity: onTap == null ? .45 : 1, child: Container(
         decoration: BoxDecoration(
           borderRadius: radius,
-          boxShadow: soft ? null : const [BoxShadow(color: Color(0x08141b33), blurRadius: 4, offset: Offset(0, 2))],
+          boxShadow: soft || grouped ? null : const [BoxShadow(color: Color(0x08141b33), blurRadius: 4, offset: Offset(0, 2))],
         ),
         child: Material(
           color: soft ? softFill : Theme.of(context).colorScheme.surface,
           shape: RoundedRectangleBorder(borderRadius: radius,
-            side: soft ? BorderSide.none : BorderSide(color: dark ? const Color(0xff354156) : const Color(0xffeceef3))),
+            side: soft || grouped ? BorderSide.none : BorderSide(color: dark ? const Color(0xff354156) : const Color(0xffeceef3))),
           clipBehavior: Clip.antiAlias,
           child: InkWell(onTap: onTap, child: Container(
             constraints: BoxConstraints(minHeight: height ?? (large ? 72 : 60)),

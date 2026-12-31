@@ -9,22 +9,37 @@ Future<void> _setAppearance(ThemeMode mode) async {
   try { await control.invokeMethod<bool>('appearance', mode.name); } catch (_) {}
 }
 
-List<PopupMenuEntry<ThemeMode>> _appearanceOptions() => [
-  for (final (mode, title) in const [
-    (ThemeMode.system, 'هماهنگ با مک'), (ThemeMode.light, 'روشن'), (ThemeMode.dark, 'تیره')
-  ]) CheckedPopupMenuItem(value: mode, checked: appearance.value == mode, child: Text(title)),
+const _themes = [
+  (ThemeMode.system, 'هماهنگ با مک'), (ThemeMode.light, 'روشن'), (ThemeMode.dark, 'تیره'),
 ];
 
-class AppearanceMenu extends StatelessWidget {
-  const AppearanceMenu({super.key});
+List<PopupMenuEntry<ThemeMode>> _appearanceOptions() => [
+  for (final (mode, title) in _themes)
+    CheckedPopupMenuItem(value: mode, checked: appearance.value == mode, child: Text(title)),
+];
+
+class SettingsMenu extends StatelessWidget {
+  const SettingsMenu({super.key, this.onMaintenance, this.onRenew});
+  final VoidCallback? onMaintenance, onRenew;
+
   @override
-  Widget build(BuildContext context) => PopupMenuButton<ThemeMode>(
-    tooltip: 'ظاهر برنامه',
-    initialValue: appearance.value,
-    icon: const Icon(Icons.contrast_rounded, size: 20),
-    onSelected: _setAppearance,
-    itemBuilder: (_) => _appearanceOptions(),
-  );
+  Widget build(BuildContext context) => MenuAnchor(
+    builder: (_, menu, child) => IconButton(
+      key: const ValueKey('settings-more'), tooltip: 'گزینه‌های بیشتر',
+      onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+      icon: const Icon(Icons.more_horiz)),
+    menuChildren: [
+      if (onMaintenance != null)
+        MenuItemButton(key: const ValueKey('settings-maintenance'), onPressed: onMaintenance,
+          child: const Text('نگهداری و به‌روزرسانی')),
+      if (onRenew != null) MenuItemButton(onPressed: onRenew, child: const Text('تمدید اشتراک')),
+      SubmenuButton(menuChildren: [
+        for (final (mode, title) in _themes)
+          MenuItemButton(onPressed: () => _setAppearance(mode),
+            leadingIcon: Icon(appearance.value == mode ? Icons.check : null, size: 16),
+            child: Text(title)),
+      ], child: const Text('ظاهر برنامه')),
+    ]);
 }
 
 class _AppearanceToggle extends StatelessWidget {
@@ -75,11 +90,9 @@ class WindowDragRegion extends StatelessWidget {
 
 class WindowHeader extends StatelessWidget {
   const WindowHeader({super.key, this.actions = const [], this.settings,
-    this.onBrandTap, this.brandTooltip, this.login = false, this.showVersion = true});
+    this.login = false, this.showVersion = true});
   final List<Widget> actions;
   final Widget? settings;
-  final VoidCallback? onBrandTap;
-  final String? brandTooltip;
   final bool login, showVersion;
 
   @override
@@ -110,9 +123,7 @@ class WindowHeader extends StatelessWidget {
               for (final action in actions) Padding(padding: const EdgeInsets.only(left: 10), child: action),
             ])),
             Expanded(child: Center(child: FittedBox(fit: BoxFit.scaleDown,
-              child: onBrandTap == null ? brand : Tooltip(message: brandTooltip ?? 'حساب کاربری',
-                child: InkWell(onTap: onBrandTap, borderRadius: BorderRadius.circular(8),
-                  child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: brand)))))),
+              child: brand))),
             SizedBox(width: 125, child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
               if (settings != null) ...[
                 settings!,
