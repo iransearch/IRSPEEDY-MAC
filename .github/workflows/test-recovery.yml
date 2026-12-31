@@ -1,4 +1,4 @@
-name: Verify isolated utun and TCP/UDP continuity
+name: Repeated main pool teardown under the race detector
 on:
   push:
     branches: ['checks/mac-pool-1211']
@@ -12,12 +12,12 @@ jobs:
       github.actor == 'iransearch' &&
       github.actor_id == '123422113' &&
       github.triggering_actor == 'iransearch' &&
-      github.event.before == 'dffa45b3cb8ba14bc5dbd290a8b330579e1432b5' &&
+      github.event.before == '47566d8c02e2b25ff23596aefca74bcc988b702d' &&
       github.run_attempt == '1'
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-15-intel]
+        os: [macos-15]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -28,14 +28,12 @@ jobs:
         with:
           go-version: '1.27.5'
           cache: false
-      - name: Isolated utun with no system route or DNS changes
+      - name: Pinned selector and ThroneCore native race tests
         run: |
           uname -m
           go version
           sed '/^go test /,$d' core/build.sh > core/check.sh
           cat >> core/check.sh <<'SCRIPT'
-
-          go test -c -o "$work/tunnel.test" -modfile="$work/pool.mod" -mod=readonly -tags "$tags" -ldflags "$flags" ./cmd/irspeedy
-          sudo -n "$work/tunnel.test" -test.v -test.run '^TestIsolatedTunnelOwnership$' -test.timeout=45s
+          go test -count=1 -race -v -modfile="$work/pool.mod" -mod=readonly -tags "$tags" -ldflags "$flags" -run '^TestSoakPoolRetirement$' ./cmd/irspeedy
           SCRIPT
           bash core/check.sh "$RUNNER_TEMP/fixture"
