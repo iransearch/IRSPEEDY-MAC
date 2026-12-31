@@ -95,6 +95,20 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Persian and Latin names align with the app column heading', (tester) async {
+    await tester.pumpWidget(window(TrafficPanel(
+      totals: const {'curl': (up: 1, down: 8), 'مرورگر': (up: 3, down: 8)},
+      status: 'ثبت مصرف فعال است', onReset: () async => true,
+    )));
+    final center = tester.getCenter(find.byKey(const ValueKey('sort-name'))).dx;
+    for (final name in ['curl', 'مرورگر']) {
+      final label = find.text(name);
+      expect(tester.widget<Text>(label).textAlign, TextAlign.center);
+      expect(tester.getCenter(label).dx, closeTo(center, .01));
+    }
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('sort numeric columns by bytes, keep sorting across updates and confirm reset inline', (tester) async {
     var calls = 0;
     Widget table({int offset = 0}) => window(TrafficPanel(

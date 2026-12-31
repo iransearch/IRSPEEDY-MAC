@@ -272,7 +272,7 @@ class _TrafficPanelState extends State<TrafficPanel> {
                 ])))
             : Padding(padding: const EdgeInsets.symmetric(horizontal: 3),
                 child: column == _Column.name
-                  ? Tooltip(message: title, child: Text(title, textAlign: TextAlign.left,
+                  ? Tooltip(message: title, child: Text(title, textAlign: TextAlign.center,
                       maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11)))
                   : FittedBox(fit: BoxFit.scaleDown, child: Text(trafficAmount(column.amount(row.value)),
                       maxLines: 1, textDirection: TextDirection.ltr, style: const TextStyle(fontSize: 12))))),

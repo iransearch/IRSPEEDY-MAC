@@ -35,6 +35,30 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('method rows stay together on compact and tall windows', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(420, 700);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final link = Connection();
+    addTearDown(link.dispose);
+    await tester.pumpWidget(window(NetworkSettings(link: link)));
+    await tapKey(tester, 'settings-methods');
+    for (final height in [700.0, 610.0, 820.0]) {
+      tester.view.physicalSize = Size(420, height);
+      await tester.pumpAndSettle();
+      final rows = [
+        for (final key in ['mode-tunnel', 'mode-proxy', 'settings-dns', 'settings-split', 'settings-routes'])
+          tester.getRect(find.byKey(ValueKey(key))),
+      ];
+      for (var i = 1; i < rows.length; i++) {
+        expect(rows[i].top - rows[i - 1].bottom, closeTo(1, .01));
+      }
+      expect(rows.last.bottom, lessThan(tester.getTopLeft(find.byKey(const ValueKey('settings-save'))).dy));
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('split picker bulk operations preserve hidden choices and reject overflow', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(420, 610);

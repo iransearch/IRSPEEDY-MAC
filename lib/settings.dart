@@ -179,7 +179,7 @@ class _CardList extends StatelessWidget {
 class _Option extends StatelessWidget {
   const _Option({super.key, required this.title, required this.hint, required this.onTap,
     this.icon, this.accent, this.value, this.large = false, this.hintColor,
-    this.status, this.ltr = false, this.soft = false, this.height});
+    this.status, this.ltr = false, this.soft = false, this.height, this.grouped = false});
 
   final String title, hint;
   final String? status;
@@ -188,24 +188,24 @@ class _Option extends StatelessWidget {
   final IconData? icon;
   final double? height;
   final bool? value;
-  final bool large, ltr, soft;
+  final bool large, ltr, soft, grouped;
 
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final tint = accent ?? Theme.of(context).colorScheme.primary;
-    final radius = BorderRadius.circular(large ? 18 : 15);
+    final radius = grouped ? BorderRadius.zero : BorderRadius.circular(large ? 18 : 15);
     final softFill = dark ? const Color(0xff222d40) : const Color(0xfff5f7fb);
     return Semantics(toggled: value, enabled: onTap != null, button: value == null,
       child: Opacity(opacity: onTap == null ? .45 : 1, child: Container(
         decoration: BoxDecoration(
           borderRadius: radius,
-          boxShadow: soft ? null : const [BoxShadow(color: Color(0x08141b33), blurRadius: 4, offset: Offset(0, 2))],
+          boxShadow: soft || grouped ? null : const [BoxShadow(color: Color(0x08141b33), blurRadius: 4, offset: Offset(0, 2))],
         ),
         child: Material(
           color: soft ? softFill : Theme.of(context).colorScheme.surface,
           shape: RoundedRectangleBorder(borderRadius: radius,
-            side: soft ? BorderSide.none : BorderSide(color: dark ? const Color(0xff354156) : const Color(0xffeceef3))),
+            side: soft || grouped ? BorderSide.none : BorderSide(color: dark ? const Color(0xff354156) : const Color(0xffeceef3))),
           clipBehavior: Clip.antiAlias,
           child: InkWell(onTap: onTap, child: Container(
             constraints: BoxConstraints(minHeight: height ?? (large ? 72 : 60)),
