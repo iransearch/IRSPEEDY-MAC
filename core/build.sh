@@ -25,7 +25,7 @@ else
     cp "$work/Throne/core/go.mod" "$work/Throne/core/go.sum" "$sourceDir/upstream/core/"
     cp -R "$work/Throne/core/internal/"{boxmain,distro,xray,xraydns,netmon} "$sourceDir/upstream/core/internal/"
 fi
-cp "$here/"*.go "$here/proxy.m" "$here/build.sh" "$here/adapt_pool.py" "$here/NOTICE.txt" "$sourceDir/core/"
+cp "$here/"*.go "$here/"*.go.in "$here/proxy.m" "$here/build.sh" "$here/adapt_pool.py" "$here/NOTICE.txt" "$sourceDir/core/"
 cp "$sourceDir/upstream/LICENSE" "$resources/Throne-GPL-3.txt"
 cp "$here/NOTICE.txt" "$resources/Throne-NOTICE.txt"
 # Build-time, integrity-pinned data only. Keep the exact same inputs in the

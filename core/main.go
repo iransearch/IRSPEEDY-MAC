@@ -21,9 +21,7 @@ import (
 	"ThroneCore/internal/boxmain"
 	_ "ThroneCore/internal/distro/all"
 	"ThroneCore/internal/netmon"
-	"ThroneCore/internal/xray"
 	"github.com/sagernet/sing-box/adapter"
-	"github.com/sagernet/sing/common/control"
 	"github.com/sagernet/sing/service"
 )
 
@@ -65,6 +63,10 @@ func routePool(tag string, members []string, target string) object {
 	if len(members) == 1 {
 		return object{"type": "selector", "tag": tag, "outbounds": members}
 	}
+	return autoPool(tag, members, target)
+}
+
+func autoPool(tag string, members []string, target string) object {
 	// Input order is the prior produced by the catalog. Keep a healthy
 	// route for new flows. Fail over on dial errors or measured degradation,
 	// without breaking existing downloads or favoring any protocol.
@@ -151,63 +153,51 @@ func serve(profiles []object, target string, check, tun bool, stop <-chan struct
 	if err != nil {
 		return err
 	}
-	var in, out, rules, endpoints, nodes []object
 	var ai []object
 	if policy.Smart {
 		ai = parseProfiles(policy.AI)
 	}
-	var members, smartMembers []string
+
 	allWireGuard := true
-	for i, profile := range append(profiles, ai...) {
-		if i < len(profiles) && profile["type"] != "wireguard" {
+	for _, profile := range profiles {
+		if profile["type"] != "wireguard" {
 			allWireGuard = false
 		}
-		tag := fmt.Sprintf("member-%d", i)
-		profile["tag"] = tag
-		switch profile["type"] {
-		case "wireguard":
-			endpoints = append(endpoints, profile)
-		case "shadowsocks", "tuic", "anytls", "hysteria2", "ssh":
-			nodes = append(nodes, profile)
-		case "xray":
-			delete(profile, "type")
-			protocol, _ := profile["protocol"].(string)
-			if protocol != "vmess" && protocol != "vless" && protocol != "trojan" && !(check && protocol == "freedom") {
-				return failed
-			}
-			n, err := ports.allocate()
-			if err != nil {
+	}
+	live := policy.session && !check
+	var pools *poolSession
+	var batch transportBatch
+	defer batch.close()
+	var outbounds []object
+	if live {
+		netmon.Start()
+		if tun {
+			if err := waitForNetwork(stop, func() bool { return netmon.DefaultInterface() != nil }); err != nil {
 				return err
 			}
-			user, pass := rand.Text(), rand.Text()
-			gate := "gate-" + tag
-			in = append(in, object{
-				"tag": gate, "listen": loopback, "port": n, "protocol": "socks",
-				"settings": object{"auth": "password", "udp": true, "ip": loopback,
-					"accounts": []object{{"user": user, "pass": pass}}},
-			})
-			out = append(out, profile)
-			rules = append(rules, object{"type": "field", "inboundTag": []string{gate}, "outboundTag": tag})
-			nodes = append(nodes, object{"type": "socks", "tag": tag, "server": loopback,
-				"server_port": n, "version": "5", "username": user, "password": pass})
-		default:
-			return failed
 		}
-		if i < len(profiles) {
-			members = append(members, tag)
-		} else {
-			smartMembers = append(smartMembers, tag)
+		pools, err = newPoolSession(profiles, target, tun)
+		if err != nil {
+			return err
 		}
-	}
-
-	outbounds := []object{routePool("pool", members, target)}
-	if len(smartMembers) > 0 {
-		outbounds = append(outbounds, routePool("ai-pool", smartMembers, target))
+		defer pools.close()
+		outbounds = []object{{"type": "irspeedy-main", "tag": "pool"}}
+		if err := batch.prepare(&ports, ai, "smart-", false); err != nil {
+			return err
+		}
+		if len(ai) > 0 {
+			outbounds = append(outbounds, routePool("ai-pool", batch.tags, target))
+		}
+	} else {
+		if err := batch.prepare(&ports, profiles, "member-", check); err != nil {
+			return err
+		}
+		outbounds = []object{routePool("pool", batch.tags, target)}
 	}
 	config := object{
 		"log":       object{"disabled": true},
 		"inbounds":  []object{{"type": "mixed", "listen": loopback, "listen_port": port, "tag": "local"}},
-		"outbounds": append(outbounds, nodes...),
+		"outbounds": append(outbounds, batch.nodes...),
 		"dns":       object{"servers": []object{{"type": "local", "tag": "dns-direct"}}},
 		"route":     object{"final": "pool", "default_domain_resolver": "dns-direct"},
 	}
@@ -217,10 +207,7 @@ func serve(profiles []object, target string, check, tun bool, stop <-chan struct
 	name, pass := rand.Text(), rand.Text()
 	auth := url.UserPassword(name, pass)
 	if tun {
-		netmon.Start()
-		if err := waitForNetwork(stop, func() bool { return netmon.DefaultInterface() != nil }); err != nil {
-			return err
-		}
+
 		configureTUN(config)
 	} else {
 		probePort, err = ports.allocate()
@@ -229,60 +216,37 @@ func serve(profiles []object, target string, check, tun bool, stop <-chan struct
 		}
 	}
 	addProbe(config, probePort, name, pass)
-	state, err := policy.compile(config, tun, len(smartMembers) > 0, allWireGuard)
+	state, err := policy.compile(config, tun, len(ai) > 0, allWireGuard)
 	if err != nil {
 		return err
 	}
-	if len(endpoints) > 0 {
-		config["endpoints"] = endpoints
+	if len(batch.endpoints) > 0 {
+		config["endpoints"] = batch.endpoints
 	}
 	data, err := json.Marshal(config)
 	if err != nil {
 		return err
 	}
 	ports.release()
-	var stack xray.Stack
-	if len(out) > 0 {
-		sidecar, err := json.Marshal(object{
-			"log": object{"loglevel": "none"}, "inbounds": in, "outbounds": out,
-			"routing": object{"rules": rules},
-		})
-		if err != nil {
-			return err
-		}
-		options := xray.StackOptions{NeedXray: true, Config: string(sidecar)}
-		if tun {
-			options.DNSStrategy = "ForceIP"
-			options.Egress = func() (string, uint32) {
-				if iface := netmon.DefaultInterface(); iface != nil {
-					return iface.Name, 0
-				}
-				return "", 0
-			}
-			netmon.Monitor().RegisterCallback(func(iface *control.Interface, _ int) {
-				name := ""
-				if iface != nil {
-					name = iface.Name
-				}
-				for _, instance := range stack.Instances() {
-					instance.SetEgress(name, 0)
-				}
-			})
-		}
-		if err := stack.Start(options); err != nil {
-			return err
-		}
-		defer stack.Close()
+
+	if err := batch.start(tun); err != nil {
+		return err
 	}
 	usage := &meter{hotspot: state.hotspot}
 	engine, cancel, err := boxmain.Create(data, func(ctx context.Context) {
-		stack.PublishBoxContext(ctx)
+		batch.stack.PublishBoxContext(ctx)
+		if live {
+			pools.attach(ctx)
+		}
 		service.FromContext[adapter.Router](ctx).AppendTracker(usage)
 	}, state.shield.install)
 	if err != nil {
 		return err
 	}
 	defer engine.CloseWithTimeout(cancel, 2*time.Second, func(...any) {}, false)
+	if live && pools.bridge == nil {
+		return failed
+	}
 	sharing := &shareController{engine: engine}
 	defer sharing.stop()
 
@@ -337,7 +301,7 @@ func serve(profiles []object, target string, check, tun bool, stop <-chan struct
 			}
 			return nil
 		}
-		return usage.monitor(client, targets, state, stop, commands, proxy, sharing)
+		return usage.monitor(ctx, state, commands, proxy, sharing, pools)
 	}
 	return errNoLatency
 }

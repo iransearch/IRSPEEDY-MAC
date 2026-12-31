@@ -6,13 +6,15 @@ import (
 	"encoding/json"
 	"fmt"
 	"net"
-	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
+	"ThroneCore/internal/netmon"
 	"github.com/sagernet/sing-box/adapter"
+	"github.com/sagernet/sing-box/protocol/group"
 	"github.com/sagernet/sing-tun"
 	counter "github.com/sagernet/sing/common/bufio"
 	N "github.com/sagernet/sing/common/network"
@@ -68,10 +70,19 @@ func (m *meter) RoutedFlow(_ context.Context, meta adapter.InboundContext, _ ada
 	if !m.observe(meta, out) {
 		return nil
 	}
-	return &meteredFlow{m, m.application(meta)}
+	flow := &meteredFlow{total: m, app: m.application(meta)}
+	// Flow outbounds (including WireGuard) bypass the selector's stream wrapper.
+	for _, hop := range meta.OutboundChain {
+		if main, ok := hop.(*group.AutoSelector); ok && main.Tag() == "pool" {
+			flow.main = main
+			break
+		}
+	}
+	return flow
 }
 
 type meteredFlow struct {
+	main  *group.AutoSelector
 	total *meter
 	app   *usagePair
 }
@@ -79,6 +90,9 @@ type meteredFlow struct {
 func (m *meteredFlow) AttachFlow(tun.FlowHandle) {}
 func (m *meteredFlow) CountForward(n int)        { m.total.upload.Add(int64(n)); m.app.upload.Add(int64(n)) }
 func (m *meteredFlow) CountReverse(n int) {
+	if n > 0 && m.main != nil {
+		m.main.ObserveMainReply()
+	}
 	m.total.download.Add(int64(n))
 	m.app.download.Add(int64(n))
 }
@@ -89,26 +103,63 @@ func (m *meter) report(failures int) string {
 	return fmt.Sprintf("STATS %d %d %d %d", m.upload.Load(), m.download.Load(), failures, m.hotspotFlows.Load())
 }
 
-// Probe the authenticated primary pool, never the default OS path. Allow
-// traffic to continue during transient failures, then exit so the owner can
-// restore settings before rebuilding the pool. Closing stdin always wins.
-func (m *meter) monitor(client *http.Client, targets []string, state activePolicy, stop <-chan struct{}, commands <-chan string, probe *url.URL, share *shareController) error {
+// The same heartbeat protects proxy ownership, sharing and app statistics.
+// Pool observation only reads memory. One cancellable worker owns any network
+// review and stages new transports without blocking commands or the heartbeat.
+func physicalName() string {
+	if iface := netmon.DefaultInterface(); iface != nil {
+		return iface.Name
+	}
+	return ""
+}
+
+func (m *meter) monitor(ctx context.Context, state activePolicy, commands <-chan string, probe *url.URL, share *shareController, p *poolSession) error {
 	ticker := time.NewTicker(2 * time.Second)
 	defer ticker.Stop()
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	replies := make(chan bool, 1)
+	defer group.SetScreenOff(false)
 	responses := make(chan probeReply, 2)
 	active := make(map[string]bool)
+	var clock recoveryClock
+	env := environment{mode: "ON"}
+	var next time.Time
+	var job *review
+	var jobCtx context.Context
+	var cancel context.CancelFunc
+	results := make(chan reviewResult, 1)
+	var retiring sync.WaitGroup
+	defer func() {
+		if cancel != nil {
+			cancel()
+			if r := <-results; r.candidate != nil {
+				r.candidate.close()
+			}
+		}
+		retiring.Wait()
+	}()
 	failures := 0
-	next := time.Now().Add(20 * time.Second)
-	checking := false
 	for {
 		select {
-		case <-stop:
+		case <-ctx.Done():
 			return nil
 		case line := <-commands:
-			if line == "UNSHARE" || strings.HasPrefix(line, "SHARE ") {
+			if change, ok := parseEnvironment(line); ok {
+				group.SetScreenOff(change.mode == "OFF" || change.paused())
+				if change.generation != env.generation || change.paused() != env.paused() {
+					if cancel != nil {
+						cancel()
+					}
+					clock.invalidate()
+					failures = 0
+					selector := p.active.selector
+					if change.paused() != env.paused() {
+						selector.PauseMainPool(change.paused())
+					} else if !change.paused() {
+						selector.InvalidateMainPool()
+					}
+				}
+				env = change
+				next = time.Time{}
+			} else if line == "UNSHARE" || strings.HasPrefix(line, "SHARE ") {
 				fmt.Fprintln(protocolOutput, share.control(line))
 			} else if (line == "CHECK" || line == "LOCATION") && !active[line] {
 				active[line] = true
@@ -118,16 +169,23 @@ func (m *meter) monitor(client *http.Client, targets []string, state activePolic
 			delete(active, response.command)
 			encoded, _ := json.Marshal(response.payload)
 			fmt.Fprintf(protocolOutput, "%s %s\n", response.command, encoded)
-		case ok := <-replies:
-			checking = false
-			if ok {
-				failures = 0
-			} else {
-				failures++
+		case result := <-results:
+			var err error
+			if result.candidate != nil {
+				retired, problem := p.publish(result.candidate, func() bool {
+					return result.current(time.Now()) && job.valid(jobCtx)
+				})
+				retiring.Go(retired.close)
+				err = problem
 			}
-			if failures >= 3 {
-				fmt.Fprintln(protocolOutput, m.report(failures))
-				return failed
+			if jobCtx.Err() != nil {
+				result.canceled = true
+			}
+			cancel()
+			cancel = nil
+			clock.finish(time.Now(), result)
+			if err != nil {
+				return err
 			}
 		case now := <-ticker.C:
 			if !share.live() {
@@ -137,16 +195,34 @@ func (m *meter) monitor(client *http.Client, targets []string, state activePolic
 			if !state.hotspot.live(true) {
 				return failed
 			}
+			if !env.paused() && !now.Before(next) {
+				next = now.Add(env.period())
+				current := p.active
+				status, gen, _ := current.selector.MainPoolState()
+				if exhausted(status) {
+					failures = min(2, failures+1)
+				} else {
+					failures = 0
+				}
+				if cancel != nil && !job.valid(jobCtx) {
+					cancel()
+				}
+				if clock.due(now, status) {
+					job = &review{health: current.selector, paths: current.paths, generation: gen,
+						iface: physicalName(), since: clock.since, discovery: clock.discovery,
+						network: physicalName, online: physicalInternet, pair: confirmPoolTLS, test: recoverMember, stage: p.stage}
+					jobCtx, cancel = context.WithCancel(ctx)
+					go func(ctx context.Context, a *review) {
+						if !current.complete() {
+							results <- reviewResult{canceled: true}
+							return
+						}
+						results <- a.ConfirmPoolExhausted(ctx)
+					}(jobCtx, job)
+				}
+			}
 			fmt.Fprintln(protocolOutput, m.report(failures))
 			fmt.Fprintln(protocolOutput, m.usage.frame())
-			if !checking && !now.Before(next) {
-				checking = true
-				next = now.Add(20 * time.Second)
-				go func() {
-					_, err := measureRoutes(ctx, client, targets, false)
-					replies <- err == nil
-				}()
-			}
 		}
 	}
 }
