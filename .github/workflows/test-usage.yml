@@ -1,4 +1,4 @@
-name: Check Flutter layout and route navigation
+name: Verify settings on Intel Mac and capture Flutter screens
 on:
   push:
     branches: ['checks/mac-usage-ui']
@@ -12,9 +12,9 @@ jobs:
       github.actor == 'iransearch' &&
       github.actor_id == '123422113' &&
       github.triggering_actor == 'iransearch' &&
-      github.event.before == 'e67833e2ae6edece76302cd7576736a80ea82434' &&
+      github.event.before == 'f8d7bd12ecf442070cfac70117cb8be2e683ad5b' &&
       github.run_attempt == '1'
-    runs-on: ubuntu-24.04
+    runs-on: macos-15-intel
     timeout-minutes: 18
     env:
       FLUTTER_SUPPRESS_ANALYTICS: 'true'
@@ -22,6 +22,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Check backup, restore and reset
+        run: |
+          cat native/TrafficHistory.swift ci/test_traffic_history.swift > "$RUNNER_TEMP/usage-check.swift"
+          xcrun swift "$RUNNER_TEMP/usage-check.swift"
       - name: Fetch pinned test runtime
         if: always()
         run: |
@@ -30,16 +34,44 @@ jobs:
           export PATH="$RUNNER_TEMP/flutter/bin:$PATH"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
           flutter pub get
+          flutter precache --macos
+          echo "ICON_FONT=$RUNNER_TEMP/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf" >> "$GITHUB_ENV"
+      - name: Capture the Flutter widget surfaces on macOS
+        if: always()
+        run: |
+          mkdir -p captures
+          {
+            echo 'import Foundation'
+            sed -n '/^private func applicationPath(_ url:/,$p' native/MainFlutterWindow.swift
+            echo
+            echo 'for path in applicationPaths() { print(path) }'
+          } > "$RUNNER_TEMP/list.swift"
+          xcrun swift "$RUNNER_TEMP/list.swift" > application-paths.txt
+          flutter test --dart-define=APP_VERSION=1.2.13 --dart-define=BUILD_NUMBER=21 --dart-define="IRSPEEDY_CRASHRELAY_DSN=https://offline.invalid|00000000-0000-0000-0000-000000000000|$(printf '%064d' 0)" --reporter expanded checks/capture_ui_test.dart
+          shasum -a 256 captures/*.png
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: macos-flutter-controls
+          path: captures/*.png
+          retention-days: 1
+          if-no-files-found: warn
+      - name: Type check macOS sources without linking an app
+        if: always()
+        run: |
+          framework=$(find "$RUNNER_TEMP/flutter/bin/cache/artifacts/engine/darwin-x64" -type d -name FlutterMacOS.framework | head -1)
+          test -d "$framework"
+          for file in MainFlutterWindow Peer Maintenance UpdateKit Desktop TunnelService TrafficHistory TrafficDrawer; do
+            cat "native/$file.swift"
+            echo
+          done > "$RUNNER_TEMP/CheckedWindow.swift"
+          echo 'func RegisterGeneratedPlugins(registry: FlutterPluginRegistry) {}' >> "$RUNNER_TEMP/CheckedWindow.swift"
+          for arch in arm64 x86_64; do
+            xcrun swiftc -swift-version 5 -typecheck -target "$arch-apple-macos13.0" -F "$(dirname "$framework")" "$RUNNER_TEMP/CheckedWindow.swift"
+            echo "Checked controls on $arch"
+          done
       - name: Flutter checks
         if: always()
         run: |
           flutter analyze --no-fatal-infos --no-fatal-warnings
           flutter test --reporter expanded
-      - name: Exercise settings navigation offline
-        if: always()
-        run: |
-          export ICON_FONT="$RUNNER_TEMP/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf"
-          touch application-paths.txt
-          mkdir -p captures
-          sed -i '/expect(apps, isNotEmpty);/d' checks/capture_ui_test.dart
-          flutter test --reporter expanded checks/capture_ui_test.dart
