@@ -17,119 +17,128 @@ flowchart TD
   node5["policy.go"]
   node6["policy_shield.go"]
   node7["policy_stats.go"]
-  node8["profiles.go"]
-  node9["profiles_runtime.go"]
-  node10["profiles_xhttp.go"]
-  node11["proxy.m"]
-  node12["account.dart"]
-  node13["account_support.dart"]
-  node14["appearance.dart"]
-  node15["catalog.dart"]
-  node16["connected.dart"]
-  node17["connection.dart"]
-  node18["core.dart"]
-  node19["country_info.dart"]
-  node20["flags.dart"]
-  node21["insights.dart"]
-  node22["login.dart"]
-  node23["login_dns.dart"]
-  node24["main.dart"]
-  node25["maintenance.dart"]
-  node26["policy.dart"]
-  node27["settings.dart"]
-  node28["settings_chrome.dart"]
-  node29["settings_methods.dart"]
-  node30["settings_sharing.dart"]
-  node31["updater.dart"]
-  node32["views.dart"]
-  node33["Daemon.swift"]
-  node34["MainFlutterWindow.swift"]
-  node35["Peer.swift"]
-  node36["ProxyLease.h"]
-  node37["ProxyOwner.m"]
-  node38["TunnelService.swift"]
-  node39["UpdateAgent.swift"]
-  node40["UpdateKit.swift"]
-  node41["com.irspeedy.client.mac.tunnel.plist"]
+  node8["pool_recovery.go"]
+  node9["pool_runtime.go"]
+  node10["profiles.go"]
+  node11["profiles_runtime.go"]
+  node12["profiles_xhttp.go"]
+  node13["proxy.m"]
+  node14["recovery_probe.go"]
+  node15["recovery_probe_darwin.go"]
+  node16["account.dart"]
+  node17["account_support.dart"]
+  node18["appearance.dart"]
+  node19["catalog.dart"]
+  node20["connected.dart"]
+  node21["connection.dart"]
+  node22["core.dart"]
+  node23["country_info.dart"]
+  node24["flags.dart"]
+  node25["insights.dart"]
+  node26["login.dart"]
+  node27["login_dns.dart"]
+  node28["main.dart"]
+  node29["maintenance.dart"]
+  node30["policy.dart"]
+  node31["settings.dart"]
+  node32["settings_chrome.dart"]
+  node33["settings_methods.dart"]
+  node34["settings_sharing.dart"]
+  node35["updater.dart"]
+  node36["views.dart"]
+  node37["Daemon.swift"]
+  node38["MainFlutterWindow.swift"]
+  node39["Peer.swift"]
+  node40["ProxyLease.h"]
+  node41["ProxyOwner.m"]
+  node42["TunnelService.swift"]
+  node43["UpdateAgent.swift"]
+  node44["UpdateKit.swift"]
+  node45["com.irspeedy.client.mac.tunnel.plist"]
+  node1 -->|call| node8
   node3 -->|call| node5
   node4 -->|call| node1
   node4 -->|call| node2
   node4 -->|call| node5
   node4 -->|call| node9
+  node4 -->|call| node11
   node5 -->|call| node6
   node7 -->|call| node0
   node7 -->|call| node1
-  node7 -->|call| node2
-  node8 -->|call| node10
-  node9 -->|call| node8
-  node10 -->|call| node8
-  node11 -->|import| node36
-  node11 -->|call| node37
-  node12 -->|export| node13
-  node12 -->|import| node13
-  node12 -->|import| node23
-  node14 -->|import| node17
-  node15 -->|import| node12
-  node16 -->|import| node12
-  node16 -->|import| node15
+  node7 -->|call| node8
+  node9 -->|call| node2
+  node9 -->|call| node4
+  node10 -->|call| node12
+  node11 -->|call| node10
+  node12 -->|call| node10
+  node13 -->|import| node40
+  node13 -->|call| node41
+  node15 -->|call| node14
+  node16 -->|export| node17
   node16 -->|import| node17
-  node16 -->|import| node19
-  node16 -->|import| node20
-  node17 -->|import| node12
-  node17 -->|import| node15
-  node17 -->|import| node18
-  node17 -->|import| node21
-  node17 -->|import| node25
-  node17 -->|import| node26
-  node17 -->|channel| node34
-  node18 -->|executable| node4
-  node18 -->|executable| node11
-  node18 -->|import| node26
-  node18 -->|channel| node34
-  node22 -->|import| node12
-  node22 -->|import| node14
-  node24 -->|import| node12
-  node24 -->|import| node14
-  node24 -->|import| node17
-  node24 -->|import| node25
-  node24 -->|import| node32
-  node25 -->|import| node12
-  node25 -->|import| node28
-  node25 -->|import| node31
-  node25 -->|channel| node34
-  node27 -->|import| node15
-  node27 -->|import| node17
-  node27 -->|import| node26
-  node27 -->|import| node28
-  node27 -->|part| node29
-  node27 -->|part| node30
-  node28 -->|import| node14
-  node31 -->|channel| node34
-  node32 -->|import| node12
-  node32 -->|import| node14
-  node32 -->|import| node15
-  node32 -->|import| node16
-  node32 -->|import| node17
-  node32 -->|import| node19
-  node32 -->|import| node20
-  node32 -->|import| node21
-  node32 -->|export| node22
-  node32 -->|import| node25
-  node32 -->|import| node27
-  node33 -->|executable| node4
-  node33 -->|call| node11
-  node33 -->|peer| node35
-  node34 -->|xpc| node33
-  node34 -->|peer| node35
-  node34 -->|call| node38
-  node34 -->|call| node40
-  node34 -->|service| node41
-  node37 -->|import| node36
-  node38 -->|peer| node35
-  node39 -->|peer| node35
-  node39 -->|call| node40
-  node40 -->|executable| node4
-  node40 -->|peer| node35
+  node16 -->|import| node27
+  node18 -->|import| node21
+  node19 -->|import| node16
+  node20 -->|import| node16
+  node20 -->|import| node19
+  node20 -->|import| node21
+  node20 -->|import| node23
+  node20 -->|import| node24
+  node21 -->|import| node16
+  node21 -->|import| node19
+  node21 -->|import| node22
+  node21 -->|import| node25
+  node21 -->|import| node29
+  node21 -->|import| node30
+  node21 -->|channel| node38
+  node22 -->|executable| node4
+  node22 -->|executable| node13
+  node22 -->|import| node30
+  node22 -->|channel| node38
+  node26 -->|import| node16
+  node26 -->|import| node18
+  node28 -->|import| node16
+  node28 -->|import| node18
+  node28 -->|import| node21
+  node28 -->|import| node29
+  node28 -->|import| node36
+  node29 -->|import| node16
+  node29 -->|import| node32
+  node29 -->|import| node35
+  node29 -->|channel| node38
+  node31 -->|import| node19
+  node31 -->|import| node21
+  node31 -->|import| node30
+  node31 -->|import| node32
+  node31 -->|part| node33
+  node31 -->|part| node34
+  node32 -->|import| node18
+  node35 -->|channel| node38
+  node36 -->|import| node16
+  node36 -->|import| node18
+  node36 -->|import| node19
+  node36 -->|import| node20
+  node36 -->|import| node21
+  node36 -->|import| node23
+  node36 -->|import| node24
+  node36 -->|import| node25
+  node36 -->|export| node26
+  node36 -->|import| node29
+  node36 -->|import| node31
+  node37 -->|executable| node4
+  node37 -->|call| node13
+  node37 -->|peer| node39
+  node38 -->|xpc| node37
+  node38 -->|peer| node39
+  node38 -->|call| node42
+  node38 -->|call| node44
+  node38 -->|service| node45
+  node41 -->|import| node40
+  node42 -->|peer| node39
+  node43 -->|peer| node39
+  node43 -->|call| node44
+  node44 -->|executable| node4
+  node44 -->|peer| node39
 ```
 
 ## Source references
@@ -192,12 +201,12 @@ flowchart TD
 | [ci/release.sh#94](../../ci/release.sh#L94) | executable | [core/main.go](../../core/main.go) |
 | [ci/release.sh#95](../../ci/release.sh#L95) | executable | [core/proxy.m](../../core/proxy.m) |
 | [ci/release.sh#135](../../ci/release.sh#L135) | build | [ci/inspect.sh](../../ci/inspect.sh) |
-| [ci/test_proxy_daemon.swift#154](../../ci/test_proxy_daemon.swift#L154) | peer | [native/Peer.swift](../../native/Peer.swift) |
-| [ci/test_proxy_daemon.swift#155](../../ci/test_proxy_daemon.swift#L155) | executable | [core/main.go](../../core/main.go) |
-| [ci/test_proxy_daemon.swift#160](../../ci/test_proxy_daemon.swift#L160) | executable | [core/main.go](../../core/main.go) |
-| [ci/test_proxy_daemon.swift#161](../../ci/test_proxy_daemon.swift#L161) | peer | [native/Peer.swift](../../native/Peer.swift) |
-| [ci/test_proxy_daemon.swift#163](../../ci/test_proxy_daemon.swift#L163) | peer | [native/Peer.swift](../../native/Peer.swift) |
-| [ci/test_proxy_daemon.swift#197](../../ci/test_proxy_daemon.swift#L197) | executable | [core/main.go](../../core/main.go) |
+| [ci/test_proxy_daemon.swift#155](../../ci/test_proxy_daemon.swift#L155) | peer | [native/Peer.swift](../../native/Peer.swift) |
+| [ci/test_proxy_daemon.swift#156](../../ci/test_proxy_daemon.swift#L156) | executable | [core/main.go](../../core/main.go) |
+| [ci/test_proxy_daemon.swift#161](../../ci/test_proxy_daemon.swift#L161) | executable | [core/main.go](../../core/main.go) |
+| [ci/test_proxy_daemon.swift#162](../../ci/test_proxy_daemon.swift#L162) | peer | [native/Peer.swift](../../native/Peer.swift) |
+| [ci/test_proxy_daemon.swift#164](../../ci/test_proxy_daemon.swift#L164) | peer | [native/Peer.swift](../../native/Peer.swift) |
+| [ci/test_proxy_daemon.swift#198](../../ci/test_proxy_daemon.swift#L198) | executable | [core/main.go](../../core/main.go) |
 | [ci/test_release.py#9](../../ci/test_release.py#L9) | import | [ci/version.py](../../ci/version.py) |
 | [ci/test_tunnel_service.swift#13](../../ci/test_tunnel_service.swift#L13) | call | [native/TunnelService.swift](../../native/TunnelService.swift) |
 | [ci/test_tunnel_service.swift#14](../../ci/test_tunnel_service.swift#L14) | call | [native/TunnelService.swift](../../native/TunnelService.swift) |
@@ -221,8 +230,10 @@ flowchart TD
 | [ci/verify_install.sh#44](../../ci/verify_install.sh#L44) | build | [ci/verify_service.sh](../../ci/verify_service.sh) |
 | [core/build.sh#28](../../core/build.sh#L28) | build | [core/adapt_pool.py](../../core/adapt_pool.py) |
 | [core/build.sh#28](../../core/build.sh#L28) | build | [core/app_usage.go](../../core/app_usage.go) |
+| [core/build.sh#28](../../core/build.sh#L28) | build | [core/bridge.go.in](../../core/bridge.go.in) |
 | [core/build.sh#28](../../core/build.sh#L28) | build | [core/diagnostics.go](../../core/diagnostics.go) |
 | [core/build.sh#28](../../core/build.sh#L28) | build | [core/diagnostics_test.go](../../core/diagnostics_test.go) |
+| [core/build.sh#28](../../core/build.sh#L28) | build | [core/gateway_darwin.go.in](../../core/gateway_darwin.go.in) |
 | [core/build.sh#28](../../core/build.sh#L28) | build | [core/latency.go](../../core/latency.go) |
 | [core/build.sh#28](../../core/build.sh#L28) | build | [core/latency_test.go](../../core/latency_test.go) |
 | [core/build.sh#28](../../core/build.sh#L28) | build | [core/live_share.go](../../core/live_share.go) |
@@ -233,13 +244,25 @@ flowchart TD
 | [core/build.sh#28](../../core/build.sh#L28) | build | [core/policy_shield.go](../../core/policy_shield.go) |
 | [core/build.sh#28](../../core/build.sh#L28) | build | [core/policy_stats.go](../../core/policy_stats.go) |
 | [core/build.sh#28](../../core/build.sh#L28) | build | [core/policy_test.go](../../core/policy_test.go) |
+| [core/build.sh#28](../../core/build.sh#L28) | build | [core/pool_recovery.go](../../core/pool_recovery.go) |
+| [core/build.sh#28](../../core/build.sh#L28) | build | [core/pool_recovery_test.go](../../core/pool_recovery_test.go) |
+| [core/build.sh#28](../../core/build.sh#L28) | build | [core/pool_runtime.go](../../core/pool_runtime.go) |
+| [core/build.sh#28](../../core/build.sh#L28) | build | [core/pool_runtime_test.go](../../core/pool_runtime_test.go) |
 | [core/build.sh#28](../../core/build.sh#L28) | build | [core/profiles.go](../../core/profiles.go) |
 | [core/build.sh#28](../../core/build.sh#L28) | build | [core/profiles_runtime.go](../../core/profiles_runtime.go) |
 | [core/build.sh#28](../../core/build.sh#L28) | build | [core/profiles_runtime_test.go](../../core/profiles_runtime_test.go) |
 | [core/build.sh#28](../../core/build.sh#L28) | build | [core/profiles_test.go](../../core/profiles_test.go) |
 | [core/build.sh#28](../../core/build.sh#L28) | build | [core/profiles_xhttp.go](../../core/profiles_xhttp.go) |
 | [core/build.sh#28](../../core/build.sh#L28) | build | [core/proxy.m](../../core/proxy.m) |
+| [core/build.sh#28](../../core/build.sh#L28) | build | [core/recovery_paths_test.go](../../core/recovery_paths_test.go) |
+| [core/build.sh#28](../../core/build.sh#L28) | build | [core/recovery_probe.go](../../core/recovery_probe.go) |
+| [core/build.sh#28](../../core/build.sh#L28) | build | [core/recovery_probe_darwin.go](../../core/recovery_probe_darwin.go) |
+| [core/build.sh#28](../../core/build.sh#L28) | build | [core/recovery_probe_darwin_test.go](../../core/recovery_probe_darwin_test.go) |
+| [core/build.sh#28](../../core/build.sh#L28) | build | [core/recovery_probe_test.go](../../core/recovery_probe_test.go) |
 | [core/build.sh#28](../../core/build.sh#L28) | build | [core/route_pool_test.go](../../core/route_pool_test.go) |
+| [core/build.sh#28](../../core/build.sh#L28) | build | [core/selector_patch.go.in](../../core/selector_patch.go.in) |
+| [core/build.sh#28](../../core/build.sh#L28) | build | [core/selector_patch_test.go.in](../../core/selector_patch_test.go.in) |
+| [core/build.sh#28](../../core/build.sh#L28) | build | [core/transports.go](../../core/transports.go) |
 | [core/build.sh#65](../../core/build.sh#L65) | build | [core/app_usage.go](../../core/app_usage.go) |
 | [core/build.sh#65](../../core/build.sh#L65) | build | [core/diagnostics.go](../../core/diagnostics.go) |
 | [core/build.sh#65](../../core/build.sh#L65) | build | [core/diagnostics_test.go](../../core/diagnostics_test.go) |
@@ -253,17 +276,28 @@ flowchart TD
 | [core/build.sh#65](../../core/build.sh#L65) | build | [core/policy_shield.go](../../core/policy_shield.go) |
 | [core/build.sh#65](../../core/build.sh#L65) | build | [core/policy_stats.go](../../core/policy_stats.go) |
 | [core/build.sh#65](../../core/build.sh#L65) | build | [core/policy_test.go](../../core/policy_test.go) |
+| [core/build.sh#65](../../core/build.sh#L65) | build | [core/pool_recovery.go](../../core/pool_recovery.go) |
+| [core/build.sh#65](../../core/build.sh#L65) | build | [core/pool_recovery_test.go](../../core/pool_recovery_test.go) |
+| [core/build.sh#65](../../core/build.sh#L65) | build | [core/pool_runtime.go](../../core/pool_runtime.go) |
+| [core/build.sh#65](../../core/build.sh#L65) | build | [core/pool_runtime_test.go](../../core/pool_runtime_test.go) |
 | [core/build.sh#65](../../core/build.sh#L65) | build | [core/profiles.go](../../core/profiles.go) |
 | [core/build.sh#65](../../core/build.sh#L65) | build | [core/profiles_runtime.go](../../core/profiles_runtime.go) |
 | [core/build.sh#65](../../core/build.sh#L65) | build | [core/profiles_runtime_test.go](../../core/profiles_runtime_test.go) |
 | [core/build.sh#65](../../core/build.sh#L65) | build | [core/profiles_test.go](../../core/profiles_test.go) |
 | [core/build.sh#65](../../core/build.sh#L65) | build | [core/profiles_xhttp.go](../../core/profiles_xhttp.go) |
+| [core/build.sh#65](../../core/build.sh#L65) | build | [core/recovery_paths_test.go](../../core/recovery_paths_test.go) |
+| [core/build.sh#65](../../core/build.sh#L65) | build | [core/recovery_probe.go](../../core/recovery_probe.go) |
+| [core/build.sh#65](../../core/build.sh#L65) | build | [core/recovery_probe_darwin.go](../../core/recovery_probe_darwin.go) |
+| [core/build.sh#65](../../core/build.sh#L65) | build | [core/recovery_probe_darwin_test.go](../../core/recovery_probe_darwin_test.go) |
+| [core/build.sh#65](../../core/build.sh#L65) | build | [core/recovery_probe_test.go](../../core/recovery_probe_test.go) |
 | [core/build.sh#65](../../core/build.sh#L65) | build | [core/route_pool_test.go](../../core/route_pool_test.go) |
-| [core/build.sh#91](../../core/build.sh#L91) | executable | [core/main.go](../../core/main.go) |
-| [core/build.sh#92](../../core/build.sh#L92) | executable | [core/main.go](../../core/main.go) |
-| [core/build.sh#94](../../core/build.sh#L94) | build | [core/proxy.m](../../core/proxy.m) |
-| [core/build.sh#94](../../core/build.sh#L94) | executable | [core/proxy.m](../../core/proxy.m) |
-| [core/build.sh#99](../../core/build.sh#L99) | executable | [core/proxy.m](../../core/proxy.m) |
+| [core/build.sh#65](../../core/build.sh#L65) | build | [core/transports.go](../../core/transports.go) |
+| [core/build.sh#97](../../core/build.sh#L97) | executable | [core/main.go](../../core/main.go) |
+| [core/build.sh#98](../../core/build.sh#L98) | executable | [core/main.go](../../core/main.go) |
+| [core/build.sh#100](../../core/build.sh#L100) | build | [core/proxy.m](../../core/proxy.m) |
+| [core/build.sh#100](../../core/build.sh#L100) | executable | [core/proxy.m](../../core/proxy.m) |
+| [core/build.sh#105](../../core/build.sh#L105) | executable | [core/proxy.m](../../core/proxy.m) |
+| [core/diagnostics.go#51](../../core/diagnostics.go#L51) | call | [core/pool_recovery.go](../../core/pool_recovery.go) |
 | [core/diagnostics_test.go#27](../../core/diagnostics_test.go#L27) | call | [core/diagnostics.go](../../core/diagnostics.go) |
 | [core/diagnostics_test.go#32](../../core/diagnostics_test.go#L32) | call | [core/diagnostics.go](../../core/diagnostics.go) |
 | [core/diagnostics_test.go#39](../../core/diagnostics_test.go#L39) | call | [core/diagnostics.go](../../core/diagnostics.go) |
@@ -283,12 +317,13 @@ flowchart TD
 | [core/latency_test.go#137](../../core/latency_test.go#L137) | call | [core/latency.go](../../core/latency.go) |
 | [core/latency_test.go#148](../../core/latency_test.go#L148) | call | [core/latency.go](../../core/latency.go) |
 | [core/live_share.go#54](../../core/live_share.go#L54) | call | [core/policy.go](../../core/policy.go) |
-| [core/main.go#157](../../core/main.go#L157) | call | [core/profiles_runtime.go](../../core/profiles_runtime.go) |
-| [core/main.go#313](../../core/main.go#L313) | call | [core/latency.go](../../core/latency.go) |
-| [core/main.go#362](../../core/main.go#L362) | call | [core/diagnostics.go](../../core/diagnostics.go) |
-| [core/main.go#366](../../core/main.go#L366) | call | [core/policy.go](../../core/policy.go) |
-| [core/main.go#377](../../core/main.go#L377) | call | [core/diagnostics.go](../../core/diagnostics.go) |
-| [core/main.go#387](../../core/main.go#L387) | call | [core/profiles_runtime.go](../../core/profiles_runtime.go) |
+| [core/main.go#158](../../core/main.go#L158) | call | [core/profiles_runtime.go](../../core/profiles_runtime.go) |
+| [core/main.go#179](../../core/main.go#L179) | call | [core/pool_runtime.go](../../core/pool_runtime.go) |
+| [core/main.go#276](../../core/main.go#L276) | call | [core/latency.go](../../core/latency.go) |
+| [core/main.go#325](../../core/main.go#L325) | call | [core/diagnostics.go](../../core/diagnostics.go) |
+| [core/main.go#329](../../core/main.go#L329) | call | [core/policy.go](../../core/policy.go) |
+| [core/main.go#340](../../core/main.go#L340) | call | [core/diagnostics.go](../../core/diagnostics.go) |
+| [core/main.go#350](../../core/main.go#L350) | call | [core/profiles_runtime.go](../../core/profiles_runtime.go) |
 | [core/policy.go#210](../../core/policy.go#L210) | call | [core/policy_shield.go](../../core/policy_shield.go) |
 | [core/policy_engine_test.go#26](../../core/policy_engine_test.go#L26) | call | [core/policy_test.go](../../core/policy_test.go) |
 | [core/policy_engine_test.go#44](../../core/policy_engine_test.go#L44) | call | [core/policy_test.go](../../core/policy_test.go) |
@@ -296,9 +331,10 @@ flowchart TD
 | [core/policy_engine_test.go#126](../../core/policy_engine_test.go#L126) | call | [core/policy_shield.go](../../core/policy_shield.go) |
 | [core/policy_engine_test.go#129](../../core/policy_engine_test.go#L129) | call | [core/policy_shield.go](../../core/policy_shield.go) |
 | [core/policy_engine_test.go#135](../../core/policy_engine_test.go#L135) | call | [core/main.go](../../core/main.go) |
-| [core/policy_stats.go#34](../../core/policy_stats.go#L34) | call | [core/app_usage.go](../../core/app_usage.go) |
-| [core/policy_stats.go#115](../../core/policy_stats.go#L115) | call | [core/diagnostics.go](../../core/diagnostics.go) |
-| [core/policy_stats.go#146](../../core/policy_stats.go#L146) | call | [core/latency.go](../../core/latency.go) |
+| [core/policy_stats.go#35](../../core/policy_stats.go#L35) | call | [core/app_usage.go](../../core/app_usage.go) |
+| [core/policy_stats.go#158](../../core/policy_stats.go#L158) | call | [core/pool_recovery.go](../../core/pool_recovery.go) |
+| [core/policy_stats.go#180](../../core/policy_stats.go#L180) | call | [core/diagnostics.go](../../core/diagnostics.go) |
+| [core/policy_stats.go#228](../../core/policy_stats.go#L228) | call | [core/pool_recovery.go](../../core/pool_recovery.go) |
 | [core/policy_test.go#31](../../core/policy_test.go#L31) | call | [core/policy.go](../../core/policy.go) |
 | [core/policy_test.go#38](../../core/policy_test.go#L38) | call | [core/policy.go](../../core/policy.go) |
 | [core/policy_test.go#47](../../core/policy_test.go#L47) | call | [core/policy.go](../../core/policy.go) |
@@ -308,6 +344,18 @@ flowchart TD
 | [core/policy_test.go#155](../../core/policy_test.go#L155) | call | [core/policy.go](../../core/policy.go) |
 | [core/policy_test.go#160](../../core/policy_test.go#L160) | call | [core/policy.go](../../core/policy.go) |
 | [core/policy_test.go#167](../../core/policy_test.go#L167) | call | [core/policy.go](../../core/policy.go) |
+| [core/pool_recovery_test.go#222](../../core/pool_recovery_test.go#L222) | call | [core/pool_recovery.go](../../core/pool_recovery.go) |
+| [core/pool_recovery_test.go#228](../../core/pool_recovery_test.go#L228) | call | [core/pool_recovery.go](../../core/pool_recovery.go) |
+| [core/pool_runtime.go#71](../../core/pool_runtime.go#L71) | call | [core/main.go](../../core/main.go) |
+| [core/pool_runtime.go#111](../../core/pool_runtime.go#L111) | call | [core/main.go](../../core/main.go) |
+| [core/pool_runtime.go#178](../../core/pool_runtime.go#L178) | call | [core/latency.go](../../core/latency.go) |
+| [core/pool_runtime_test.go#29](../../core/pool_runtime_test.go#L29) | call | [core/pool_runtime.go](../../core/pool_runtime.go) |
+| [core/pool_runtime_test.go#43](../../core/pool_runtime_test.go#L43) | call | [core/main.go](../../core/main.go) |
+| [core/pool_runtime_test.go#59](../../core/pool_runtime_test.go#L59) | call | [core/latency.go](../../core/latency.go) |
+| [core/pool_runtime_test.go#85](../../core/pool_runtime_test.go#L85) | call | [core/pool_runtime.go](../../core/pool_runtime.go) |
+| [core/pool_runtime_test.go#121](../../core/pool_runtime_test.go#L121) | call | [core/profiles_runtime.go](../../core/profiles_runtime.go) |
+| [core/pool_runtime_test.go#129](../../core/pool_runtime_test.go#L129) | call | [core/pool_runtime.go](../../core/pool_runtime.go) |
+| [core/pool_runtime_test.go#154](../../core/pool_runtime_test.go#L154) | call | [core/profiles_xhttp.go](../../core/profiles_xhttp.go) |
 | [core/profiles.go#387](../../core/profiles.go#L387) | call | [core/profiles_xhttp.go](../../core/profiles_xhttp.go) |
 | [core/profiles_runtime.go#25](../../core/profiles_runtime.go#L25) | call | [core/profiles.go](../../core/profiles.go) |
 | [core/profiles_runtime_test.go#20](../../core/profiles_runtime_test.go#L20) | call | [core/profiles_runtime.go](../../core/profiles_runtime.go) |
@@ -331,24 +379,38 @@ flowchart TD
 | [core/profiles_test.go#153](../../core/profiles_test.go#L153) | call | [core/profiles.go](../../core/profiles.go) |
 | [core/profiles_test.go#158](../../core/profiles_test.go#L158) | call | [core/profiles.go](../../core/profiles.go) |
 | [core/profiles_test.go#172](../../core/profiles_test.go#L172) | call | [core/profiles.go](../../core/profiles.go) |
-| [core/profiles_xhttp.go#39](../../core/profiles_xhttp.go#L39) | call | [core/profiles.go](../../core/profiles.go) |
-| [core/profiles_xhttp.go#72](../../core/profiles_xhttp.go#L72) | call | [core/profiles.go](../../core/profiles.go) |
-| [core/profiles_xhttp.go#120](../../core/profiles_xhttp.go#L120) | call | [core/profiles.go](../../core/profiles.go) |
-| [core/profiles_xhttp.go#125](../../core/profiles_xhttp.go#L125) | call | [core/profiles.go](../../core/profiles.go) |
-| [core/profiles_xhttp.go#128](../../core/profiles_xhttp.go#L128) | call | [core/profiles.go](../../core/profiles.go) |
-| [core/profiles_xhttp.go#140](../../core/profiles_xhttp.go#L140) | call | [core/profiles.go](../../core/profiles.go) |
-| [core/profiles_xhttp.go#141](../../core/profiles_xhttp.go#L141) | call | [core/profiles.go](../../core/profiles.go) |
-| [core/profiles_xhttp.go#142](../../core/profiles_xhttp.go#L142) | call | [core/profiles.go](../../core/profiles.go) |
-| [core/profiles_xhttp.go#145](../../core/profiles_xhttp.go#L145) | call | [core/profiles.go](../../core/profiles.go) |
-| [core/profiles_xhttp.go#149](../../core/profiles_xhttp.go#L149) | call | [core/profiles.go](../../core/profiles.go) |
-| [core/profiles_xhttp.go#150](../../core/profiles_xhttp.go#L150) | call | [core/profiles.go](../../core/profiles.go) |
-| [core/profiles_xhttp.go#160](../../core/profiles_xhttp.go#L160) | call | [core/profiles.go](../../core/profiles.go) |
-| [core/profiles_xhttp.go#167](../../core/profiles_xhttp.go#L167) | call | [core/profiles.go](../../core/profiles.go) |
+| [core/profiles_xhttp.go#53](../../core/profiles_xhttp.go#L53) | call | [core/profiles.go](../../core/profiles.go) |
+| [core/profiles_xhttp.go#89](../../core/profiles_xhttp.go#L89) | call | [core/profiles.go](../../core/profiles.go) |
+| [core/profiles_xhttp.go#122](../../core/profiles_xhttp.go#L122) | call | [core/profiles.go](../../core/profiles.go) |
+| [core/profiles_xhttp.go#170](../../core/profiles_xhttp.go#L170) | call | [core/profiles.go](../../core/profiles.go) |
+| [core/profiles_xhttp.go#175](../../core/profiles_xhttp.go#L175) | call | [core/profiles.go](../../core/profiles.go) |
+| [core/profiles_xhttp.go#178](../../core/profiles_xhttp.go#L178) | call | [core/profiles.go](../../core/profiles.go) |
+| [core/profiles_xhttp.go#190](../../core/profiles_xhttp.go#L190) | call | [core/profiles.go](../../core/profiles.go) |
+| [core/profiles_xhttp.go#191](../../core/profiles_xhttp.go#L191) | call | [core/profiles.go](../../core/profiles.go) |
+| [core/profiles_xhttp.go#192](../../core/profiles_xhttp.go#L192) | call | [core/profiles.go](../../core/profiles.go) |
+| [core/profiles_xhttp.go#195](../../core/profiles_xhttp.go#L195) | call | [core/profiles.go](../../core/profiles.go) |
+| [core/profiles_xhttp.go#199](../../core/profiles_xhttp.go#L199) | call | [core/profiles.go](../../core/profiles.go) |
+| [core/profiles_xhttp.go#200](../../core/profiles_xhttp.go#L200) | call | [core/profiles.go](../../core/profiles.go) |
+| [core/profiles_xhttp.go#210](../../core/profiles_xhttp.go#L210) | call | [core/profiles.go](../../core/profiles.go) |
+| [core/profiles_xhttp.go#217](../../core/profiles_xhttp.go#L217) | call | [core/profiles.go](../../core/profiles.go) |
 | [core/proxy.m#17](../../core/proxy.m#L17) | import | [native/ProxyLease.h](../../native/ProxyLease.h) |
 | [core/proxy.m#142](../../core/proxy.m#L142) | call | [native/ProxyOwner.m](../../native/ProxyOwner.m) |
 | [core/proxy.m#182](../../core/proxy.m#L182) | call | [native/ProxyOwner.m](../../native/ProxyOwner.m) |
 | [core/proxy.m#192](../../core/proxy.m#L192) | call | [native/ProxyOwner.m](../../native/ProxyOwner.m) |
 | [core/proxy.m#197](../../core/proxy.m#L197) | call | [native/ProxyOwner.m](../../native/ProxyOwner.m) |
+| [core/recovery_paths_test.go#30](../../core/recovery_paths_test.go#L30) | call | [core/recovery_probe_test.go](../../core/recovery_probe_test.go) |
+| [core/recovery_paths_test.go#57](../../core/recovery_paths_test.go#L57) | call | [core/pool_runtime.go](../../core/pool_runtime.go) |
+| [core/recovery_paths_test.go#108](../../core/recovery_paths_test.go#L108) | call | [core/main.go](../../core/main.go) |
+| [core/recovery_paths_test.go#115](../../core/recovery_paths_test.go#L115) | call | [core/recovery_probe_test.go](../../core/recovery_probe_test.go) |
+| [core/recovery_paths_test.go#131](../../core/recovery_paths_test.go#L131) | call | [core/pool_runtime.go](../../core/pool_runtime.go) |
+| [core/recovery_probe_darwin.go#51](../../core/recovery_probe_darwin.go#L51) | call | [core/recovery_probe.go](../../core/recovery_probe.go) |
+| [core/recovery_probe_darwin_test.go#11](../../core/recovery_probe_darwin_test.go#L11) | call | [core/recovery_probe_darwin.go](../../core/recovery_probe_darwin.go) |
+| [core/recovery_probe_test.go#74](../../core/recovery_probe_test.go#L74) | call | [core/recovery_probe.go](../../core/recovery_probe.go) |
+| [core/recovery_probe_test.go#79](../../core/recovery_probe_test.go#L79) | call | [core/recovery_probe.go](../../core/recovery_probe.go) |
+| [core/recovery_probe_test.go#84](../../core/recovery_probe_test.go#L84) | call | [core/recovery_probe.go](../../core/recovery_probe.go) |
+| [core/recovery_probe_test.go#87](../../core/recovery_probe_test.go#L87) | call | [core/recovery_probe.go](../../core/recovery_probe.go) |
+| [core/recovery_probe_test.go#98](../../core/recovery_probe_test.go#L98) | call | [core/recovery_probe.go](../../core/recovery_probe.go) |
+| [core/recovery_probe_test.go#115](../../core/recovery_probe_test.go#L115) | call | [core/recovery_probe.go](../../core/recovery_probe.go) |
 | [core/route_pool_test.go#22](../../core/route_pool_test.go#L22) | call | [core/main.go](../../core/main.go) |
 | [core/route_pool_test.go#48](../../core/route_pool_test.go#L48) | call | [core/main.go](../../core/main.go) |
 | [core/route_pool_test.go#52](../../core/route_pool_test.go#L52) | call | [core/main.go](../../core/main.go) |
@@ -375,12 +437,12 @@ flowchart TD
 | [lib/connection.dart#12](../../lib/connection.dart#L12) | import | [lib/maintenance.dart](../../lib/maintenance.dart) |
 | [lib/connection.dart#17](../../lib/connection.dart#L17) | channel | [native/MainFlutterWindow.swift](../../native/MainFlutterWindow.swift) |
 | [lib/core.dart#8](../../lib/core.dart#L8) | import | [lib/policy.dart](../../lib/policy.dart) |
-| [lib/core.dart#166](../../lib/core.dart#L166) | channel | [native/MainFlutterWindow.swift](../../native/MainFlutterWindow.swift) |
-| [lib/core.dart#211](../../lib/core.dart#L211) | executable | [core/proxy.m](../../core/proxy.m) |
-| [lib/core.dart#237](../../lib/core.dart#L237) | executable | [core/proxy.m](../../core/proxy.m) |
-| [lib/core.dart#264](../../lib/core.dart#L264) | executable | [core/main.go](../../core/main.go) |
-| [lib/core.dart#298](../../lib/core.dart#L298) | executable | [core/main.go](../../core/main.go) |
-| [lib/core.dart#311](../../lib/core.dart#L311) | executable | [core/proxy.m](../../core/proxy.m) |
+| [lib/core.dart#199](../../lib/core.dart#L199) | channel | [native/MainFlutterWindow.swift](../../native/MainFlutterWindow.swift) |
+| [lib/core.dart#243](../../lib/core.dart#L243) | executable | [core/proxy.m](../../core/proxy.m) |
+| [lib/core.dart#269](../../lib/core.dart#L269) | executable | [core/proxy.m](../../core/proxy.m) |
+| [lib/core.dart#296](../../lib/core.dart#L296) | executable | [core/main.go](../../core/main.go) |
+| [lib/core.dart#330](../../lib/core.dart#L330) | executable | [core/main.go](../../core/main.go) |
+| [lib/core.dart#343](../../lib/core.dart#L343) | executable | [core/proxy.m](../../core/proxy.m) |
 | [lib/login.dart#5](../../lib/login.dart#L5) | import | [lib/account.dart](../../lib/account.dart) |
 | [lib/login.dart#6](../../lib/login.dart#L6) | import | [lib/appearance.dart](../../lib/appearance.dart) |
 | [lib/main.dart#9](../../lib/main.dart#L9) | import | [lib/account.dart](../../lib/account.dart) |
@@ -512,15 +574,16 @@ flowchart TD
 | [test/installed_proxy_test.dart#7](../../test/installed_proxy_test.dart#L7) | import | [lib/account.dart](../../lib/account.dart) |
 | [test/installed_proxy_test.dart#8](../../test/installed_proxy_test.dart#L8) | import | [lib/connection.dart](../../lib/connection.dart) |
 | [test/installed_proxy_test.dart#17](../../test/installed_proxy_test.dart#L17) | executable | [core/main.go](../../core/main.go) |
-| [test/installed_proxy_test.dart#110](../../test/installed_proxy_test.dart#L110) | executable | [core/main.go](../../core/main.go) |
-| [test/installed_proxy_test.dart#129](../../test/installed_proxy_test.dart#L129) | executable | [core/main.go](../../core/main.go) |
-| [test/installed_proxy_test.dart#146](../../test/installed_proxy_test.dart#L146) | executable | [core/main.go](../../core/main.go) |
-| [test/installed_proxy_test.dart#157](../../test/installed_proxy_test.dart#L157) | executable | [core/proxy.m](../../core/proxy.m) |
-| [test/installed_proxy_test.dart#187](../../test/installed_proxy_test.dart#L187) | executable | [core/proxy.m](../../core/proxy.m) |
-| [test/installed_proxy_test.dart#188](../../test/installed_proxy_test.dart#L188) | executable | [core/proxy.m](../../core/proxy.m) |
-| [test/installed_proxy_test.dart#199](../../test/installed_proxy_test.dart#L199) | executable | [core/main.go](../../core/main.go) |
-| [test/installed_proxy_test.dart#199](../../test/installed_proxy_test.dart#L199) | executable | [core/proxy.m](../../core/proxy.m) |
-| [test/installed_proxy_test.dart#212](../../test/installed_proxy_test.dart#L212) | executable | [core/main.go](../../core/main.go) |
+| [test/installed_proxy_test.dart#111](../../test/installed_proxy_test.dart#L111) | executable | [core/main.go](../../core/main.go) |
+| [test/installed_proxy_test.dart#135](../../test/installed_proxy_test.dart#L135) | executable | [core/main.go](../../core/main.go) |
+| [test/installed_proxy_test.dart#152](../../test/installed_proxy_test.dart#L152) | executable | [core/main.go](../../core/main.go) |
+| [test/installed_proxy_test.dart#169](../../test/installed_proxy_test.dart#L169) | executable | [core/main.go](../../core/main.go) |
+| [test/installed_proxy_test.dart#180](../../test/installed_proxy_test.dart#L180) | executable | [core/proxy.m](../../core/proxy.m) |
+| [test/installed_proxy_test.dart#210](../../test/installed_proxy_test.dart#L210) | executable | [core/proxy.m](../../core/proxy.m) |
+| [test/installed_proxy_test.dart#211](../../test/installed_proxy_test.dart#L211) | executable | [core/proxy.m](../../core/proxy.m) |
+| [test/installed_proxy_test.dart#222](../../test/installed_proxy_test.dart#L222) | executable | [core/main.go](../../core/main.go) |
+| [test/installed_proxy_test.dart#222](../../test/installed_proxy_test.dart#L222) | executable | [core/proxy.m](../../core/proxy.m) |
+| [test/installed_proxy_test.dart#235](../../test/installed_proxy_test.dart#L235) | executable | [core/main.go](../../core/main.go) |
 | [test/login_test.dart#5](../../test/login_test.dart#L5) | import | [lib/account.dart](../../lib/account.dart) |
 | [test/login_test.dart#6](../../test/login_test.dart#L6) | import | [lib/appearance.dart](../../lib/appearance.dart) |
 | [test/login_test.dart#7](../../test/login_test.dart#L7) | import | [lib/connection.dart](../../lib/connection.dart) |
@@ -561,39 +624,53 @@ flowchart TD
 | [ci/test_install.py](../../ci/test_install.py) | 3 |
 | [ci/test_proxy_daemon.swift](../../ci/test_proxy_daemon.swift) | 17 |
 | [ci/test_release.py](../../ci/test_release.py) | 9 |
-| [ci/test_tunnel_service.swift](../../ci/test_tunnel_service.swift) | 3 |
+| [ci/test_tunnel_service.swift](../../ci/test_tunnel_service.swift) | 4 |
 | [ci/verify_install.sh](../../ci/verify_install.sh) | 1 |
 | [ci/verify_service.sh](../../ci/verify_service.sh) | 1 |
 | [ci/version.py](../../ci/version.py) | 4 |
-| [core/adapt_pool.py](../../core/adapt_pool.py) | 1 |
+| [core/adapt_pool.py](../../core/adapt_pool.py) | 4 |
 | [core/app_usage.go](../../core/app_usage.go) | 6 |
+| [core/bridge.go.in](../../core/bridge.go.in) | 11 |
 | [core/build.sh](../../core/build.sh) | 0 |
 | [core/diagnostics.go](../../core/diagnostics.go) | 12 |
 | [core/diagnostics_test.go](../../core/diagnostics_test.go) | 4 |
+| [core/gateway_darwin.go.in](../../core/gateway_darwin.go.in) | 2 |
 | [core/latency.go](../../core/latency.go) | 5 |
 | [core/latency_test.go](../../core/latency_test.go) | 7 |
 | [core/live_share.go](../../core/live_share.go) | 13 |
 | [core/live_share_test.go](../../core/live_share_test.go) | 4 |
-| [core/main.go](../../core/main.go) | 16 |
+| [core/main.go](../../core/main.go) | 17 |
 | [core/policy.go](../../core/policy.go) | 15 |
 | [core/policy_engine_test.go](../../core/policy_engine_test.go) | 6 |
 | [core/policy_shield.go](../../core/policy_shield.go) | 7 |
-| [core/policy_stats.go](../../core/policy_stats.go) | 15 |
+| [core/policy_stats.go](../../core/policy_stats.go) | 16 |
 | [core/policy_test.go](../../core/policy_test.go) | 8 |
+| [core/pool_recovery.go](../../core/pool_recovery.go) | 19 |
+| [core/pool_recovery_test.go](../../core/pool_recovery_test.go) | 14 |
+| [core/pool_runtime.go](../../core/pool_runtime.go) | 13 |
+| [core/pool_runtime_test.go](../../core/pool_runtime_test.go) | 2 |
 | [core/profiles.go](../../core/profiles.go) | 16 |
 | [core/profiles_runtime.go](../../core/profiles_runtime.go) | 4 |
 | [core/profiles_runtime_test.go](../../core/profiles_runtime_test.go) | 2 |
 | [core/profiles_test.go](../../core/profiles_test.go) | 10 |
-| [core/profiles_xhttp.go](../../core/profiles_xhttp.go) | 4 |
+| [core/profiles_xhttp.go](../../core/profiles_xhttp.go) | 5 |
 | [core/proxy.m](../../core/proxy.m) | 21 |
+| [core/recovery_paths_test.go](../../core/recovery_paths_test.go) | 2 |
+| [core/recovery_probe.go](../../core/recovery_probe.go) | 9 |
+| [core/recovery_probe_darwin.go](../../core/recovery_probe_darwin.go) | 1 |
+| [core/recovery_probe_darwin_test.go](../../core/recovery_probe_darwin_test.go) | 1 |
+| [core/recovery_probe_test.go](../../core/recovery_probe_test.go) | 4 |
 | [core/route_pool_test.go](../../core/route_pool_test.go) | 4 |
+| [core/selector_patch.go.in](../../core/selector_patch.go.in) | 19 |
+| [core/selector_patch_test.go.in](../../core/selector_patch_test.go.in) | 8 |
+| [core/transports.go](../../core/transports.go) | 4 |
 | [lib/account.dart](../../lib/account.dart) | 49 |
 | [lib/account_support.dart](../../lib/account_support.dart) | 15 |
 | [lib/appearance.dart](../../lib/appearance.dart) | 16 |
 | [lib/catalog.dart](../../lib/catalog.dart) | 25 |
 | [lib/connected.dart](../../lib/connected.dart) | 16 |
-| [lib/connection.dart](../../lib/connection.dart) | 41 |
-| [lib/core.dart](../../lib/core.dart) | 35 |
+| [lib/connection.dart](../../lib/connection.dart) | 44 |
+| [lib/core.dart](../../lib/core.dart) | 37 |
 | [lib/country_info.dart](../../lib/country_info.dart) | 3 |
 | [lib/flags.dart](../../lib/flags.dart) | 5 |
 | [lib/insights.dart](../../lib/insights.dart) | 10 |
@@ -610,10 +687,10 @@ flowchart TD
 | [lib/views.dart](../../lib/views.dart) | 37 |
 | [native/AppDelegate.swift](../../native/AppDelegate.swift) | 4 |
 | [native/Daemon.swift](../../native/Daemon.swift) | 40 |
-| [native/Desktop.swift](../../native/Desktop.swift) | 8 |
+| [native/Desktop.swift](../../native/Desktop.swift) | 9 |
 | [native/MainFlutterWindow.swift](../../native/MainFlutterWindow.swift) | 20 |
 | [native/Maintenance.swift](../../native/Maintenance.swift) | 14 |
-| [native/Peer.swift](../../native/Peer.swift) | 20 |
+| [native/Peer.swift](../../native/Peer.swift) | 21 |
 | [native/ProxyLease.h](../../native/ProxyLease.h) | 0 |
 | [native/ProxyOwner.m](../../native/ProxyOwner.m) | 10 |
 | [native/TunnelService.swift](../../native/TunnelService.swift) | 9 |
@@ -639,5 +716,5 @@ flowchart TD
 | [test/views_test.dart](../../test/views_test.dart) | 13 |
 | [tools/graph.py](../../tools/graph.py) | 12 |
 | [tools/release.py](../../tools/release.py) | 3 |
-| [tools/test_graph.py](../../tools/test_graph.py) | 8 |
+| [tools/test_graph.py](../../tools/test_graph.py) | 9 |
 | [tools/test_release.py](../../tools/test_release.py) | 3 |

@@ -1,0 +1,234 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package group
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/sagernet/sing-box/adapter/outbound"
+	"github.com/sagernet/sing-box/common/interrupt"
+	C "github.com/sagernet/sing-box/constant"
+	"github.com/sagernet/sing-box/log"
+	N "github.com/sagernet/sing/common/network"
+	"github.com/sagernet/sing/service"
+	"github.com/sagernet/sing/service/pause"
+)
+
+// Use the pinned selector's own test outbounds and real ranking, sample
+// rings, passive flow counters, interrupt groups and status implementation.
+// No timers, listeners or network connections are started by this fixture.
+func irsSelector(t *testing.T, tags ...string) *AutoSelector {
+	t.Helper()
+	s := dialSelector(tags...)
+	s.Adapter = outbound.NewAdapter(C.TypeAutoSelector, "pool", []string{N.NetworkTCP, N.NetworkUDP}, nil)
+	s.ctx, s.cancel = context.WithCancel(pause.WithDefaultManager(context.Background()))
+	t.Cleanup(s.cancel)
+	s.pause = service.FromContext[pause.Manager](s.ctx)
+	s.logger = log.NewNOPFactory().Logger()
+	s.interruptGroup, s.attachedGroup = interrupt.NewGroup(), interrupt.NewGroup()
+	s.interval, s.watchInterval, s.benchInterval = 120*time.Second, 30*time.Second, 900*time.Second
+	s.activeSize, s.expected, s.sampling = 1, 1, 10
+	s.passive, s.sites = true, make(map[string]*siteRecord)
+	s.applyDefaults()
+	if err := s.initializeMembers(); err != nil {
+		t.Fatal(err)
+	}
+	s.close = make(chan struct{})
+	s.started = true
+	s.evaluateLocked(time.Now())
+	return s
+}
+
+func irsState(t *testing.T, s *AutoSelector, want string) uint64 {
+	t.Helper()
+	state, generation, tags := s.MainPoolState()
+	if state != want || !slices.Equal(tags, s.All()) {
+		t.Fatalf("got %s, expected %s and complete tag list", state, want)
+	}
+	return generation
+}
+
+func TestIRSReserveEvidenceAndRecovery(t *testing.T) {
+	s := irsSelector(t, "member-0", "member-1")
+	gen := irsState(t, s, "UNMEASURED")
+	s.members["member-0"].put(rttFailed, time.Now())
+	if !slices.Equal(s.MainPoolUnmeasured(), []string{"member-1"}) {
+		t.Fatal("reserve must be explored separately")
+	}
+	irsState(t, s, "UNMEASURED")
+	reserve := s.members["member-1"]
+	reserve.put(time.Second, time.Now())
+	reserve.put(rttFailed, time.Now())
+	irsState(t, s, "USABLE")
+	if s.RecordMainPoolFailures(gen, s.tags) {
+		t.Fatal("a healthy reserve must protect the entire pool")
+	}
+	for i := 0; i < reserve.capacity; i++ {
+		reserve.put(rttFailed, time.Now())
+	}
+	gen = irsState(t, s, "DEAD")
+	if s.RecordMainPoolFailures(gen, []string{"member-1"}) ||
+		s.RecordMainPoolFailures(gen, []string{"member-0", "member-0"}) ||
+		!s.RecordMainPoolFailures(gen, s.tags) || !s.RecordMainPoolStalls(gen, []string{"member-1"}) {
+		t.Fatal("only a conclusive sweep may record failures and stalls")
+	}
+	reserve.penalize(time.Now(), dialBackoff, nil)
+	reserve.passive.suspectAt, reserve.passive.suspectUntil = time.Now(), time.Now().Add(time.Minute)
+	irsState(t, s, "STALLED")
+	if !s.RecoverMainPoolMember(gen, "member-1", 42*time.Millisecond) {
+		t.Fatal("failed to publish recovered reserve")
+	}
+	if gen == irsState(t, s, "USABLE") || s.RecordMainPoolFailures(gen, s.tags) {
+		t.Fatal("a stale sweep could supersede a proven recovery")
+	}
+	status := s.Status()
+	if status.Selected != "member-1" || status.SelectedUDP != "member-1" ||
+		status.MembersQualified != 1 || !status.Members[0].Active || status.Members[0].Tag != "member-1" {
+		t.Fatal("recovered reserve did not enter the real TCP/UDP selection")
+	}
+}
+
+func TestIRSStaleSamplesOfflineAndPathChange(t *testing.T) {
+	s := irsSelector(t, "member-0")
+	now := time.Now()
+	h := s.members["member-0"]
+	h.networkAt = now.Add(-time.Hour)
+	h.put(5*time.Millisecond, now.Add(-10*time.Minute))
+	gen := irsState(t, s, "UNMEASURED")
+	if s.RecordMainPoolFailures(gen, []string{"unknown"}) || !s.RecordMainPoolFailures(gen, s.tags) {
+		t.Fatal("unexpected discovery result")
+	}
+	irsState(t, s, "DEAD")
+	s.UndoMainPoolFailures(now)
+	irsState(t, s, "UNMEASURED")
+	h.put(rttFailed, time.Now())
+	gen = irsState(t, s, "DEAD")
+	s.PauseMainPool(true)
+	irsState(t, s, "PAUSED")
+	if s.RecoverMainPoolMember(gen, "member-0", time.Second) {
+		t.Fatal("accepted a response during sleep")
+	}
+	s.PauseMainPool(false)
+	if gen == irsState(t, s, "UNMEASURED") || s.RecordMainPoolFailures(gen, s.tags) {
+		t.Fatal("wake retained proof from old network")
+	}
+	s.commitRound([]probeResult{{tag: "member-0", value: time.Second, startedAt: now, at: time.Now()}}, now)
+	irsState(t, s, "UNMEASURED")
+	h.put(rttFailed, time.Now())
+	s.suspended, s.suspendedSince = true, time.Now()
+	irsState(t, s, "PAUSED")
+	s.suspendedSince = now.Add(-time.Minute)
+	irsState(t, s, "DEAD")
+	s.InvalidateMainPool()
+	irsState(t, s, "UNMEASURED")
+	s.cancel()
+	irsState(t, s, "PAUSED")
+}
+
+func TestIRSPassiveReplyAndAIIsolation(t *testing.T) {
+	main := irsSelector(t, "member-0")
+	ai := irsSelector(t, "member-1")
+	ai.Adapter = outbound.NewAdapter(C.TypeAutoSelector, "ai-pool", []string{N.NetworkTCP}, nil)
+	ai.members["member-1"].put(time.Millisecond, time.Now())
+	irsState(t, ai, "PAUSED")
+	main.members["member-0"].put(rttFailed, time.Now())
+	gen := irsState(t, main, "DEAD")
+	flow := main.newPassiveFlow("member-0", "", false)
+	flow.read(0)
+	irsState(t, main, "DEAD")
+	flow.read(1)
+	if gen == irsState(t, main, "USABLE") || main.RecordMainPoolFailures(gen, main.tags) {
+		t.Fatal("traffic did not invalidate a running sweep")
+	}
+	main.InvalidateMainPool()
+	irsState(t, main, "UNMEASURED")
+	flow.read(32 * 1024)
+	irsState(t, main, "USABLE")
+}
+
+func TestIRSConcurrentProbeBudget(t *testing.T) {
+	s := irsSelector(t, "member-0")
+	for i := 0; i < 4; i++ {
+		release, ok := s.AcquireMainPoolProbe(s.ctx)
+		if !ok {
+			t.Fatal("missing probe slot")
+		}
+		defer release()
+	}
+	stop, cancel := context.WithCancel(s.ctx)
+	cancel()
+	if _, ok := s.AcquireMainPoolProbe(stop); ok || len(s.evidence.slots) != 4 {
+		t.Fatal("cancellation consumed a slot or exceeded concurrency")
+	}
+	h := s.members["member-0"]
+	h.put(rttFailed, time.Now())
+	start := time.Now()
+	allocs := testing.AllocsPerRun(10000, func() { s.MainPoolState() })
+	t.Logf("single-member memory poll, %v per observation, %.0f allocs", time.Since(start)/10000, allocs)
+	if allocs != 0 || roundRequested(s) || h.probes != 1 {
+		t.Fatal("memory poll allocated, scheduled a request or changed the ring")
+	}
+	var wg sync.WaitGroup
+	for i := 0; i < 4; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for j := 0; j < 256; j++ {
+				s.MainPoolState()
+				s.ObserveMainReply()
+				s.Status()
+			}
+		}()
+	}
+	wg.Wait()
+	irsState(t, s, "USABLE")
+}
+
+func TestIRSShutdownWhileQueued(t *testing.T) {
+	s := irsSelector(t, "member-0")
+	for i := 0; i < 4; i++ {
+		release, ok := s.AcquireMainPoolProbe(s.ctx)
+		if !ok {
+			t.Fatal("could not reserve a probe slot")
+		}
+		defer release()
+	}
+	done := make(chan struct{})
+	go func() {
+		s.loop()
+		close(done)
+	}()
+	if err := s.shutdown(); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("shutdown left an initial round waiting on occupied slots")
+	}
+	if s.pauseCallback != nil || len(s.evidence.slots) != 4 {
+		t.Fatal("late callback or probe registered after shutdown")
+	}
+}
+
+func TestIRSFullReservePollCost(t *testing.T) {
+	tags := make([]string, 512)
+	for i := range tags {
+		tags[i] = fmt.Sprintf("member-%d", i)
+	}
+	s := irsSelector(t, tags...)
+	for _, h := range s.members {
+		h.put(rttFailed, time.Now())
+	}
+	start := time.Now()
+	allocations := testing.AllocsPerRun(200, func() { s.MainPoolState() })
+	if allocations != 0 || roundRequested(s) {
+		t.Fatal("expensive memory-only review")
+	}
+	t.Logf("512-member memory poll, %v per observation, %.0f allocs", time.Since(start)/200, allocations)
+	irsState(t, s, "DEAD")
+}

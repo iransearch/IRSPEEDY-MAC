@@ -48,6 +48,15 @@ class GraphTests(unittest.TestCase):
         self.assertIn(("build", "core/proxy.m", 1), edges)
         self.assertIn("net", {ext["to"] for ext in model["external"]})
 
+    def test_selector_templates_are_hashed_as_go_sources(self):
+        self.put("core/bridge.go.in", 'package group\nimport "context"\nfunc install() {}')
+        self.put("core/build.sh", 'cp "$here/"*.go.in .')
+        model = graph.generate(self.root)
+        self.assertIn("core/build.sh", graph.impact(model, "core/bridge.go.in"))
+        node = next(f for f in model["files"] if f["path"] == "core/bridge.go.in")
+        self.assertEqual(node["symbols"][0]["name"], "install")
+        self.assertIn("context", {ext["to"] for ext in model["external"]})
+
     def test_window_installation_and_background_service(self):
         self.put("native/MainFlutterWindow.swift", "MacInstallation.prepare()\nTunnelService.prepare()\n")
         self.put("native/UpdateKit.swift", "enum MacInstallation {}")

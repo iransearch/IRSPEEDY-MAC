@@ -127,7 +127,7 @@
     },
     {
       "path": "ci/test_proxy_daemon.swift",
-      "sha256": "481fc3ec1e01d15dc3755e805ee98fbd1216618a0e88b4b3729528c81d052d03",
+      "sha256": "f185389c0e530975d51d6b3011b2ce6241313ddfb51d023fe4636fcc2de1834b",
       "symbols": [
         {
           "line": 4,
@@ -185,32 +185,32 @@
           "name": "testNetworkLease"
         },
         {
-          "line": 141,
+          "line": 142,
           "kind": "func",
           "name": "expectCoreFailure"
         },
         {
-          "line": 148,
+          "line": 149,
           "kind": "func",
           "name": "testCoreFiles"
         },
         {
-          "line": 188,
+          "line": 189,
           "kind": "enum",
           "name": "Fixture"
         },
         {
-          "line": 192,
+          "line": 193,
           "kind": "func",
           "name": "privateCore"
         },
         {
-          "line": 214,
+          "line": 217,
           "kind": "func",
           "name": "testTunnelLifecycle"
         },
         {
-          "line": 219,
+          "line": 222,
           "kind": "func",
           "name": "snapshot"
         }
@@ -269,7 +269,7 @@
     },
     {
       "path": "ci/test_tunnel_service.swift",
-      "sha256": "e95eb6d4d2747e7a7670f08da79633e9af1fc0f88393bf16fd61549553df9616",
+      "sha256": "5fbb5dc7daf08329e203435e45939c48a9e96faac9e83d2172def8e3e73506ce",
       "symbols": [
         {
           "line": 4,
@@ -285,6 +285,11 @@
           "line": 66,
           "kind": "func",
           "name": "claim"
+        },
+        {
+          "line": 140,
+          "kind": "var",
+          "name": "environment"
         }
       ]
     },
@@ -338,12 +343,27 @@
     },
     {
       "path": "core/adapt_pool.py",
-      "sha256": "876f3f35fe00566b8abad27dbaffc81597a4ce87ec6334b7a4068883c9f41bd9",
+      "sha256": "58048e0b12a85273056983d06e5a51df935458e44fec60682f4b9ecf771911c8",
       "symbols": [
         {
           "line": 7,
           "kind": "function",
+          "name": "pinned"
+        },
+        {
+          "line": 15,
+          "kind": "function",
+          "name": "edit"
+        },
+        {
+          "line": 21,
+          "kind": "function",
           "name": "adapt"
+        },
+        {
+          "line": 123,
+          "kind": "function",
+          "name": "adapt_gateway"
         }
       ]
     },
@@ -384,13 +404,74 @@
       ]
     },
     {
+      "path": "core/bridge.go.in",
+      "sha256": "7a0632f099e4e5005be0a5d1cdc87b2cdeb6afd44b2588c4a6519848256421aa",
+      "symbols": [
+        {
+          "line": 20,
+          "kind": "type",
+          "name": "MainBridge"
+        },
+        {
+          "line": 25,
+          "kind": "var",
+          "name": "_"
+        },
+        {
+          "line": 27,
+          "kind": "func",
+          "name": "newMainBridge"
+        },
+        {
+          "line": 33,
+          "kind": "func",
+          "name": "Replace"
+        },
+        {
+          "line": 36,
+          "kind": "func",
+          "name": "Current"
+        },
+        {
+          "line": 37,
+          "kind": "func",
+          "name": "Selected"
+        },
+        {
+          "line": 43,
+          "kind": "func",
+          "name": "All"
+        },
+        {
+          "line": 51,
+          "kind": "func",
+          "name": "AttachConnection"
+        },
+        {
+          "line": 52,
+          "kind": "func",
+          "name": "SelectOutbound"
+        },
+        {
+          "line": 53,
+          "kind": "func",
+          "name": "DialContext"
+        },
+        {
+          "line": 59,
+          "kind": "func",
+          "name": "ListenPacket"
+        }
+      ]
+    },
+    {
       "path": "core/build.sh",
-      "sha256": "bef97e8eb7fd8fbaa222a309e18d5e16ea59544d3f20253a512b7acab54d2572",
+      "sha256": "a1771e4b908f155dff5b6a75e161b22b7e4c497825c6ebe84774ad324a335afe",
       "symbols": []
     },
     {
       "path": "core/diagnostics.go",
-      "sha256": "37eefb18f786f62420f43be274c2f81ae49a3111c340a80d640d4d5b73d81a5c",
+      "sha256": "b8dd6bf35bdcc0ff84ab7af8899abc385dc51911e0a51360ad8dcf3c318d14c4",
       "symbols": [
         {
           "line": 26,
@@ -456,7 +537,7 @@
     },
     {
       "path": "core/diagnostics_test.go",
-      "sha256": "778081246a9a01b28c56ea125f844a84c57437700230550c86a0c9f507472d1d",
+      "sha256": "7bc9a462f7d4444faeb283d6b4fc4e145b11f0b2eb971315f1215c6b39e7b940",
       "symbols": [
         {
           "line": 22,
@@ -477,6 +558,22 @@
           "line": 125,
           "kind": "func",
           "name": "TestAppTotalsBoundedPrivateAndConcurrent"
+        }
+      ]
+    },
+    {
+      "path": "core/gateway_darwin.go.in",
+      "sha256": "b2d385167125c3ac9c9e16e5f3e050a7bcfd26c81ef229214cb25ece17b20b51",
+      "symbols": [
+        {
+          "line": 17,
+          "kind": "func",
+          "name": "GatewayAddresses"
+        },
+        {
+          "line": 42,
+          "kind": "func",
+          "name": "gatewayIP"
         }
       ]
     },
@@ -651,85 +748,90 @@
     },
     {
       "path": "core/main.go",
-      "sha256": "c3df2eba6316f8aeb73e307f82c7239d1b69443f58b620c351a723779a690db7",
+      "sha256": "5b9fe9ed0c4daccf6d33b6263020b1ce587af1470fffd7a41aa2ad3868d88748",
       "symbols": [
         {
-          "line": 30,
+          "line": 28,
           "kind": "type",
           "name": "object"
         },
         {
-          "line": 32,
+          "line": 30,
           "kind": "const",
           "name": "loopback"
         },
         {
-          "line": 34,
+          "line": 32,
           "kind": "var",
           "name": "failed"
         },
         {
-          "line": 35,
+          "line": 33,
           "kind": "var",
           "name": "errNoInterface"
         },
         {
-          "line": 40,
+          "line": 38,
           "kind": "var",
           "name": "protocolOutput"
         },
         {
-          "line": 42,
+          "line": 40,
           "kind": "func",
           "name": "isolateProtocol"
         },
         {
-          "line": 64,
+          "line": 62,
           "kind": "func",
           "name": "routePool"
         },
         {
-          "line": 80,
+          "line": 69,
+          "kind": "func",
+          "name": "autoPool"
+        },
+        {
+          "line": 82,
           "kind": "func",
           "name": "waitForNetwork"
         },
         {
-          "line": 100,
+          "line": 102,
           "kind": "type",
           "name": "reservations"
         },
         {
-          "line": 102,
+          "line": 104,
           "kind": "func",
           "name": "allocate"
         },
         {
-          "line": 111,
+          "line": 113,
           "kind": "func",
           "name": "release"
         },
         {
-          "line": 120,
+          "line": 122,
           "kind": "func",
           "name": "configureTUN"
         },
         {
-          "line": 135,
+          "line": 137,
           "kind": "func",
           "name": "addProbe"
         },
         {
-          "line": 144,
+          "line": 146,
           "kind": "func",
           "name": "serve"
         },
         {
-          "line": 345,
+          "line": 308,
           "kind": "func",
           "name": "run"
         },
         {
-          "line": 390,
+          "line": 353,
           "kind": "func",
           "name": "main"
         }
@@ -895,80 +997,85 @@
     },
     {
       "path": "core/policy_stats.go",
-      "sha256": "e180cdd4e6f2c007b2f3b16bc9f09fe33b768717b3c697b4f6a1d82d1c7a994c",
+      "sha256": "40818f8e36fed7092fcd76f26bb3d33812a21595e47a90a3dcbf7bdca3d38e50",
       "symbols": [
         {
-          "line": 23,
+          "line": 24,
           "kind": "type",
           "name": "meter"
         },
         {
-          "line": 29,
+          "line": 30,
           "kind": "func",
           "name": "application"
         },
         {
-          "line": 39,
+          "line": 40,
           "kind": "var",
           "name": "_"
         },
         {
-          "line": 41,
+          "line": 42,
           "kind": "func",
           "name": "observe"
         },
         {
-          "line": 51,
+          "line": 52,
           "kind": "func",
           "name": "RoutedConnection"
         },
         {
-          "line": 59,
+          "line": 60,
           "kind": "func",
           "name": "RoutedPacketConnection"
         },
         {
-          "line": 67,
+          "line": 68,
           "kind": "func",
           "name": "RoutedFlow"
         },
         {
-          "line": 74,
+          "line": 83,
           "kind": "type",
           "name": "meteredFlow"
         },
         {
-          "line": 79,
+          "line": 89,
           "kind": "func",
           "name": "AttachFlow"
         },
         {
-          "line": 80,
+          "line": 90,
           "kind": "func",
           "name": "CountForward"
         },
         {
-          "line": 81,
+          "line": 91,
           "kind": "func",
           "name": "CountReverse"
         },
         {
-          "line": 85,
+          "line": 98,
           "kind": "func",
           "name": "FlowEstablished"
         },
         {
-          "line": 86,
+          "line": 99,
           "kind": "func",
           "name": "CloseFlow"
         },
         {
-          "line": 88,
+          "line": 101,
           "kind": "func",
           "name": "report"
         },
         {
-          "line": 95,
+          "line": 108,
+          "kind": "func",
+          "name": "physicalName"
+        },
+        {
+          "line": 115,
           "kind": "func",
           "name": "monitor"
         }
@@ -1017,6 +1124,270 @@
           "line": 166,
           "kind": "func",
           "name": "TestDedicatedAppMode"
+        }
+      ]
+    },
+    {
+      "path": "core/pool_recovery.go",
+      "sha256": "ced35adb3f22c2d140f29de374105d0fead55403788f9c083e013a30082a4950",
+      "symbols": [
+        {
+          "line": 21,
+          "kind": "type",
+          "name": "environment"
+        },
+        {
+          "line": 26,
+          "kind": "func",
+          "name": "parseEnvironment"
+        },
+        {
+          "line": 42,
+          "kind": "func",
+          "name": "paused"
+        },
+        {
+          "line": 43,
+          "kind": "func",
+          "name": "period"
+        },
+        {
+          "line": 52,
+          "kind": "type",
+          "name": "recoveryClock"
+        },
+        {
+          "line": 58,
+          "kind": "func",
+          "name": "invalidate"
+        },
+        {
+          "line": 61,
+          "kind": "func",
+          "name": "exhausted"
+        },
+        {
+          "line": 62,
+          "kind": "func",
+          "name": "due"
+        },
+        {
+          "line": 91,
+          "kind": "func",
+          "name": "finish"
+        },
+        {
+          "line": 106,
+          "kind": "type",
+          "name": "poolHealth"
+        },
+        {
+          "line": 115,
+          "kind": "type",
+          "name": "review"
+        },
+        {
+          "line": 128,
+          "kind": "type",
+          "name": "reviewResult"
+        },
+        {
+          "line": 134,
+          "kind": "func",
+          "name": "valid"
+        },
+        {
+          "line": 141,
+          "kind": "func",
+          "name": "physical"
+        },
+        {
+          "line": 151,
+          "kind": "func",
+          "name": "bothFailed"
+        },
+        {
+          "line": 163,
+          "kind": "type",
+          "name": "memberResult"
+        },
+        {
+          "line": 171,
+          "kind": "func",
+          "name": "sweep"
+        },
+        {
+          "line": 226,
+          "kind": "func",
+          "name": "ConfirmPoolExhausted"
+        },
+        {
+          "line": 272,
+          "kind": "func",
+          "name": "current"
+        }
+      ]
+    },
+    {
+      "path": "core/pool_recovery_test.go",
+      "sha256": "8117af228886343877fae90c625f6052d70bdcae385f663ac9f338202792b98e",
+      "symbols": [
+        {
+          "line": 15,
+          "kind": "type",
+          "name": "evidenceFixture"
+        },
+        {
+          "line": 24,
+          "kind": "func",
+          "name": "MainPoolState"
+        },
+        {
+          "line": 27,
+          "kind": "func",
+          "name": "MainPoolUnmeasured"
+        },
+        {
+          "line": 28,
+          "kind": "func",
+          "name": "RecoverMainPoolMember"
+        },
+        {
+          "line": 35,
+          "kind": "func",
+          "name": "RecordMainPoolFailures"
+        },
+        {
+          "line": 39,
+          "kind": "func",
+          "name": "RecordMainPoolStalls"
+        },
+        {
+          "line": 43,
+          "kind": "func",
+          "name": "UndoMainPoolFailures"
+        },
+        {
+          "line": 44,
+          "kind": "func",
+          "name": "AcquireMainPoolProbe"
+        },
+        {
+          "line": 51,
+          "kind": "func",
+          "name": "reviewFixture"
+        },
+        {
+          "line": 87,
+          "kind": "func",
+          "name": "TestRecoveryExhaustionProof"
+        },
+        {
+          "line": 111,
+          "kind": "func",
+          "name": "TestRecoveryVeto"
+        },
+        {
+          "line": 180,
+          "kind": "func",
+          "name": "TestRecoveryClock"
+        },
+        {
+          "line": 220,
+          "kind": "func",
+          "name": "TestRecoveryEnvironmentProtocol"
+        },
+        {
+          "line": 234,
+          "kind": "func",
+          "name": "TestRecoveryCancellationBounded"
+        }
+      ]
+    },
+    {
+      "path": "core/pool_runtime.go",
+      "sha256": "4ffa24d643a715e428c278702a75cba3a20dea17077edf42d00600cb5d43ec33",
+      "symbols": [
+        {
+          "line": 23,
+          "kind": "type",
+          "name": "poolRuntime"
+        },
+        {
+          "line": 31,
+          "kind": "func",
+          "name": "close"
+        },
+        {
+          "line": 41,
+          "kind": "type",
+          "name": "poolSession"
+        },
+        {
+          "line": 49,
+          "kind": "func",
+          "name": "newPoolSession"
+        },
+        {
+          "line": 58,
+          "kind": "func",
+          "name": "close"
+        },
+        {
+          "line": 59,
+          "kind": "func",
+          "name": "attach"
+        },
+        {
+          "line": 69,
+          "kind": "func",
+          "name": "memberPaths"
+        },
+        {
+          "line": 94,
+          "kind": "func",
+          "name": "startPool"
+        },
+        {
+          "line": 154,
+          "kind": "func",
+          "name": "complete"
+        },
+        {
+          "line": 169,
+          "kind": "func",
+          "name": "shuffled"
+        },
+        {
+          "line": 175,
+          "kind": "func",
+          "name": "validate"
+        },
+        {
+          "line": 182,
+          "kind": "func",
+          "name": "stage"
+        },
+        {
+          "line": 200,
+          "kind": "func",
+          "name": "publish"
+        }
+      ]
+    },
+    {
+      "path": "core/pool_runtime_test.go",
+      "sha256": "79c3f03d891c61ee4b303f97cf066965ca05cdb54fcf5896e382ac69310e4b6f",
+      "symbols": [
+        {
+          "line": 20,
+          "kind": "func",
+          "name": "TestPoolLiveReplacement"
+        },
+        {
+          "line": 118,
+          "kind": "func",
+          "name": "TestPoolPreservesTransportSettings"
         }
       ]
     },
@@ -1206,7 +1577,7 @@
     },
     {
       "path": "core/profiles_xhttp.go",
-      "sha256": "bcdf3ffa2c35ba22a60d577d46657d2e3f1cd25cbc340ca3c5ce1fcd7dc8c47d",
+      "sha256": "ecd6a98b35db1e925e09d094181334077fff08e6eaa0b5b44aa64fa4f1b27a82",
       "symbols": [
         {
           "line": 16,
@@ -1214,17 +1585,22 @@
           "name": "xhttpExtra"
         },
         {
-          "line": 22,
+          "line": 23,
           "kind": "var",
           "name": "httpFieldName"
         },
         {
-          "line": 24,
+          "line": 28,
+          "kind": "func",
+          "name": "applyXMUX"
+        },
+        {
+          "line": 71,
           "kind": "func",
           "name": "applyXHTTP"
         },
         {
-          "line": 91,
+          "line": 141,
           "kind": "func",
           "name": "xhttpOptions"
         }
@@ -1342,6 +1718,121 @@
       ]
     },
     {
+      "path": "core/recovery_paths_test.go",
+      "sha256": "f9e9c853305bb34d9d09826f8bde0058baee46bd58744b2b472cfc3911a615cd",
+      "symbols": [
+        {
+          "line": 24,
+          "kind": "func",
+          "name": "TestRecoveryAuthenticatedMemberPaths"
+        },
+        {
+          "line": 106,
+          "kind": "func",
+          "name": "TestPoolLiveReserveRecovery"
+        }
+      ]
+    },
+    {
+      "path": "core/recovery_probe.go",
+      "sha256": "748df4f81976bf4107b676f5507a548f0e6e81e6c9db816b9b4966b2932bb6b2",
+      "symbols": [
+        {
+          "line": 18,
+          "kind": "type",
+          "name": "probeVerdict"
+        },
+        {
+          "line": 29,
+          "kind": "func",
+          "name": "probePair"
+        },
+        {
+          "line": 59,
+          "kind": "func",
+          "name": "confirmPoolTLS"
+        },
+        {
+          "line": 66,
+          "kind": "type",
+          "name": "memberProbe"
+        },
+        {
+          "line": 74,
+          "kind": "func",
+          "name": "verified"
+        },
+        {
+          "line": 127,
+          "kind": "const",
+          "name": "recoverySize"
+        },
+        {
+          "line": 129,
+          "kind": "func",
+          "name": "recoverMember"
+        },
+        {
+          "line": 139,
+          "kind": "func",
+          "name": "measure"
+        },
+        {
+          "line": 168,
+          "kind": "func",
+          "name": "download"
+        }
+      ]
+    },
+    {
+      "path": "core/recovery_probe_darwin.go",
+      "sha256": "1892a0cdb7f96c10801575c10f84a0ac2f2211ac7000c6f05c7da9e333bda467",
+      "symbols": [
+        {
+          "line": 15,
+          "kind": "func",
+          "name": "physicalInternet"
+        }
+      ]
+    },
+    {
+      "path": "core/recovery_probe_darwin_test.go",
+      "sha256": "6dd3432660a8b64717eb00f5ec034e76765de45fccf73ac9ea1ede565c0c9d9c",
+      "symbols": [
+        {
+          "line": 9,
+          "kind": "func",
+          "name": "TestRecoveryRefusesNonphysicalRoutes"
+        }
+      ]
+    },
+    {
+      "path": "core/recovery_probe_test.go",
+      "sha256": "a2dd6971a5a4dcaca2599bba8a72d63bd85931dbaf2318d0481f8a1663b55a42",
+      "symbols": [
+        {
+          "line": 21,
+          "kind": "func",
+          "name": "recoveryFixture"
+        },
+        {
+          "line": 64,
+          "kind": "func",
+          "name": "TestRecoveryProbeTLS"
+        },
+        {
+          "line": 92,
+          "kind": "func",
+          "name": "TestRecoveryProbePair"
+        },
+        {
+          "line": 120,
+          "kind": "func",
+          "name": "TestRecoveryMemberTransfer"
+        }
+      ]
+    },
+    {
       "path": "core/route_pool_test.go",
       "sha256": "e192ae2e860e2046b606eb097b7ce8a699b576aa4d95b6e33b5e2d716367e5bb",
       "symbols": [
@@ -1364,6 +1855,179 @@
           "line": 99,
           "kind": "func",
           "name": "TestWaitForNetworkCanHandleLatePublicationOrCancel"
+        }
+      ]
+    },
+    {
+      "path": "core/selector_patch.go.in",
+      "sha256": "61d2f0a93739dac7361af512c2410ac41307656a476919a8536183b0674663cb",
+      "symbols": [
+        {
+          "line": 13,
+          "kind": "const",
+          "name": "mainTrafficWindow"
+        },
+        {
+          "line": 15,
+          "kind": "var",
+          "name": "mainTrafficOrigin"
+        },
+        {
+          "line": 17,
+          "kind": "type",
+          "name": "poolEvidence"
+        },
+        {
+          "line": 25,
+          "kind": "func",
+          "name": "ObserveMainReply"
+        },
+        {
+          "line": 38,
+          "kind": "func",
+          "name": "mainEvidence"
+        },
+        {
+          "line": 63,
+          "kind": "func",
+          "name": "MainPoolState"
+        },
+        {
+          "line": 70,
+          "kind": "func",
+          "name": "mainStateLocked"
+        },
+        {
+          "line": 119,
+          "kind": "func",
+          "name": "MainPoolUnmeasured"
+        },
+        {
+          "line": 138,
+          "kind": "func",
+          "name": "RecoverMainPoolMember"
+        },
+        {
+          "line": 159,
+          "kind": "func",
+          "name": "canRecordMainLocked"
+        },
+        {
+          "line": 166,
+          "kind": "func",
+          "name": "RecordMainPoolFailures"
+        },
+        {
+          "line": 201,
+          "kind": "func",
+          "name": "RecordMainPoolStalls"
+        },
+        {
+          "line": 225,
+          "kind": "func",
+          "name": "invalidateMainLocked"
+        },
+        {
+          "line": 240,
+          "kind": "func",
+          "name": "InvalidateMainPool"
+        },
+        {
+          "line": 249,
+          "kind": "func",
+          "name": "PauseMainPool"
+        },
+        {
+          "line": 261,
+          "kind": "func",
+          "name": "UndoMainPoolFailures"
+        },
+        {
+          "line": 275,
+          "kind": "func",
+          "name": "AcquireMainPoolProbe"
+        },
+        {
+          "line": 293,
+          "kind": "func",
+          "name": "mainProbePassed"
+        },
+        {
+          "line": 302,
+          "kind": "func",
+          "name": "RetireMainPool"
+        }
+      ]
+    },
+    {
+      "path": "core/selector_patch_test.go.in",
+      "sha256": "0c3f560bc2cd086c24668af78077a95c80be1c7191800ca916d87902e21b0afc",
+      "symbols": [
+        {
+          "line": 24,
+          "kind": "func",
+          "name": "irsSelector"
+        },
+        {
+          "line": 46,
+          "kind": "func",
+          "name": "irsState"
+        },
+        {
+          "line": 55,
+          "kind": "func",
+          "name": "TestIRSReserveEvidenceAndRecovery"
+        },
+        {
+          "line": 95,
+          "kind": "func",
+          "name": "TestIRSStaleSamplesOfflineAndPathChange"
+        },
+        {
+          "line": 132,
+          "kind": "func",
+          "name": "TestIRSPassiveReplyAndAIIsolation"
+        },
+        {
+          "line": 153,
+          "kind": "func",
+          "name": "TestIRSConcurrentProbeBudget"
+        },
+        {
+          "line": 191,
+          "kind": "func",
+          "name": "TestIRSShutdownWhileQueued"
+        },
+        {
+          "line": 218,
+          "kind": "func",
+          "name": "TestIRSFullReservePollCost"
+        }
+      ]
+    },
+    {
+      "path": "core/transports.go",
+      "sha256": "e9fa3f03bff748dc964a8ece953429149a9a730a9314f0df610acbd791ae031e",
+      "symbols": [
+        {
+          "line": 17,
+          "kind": "type",
+          "name": "transportBatch"
+        },
+        {
+          "line": 24,
+          "kind": "func",
+          "name": "prepare"
+        },
+        {
+          "line": 65,
+          "kind": "func",
+          "name": "start"
+        },
+        {
+          "line": 104,
+          "kind": "func",
+          "name": "close"
         }
       ]
     },
@@ -2004,7 +2668,7 @@
     },
     {
       "path": "lib/connection.dart",
-      "sha256": "4cbaeee9e9f78038cdf5e6f22b0635899520013e1c32cf53e93be5435383f967",
+      "sha256": "9d1b36ac43b88e82212faf1142075ec278fc856792a46a13ba8a29c9d9bf6d73",
       "symbols": [
         {
           "line": 14,
@@ -2067,147 +2731,162 @@
           "name": "_clearTemporaryProxy"
         },
         {
-          "line": 90,
+          "line": 92,
           "kind": "get",
           "name": "automatic"
         },
         {
-          "line": 91,
+          "line": 93,
           "kind": "get",
           "name": "shareBusy"
         },
         {
-          "line": 100,
+          "line": 102,
           "kind": "function",
           "name": "stillAllowed"
         },
         {
-          "line": 109,
+          "line": 114,
+          "kind": "function",
+          "name": "setEnvironment"
+        },
+        {
+          "line": 127,
+          "kind": "function",
+          "name": "_forwardEnvironment"
+        },
+        {
+          "line": 137,
+          "kind": "function",
+          "name": "_resumeReconnect"
+        },
+        {
+          "line": 145,
           "kind": "function",
           "name": "setOnline"
         },
         {
-          "line": 125,
+          "line": 157,
           "kind": "function",
           "name": "saveUsage"
         },
         {
-          "line": 133,
+          "line": 165,
           "kind": "function",
           "name": "resetUsage"
         },
         {
-          "line": 158,
+          "line": 190,
           "kind": "function",
           "name": "_command"
         },
         {
-          "line": 166,
+          "line": 198,
           "kind": "function",
           "name": "locate"
         },
         {
-          "line": 183,
+          "line": 215,
           "kind": "function",
           "name": "checkServices"
         },
         {
-          "line": 201,
+          "line": 233,
           "kind": "function",
           "name": "toggleZone"
         },
         {
-          "line": 229,
+          "line": 261,
           "kind": "function",
           "name": "liveShare"
         },
         {
-          "line": 262,
+          "line": 294,
           "kind": "function",
           "name": "_update"
         },
         {
-          "line": 285,
+          "line": 317,
           "kind": "function",
           "name": "_notify"
         },
         {
-          "line": 289,
+          "line": 321,
           "kind": "function",
           "name": "recover"
         },
         {
-          "line": 315,
+          "line": 347,
           "kind": "function",
           "name": "configure"
         },
         {
-          "line": 327,
+          "line": 359,
           "kind": "function",
           "name": "updateAccount"
         },
         {
-          "line": 340,
+          "line": 374,
           "kind": "function",
           "name": "_health"
         },
         {
-          "line": 381,
+          "line": 416,
           "kind": "function",
           "name": "_lost"
         },
         {
-          "line": 399,
+          "line": 434,
           "kind": "function",
           "name": "_reconnect"
         },
         {
-          "line": 426,
+          "line": 461,
           "kind": "function",
           "name": "start"
         },
         {
-          "line": 463,
+          "line": 498,
           "kind": "function",
           "name": "_attempt"
         },
         {
-          "line": 560,
+          "line": 596,
           "kind": "function",
           "name": "_idle"
         },
         {
-          "line": 571,
+          "line": 607,
           "kind": "function",
           "name": "_release"
         },
         {
-          "line": 602,
+          "line": 638,
           "kind": "function",
           "name": "_cancelTimers"
         },
         {
-          "line": 609,
+          "line": 645,
           "kind": "function",
           "name": "stop"
         },
         {
-          "line": 619,
+          "line": 660,
           "kind": "function",
           "name": "_stop"
         },
         {
-          "line": 627,
+          "line": 668,
           "kind": "function",
           "name": "dispose"
         },
         {
-          "line": 636,
+          "line": 677,
           "kind": "class",
           "name": "SocketChanged"
         },
         {
-          "line": 640,
+          "line": 681,
           "kind": "class",
           "name": "QuotaExhausted"
         }
@@ -2215,7 +2894,7 @@
     },
     {
       "path": "lib/core.dart",
-      "sha256": "5fcca89686950c7c5f106510619d25bc5253948d208051a051075609877af50d",
+      "sha256": "e3b3615c976518b39be788cd15cd5e922625d1af6b3b322ba452f15c87d78570",
       "symbols": [
         {
           "line": 10,
@@ -2283,112 +2962,122 @@
           "name": "_Child"
         },
         {
-          "line": 139,
+          "line": 140,
           "kind": "function",
           "name": "_eof"
         },
         {
-          "line": 144,
+          "line": 145,
           "kind": "function",
           "name": "ready"
         },
         {
-          "line": 147,
+          "line": 148,
           "kind": "function",
           "name": "close"
         },
         {
-          "line": 149,
+          "line": 152,
+          "kind": "function",
+          "name": "writeCommand"
+        },
+        {
+          "line": 169,
           "kind": "function",
           "name": "_close"
         },
         {
-          "line": 163,
+          "line": 185,
+          "kind": "function",
+          "name": "environmentMode"
+        },
+        {
+          "line": 196,
           "kind": "class",
           "name": "ThroneCore"
         },
         {
-          "line": 168,
+          "line": 201,
           "kind": "function",
           "name": "Function"
         },
         {
-          "line": 181,
+          "line": 214,
           "kind": "get",
           "name": "traffic"
         },
         {
-          "line": 183,
+          "line": 216,
           "kind": "function",
           "name": "takeUpdates"
         },
         {
-          "line": 191,
+          "line": 224,
           "kind": "function",
           "name": "command"
         },
         {
-          "line": 199,
+          "line": 231,
           "kind": "get",
           "name": "connected"
         },
         {
-          "line": 203,
+          "line": 235,
           "kind": "function",
           "name": "proxyHealthy"
         },
         {
-          "line": 210,
+          "line": 242,
           "kind": "function",
           "name": "_spawn"
         },
         {
-          "line": 227,
+          "line": 259,
           "kind": "function",
           "name": "recover"
         },
         {
-          "line": 245,
+          "line": 277,
           "kind": "function",
           "name": "_prepare"
         },
         {
-          "line": 259,
+          "line": 291,
           "kind": "function",
           "name": "test"
         },
         {
-          "line": 279,
+          "line": 311,
           "kind": "function",
           "name": "cancelTests"
         },
         {
-          "line": 286,
+          "line": 318,
           "kind": "function",
           "name": "connect"
         },
         {
-          "line": 289,
+          "line": 321,
           "kind": "function",
           "name": "connectTemporaryProxy"
         },
         {
-          "line": 292,
+          "line": 324,
           "kind": "function",
           "name": "_connect"
         },
         {
-          "line": 353,
+          "line": 385,
           "kind": "function",
           "name": "disconnect"
         },
         {
-          "line": 361,
+          "line": 393,
           "kind": "function",
           "name": "_stop"
         },
         {
-          "line": 397,
+          "line": 429,
           "kind": "function",
           "name": "closeProxySession"
         }
@@ -2671,7 +3360,7 @@
     },
     {
       "path": "lib/main.dart",
-      "sha256": "424552a5e83fb7db16525ea8461a6fa05b25abee07a730adff0e5222b5389120",
+      "sha256": "b0be5fd77ab4a95b5d690c76014fa2c7844ce862cc9d0465c9c4c3ec3360ba6b",
       "symbols": [
         {
           "line": 15,
@@ -3962,7 +4651,7 @@
     },
     {
       "path": "native/Desktop.swift",
-      "sha256": "e9336a6e825869b28b3b255ea98583cc9b3a51116a775d785816f7d20c865f4c",
+      "sha256": "9879fee9dcdac5c600eb0606a7d7b2d8a425f0600eb6d8df4b9ca426fc90f2a8",
       "symbols": [
         {
           "line": 4,
@@ -3985,22 +4674,27 @@
           "name": "Desktop"
         },
         {
-          "line": 59,
+          "line": 56,
+          "kind": "func",
+          "name": "publishEnvironment"
+        },
+        {
+          "line": 79,
           "kind": "func",
           "name": "start"
         },
         {
-          "line": 81,
+          "line": 112,
           "kind": "func",
           "name": "update"
         },
         {
-          "line": 92,
+          "line": 123,
           "kind": "func",
           "name": "appearance"
         },
         {
-          "line": 97,
+          "line": 128,
           "kind": "func",
           "name": "handle"
         }
@@ -4190,7 +4884,7 @@
     },
     {
       "path": "native/Peer.swift",
-      "sha256": "0efc1e39e9e6f85153776fac9fdb8efd627315a126304eaab485aa4586787dcf",
+      "sha256": "ccabdb7e47966630580bf78399923521407e1aabfeab076018e824a9c6d469d1",
       "symbols": [
         {
           "line": 4,
@@ -4260,35 +4954,40 @@
         {
           "line": 73,
           "kind": "struct",
+          "name": "PoolEnvironment"
+        },
+        {
+          "line": 97,
+          "kind": "struct",
           "name": "SessionRequest"
         },
         {
-          "line": 74,
+          "line": 98,
           "kind": "struct",
           "name": "Share"
         },
         {
-          "line": 79,
+          "line": 103,
           "kind": "struct",
           "name": "Policy"
         },
         {
-          "line": 88,
+          "line": 112,
           "kind": "func",
           "name": "command"
         },
         {
-          "line": 99,
+          "line": 130,
           "kind": "func",
           "name": "canonical"
         },
         {
-          "line": 130,
+          "line": 161,
           "kind": "enum",
           "name": "ProxyCommand"
         },
         {
-          "line": 141,
+          "line": 172,
           "kind": "func",
           "name": "parse"
         }
@@ -4590,7 +5289,7 @@
     },
     {
       "path": "pubspec.yaml",
-      "sha256": "6e7be6f13c7c49609f1cc626b0edb53bf5146ca588a2d62b36918c600a1efd0d",
+      "sha256": "55058e8d907e04529719bf4c8b91f8c6733e6f1ce9d5817175d5cf0d5c6c518f",
       "symbols": []
     },
     {
@@ -4696,7 +5395,7 @@
     },
     {
       "path": "test/desktop_test.dart",
-      "sha256": "5cddda3b495767a9bc0af806dc79b86e3b84ea7c772c08d8859bc346e79d8b53",
+      "sha256": "91144c056087c819dd704df42981ab83a8538859dc9d71df876f587d828adc6d",
       "symbols": [
         {
           "line": 15,
@@ -4722,7 +5421,7 @@
     },
     {
       "path": "test/installed_proxy_test.dart",
-      "sha256": "f6278a41d62098ca20007349764de01d7d128bce8f696de3fbc5bd3fe941315e",
+      "sha256": "560f3e5717f873ce3a0aa2606059252b0b9501ed7352f7d3711930597cec4384",
       "symbols": [
         {
           "line": 12,
@@ -4730,37 +5429,37 @@
           "name": "_Helper"
         },
         {
-          "line": 39,
+          "line": 40,
           "kind": "get",
           "name": "stdout"
         },
         {
-          "line": 41,
+          "line": 42,
           "kind": "get",
           "name": "stderr"
         },
         {
-          "line": 43,
+          "line": 44,
           "kind": "get",
           "name": "exitCode"
         },
         {
-          "line": 45,
+          "line": 46,
           "kind": "function",
           "name": "kill"
         },
         {
-          "line": 48,
+          "line": 49,
           "kind": "function",
           "name": "main"
         },
         {
-          "line": 58,
+          "line": 59,
           "kind": "function",
           "name": "prepare"
         },
         {
-          "line": 67,
+          "line": 68,
           "kind": "function",
           "name": "connect"
         }
@@ -4930,7 +5629,7 @@
     },
     {
       "path": "tools/graph.py",
-      "sha256": "605340fee9cf7d6a4ce7c97d8a85faa86b47cb997ad13bf4a157121b0b7fdb8e",
+      "sha256": "27959dad52957ea77cc9444cf202da65e6f59180a5a2d7cc89ac2f4e04f853f7",
       "symbols": [
         {
           "line": 35,
@@ -5017,7 +5716,7 @@
     },
     {
       "path": "tools/test_graph.py",
-      "sha256": "e28b674ce38bfce893f358b794f91ca82486c19144c8e21315ad457726d75aa1",
+      "sha256": "3017da13d2089b9e4174bb95b32889fecec326f4011b34efde87f9300491643b",
       "symbols": [
         {
           "line": 8,
@@ -5047,15 +5746,20 @@
         {
           "line": 51,
           "kind": "function",
+          "name": "test_selector_templates_are_hashed_as_go_sources"
+        },
+        {
+          "line": 60,
+          "kind": "function",
           "name": "test_window_installation_and_background_service"
         },
         {
-          "line": 61,
+          "line": 70,
           "kind": "function",
           "name": "test_stale_content_and_generated_exclusions"
         },
         {
-          "line": 72,
+          "line": 81,
           "kind": "function",
           "name": "test_broken_local_import_and_unknown_path"
         }
@@ -5422,37 +6126,37 @@
     },
     {
       "from": "ci/test_proxy_daemon.swift",
-      "line": 154,
+      "line": 155,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
     {
       "from": "ci/test_proxy_daemon.swift",
-      "line": 155,
-      "kind": "executable",
-      "to": "core/main.go"
-    },
-    {
-      "from": "ci/test_proxy_daemon.swift",
-      "line": 160,
+      "line": 156,
       "kind": "executable",
       "to": "core/main.go"
     },
     {
       "from": "ci/test_proxy_daemon.swift",
       "line": 161,
+      "kind": "executable",
+      "to": "core/main.go"
+    },
+    {
+      "from": "ci/test_proxy_daemon.swift",
+      "line": 162,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
     {
       "from": "ci/test_proxy_daemon.swift",
-      "line": 163,
+      "line": 164,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
     {
       "from": "ci/test_proxy_daemon.swift",
-      "line": 197,
+      "line": 198,
       "kind": "executable",
       "to": "core/main.go"
     },
@@ -5598,6 +6302,12 @@
       "from": "core/build.sh",
       "line": 28,
       "kind": "build",
+      "to": "core/bridge.go.in"
+    },
+    {
+      "from": "core/build.sh",
+      "line": 28,
+      "kind": "build",
       "to": "core/diagnostics.go"
     },
     {
@@ -5605,6 +6315,12 @@
       "line": 28,
       "kind": "build",
       "to": "core/diagnostics_test.go"
+    },
+    {
+      "from": "core/build.sh",
+      "line": 28,
+      "kind": "build",
+      "to": "core/gateway_darwin.go.in"
     },
     {
       "from": "core/build.sh",
@@ -5670,6 +6386,30 @@
       "from": "core/build.sh",
       "line": 28,
       "kind": "build",
+      "to": "core/pool_recovery.go"
+    },
+    {
+      "from": "core/build.sh",
+      "line": 28,
+      "kind": "build",
+      "to": "core/pool_recovery_test.go"
+    },
+    {
+      "from": "core/build.sh",
+      "line": 28,
+      "kind": "build",
+      "to": "core/pool_runtime.go"
+    },
+    {
+      "from": "core/build.sh",
+      "line": 28,
+      "kind": "build",
+      "to": "core/pool_runtime_test.go"
+    },
+    {
+      "from": "core/build.sh",
+      "line": 28,
+      "kind": "build",
       "to": "core/profiles.go"
     },
     {
@@ -5706,7 +6446,55 @@
       "from": "core/build.sh",
       "line": 28,
       "kind": "build",
+      "to": "core/recovery_paths_test.go"
+    },
+    {
+      "from": "core/build.sh",
+      "line": 28,
+      "kind": "build",
+      "to": "core/recovery_probe.go"
+    },
+    {
+      "from": "core/build.sh",
+      "line": 28,
+      "kind": "build",
+      "to": "core/recovery_probe_darwin.go"
+    },
+    {
+      "from": "core/build.sh",
+      "line": 28,
+      "kind": "build",
+      "to": "core/recovery_probe_darwin_test.go"
+    },
+    {
+      "from": "core/build.sh",
+      "line": 28,
+      "kind": "build",
+      "to": "core/recovery_probe_test.go"
+    },
+    {
+      "from": "core/build.sh",
+      "line": 28,
+      "kind": "build",
       "to": "core/route_pool_test.go"
+    },
+    {
+      "from": "core/build.sh",
+      "line": 28,
+      "kind": "build",
+      "to": "core/selector_patch.go.in"
+    },
+    {
+      "from": "core/build.sh",
+      "line": 28,
+      "kind": "build",
+      "to": "core/selector_patch_test.go.in"
+    },
+    {
+      "from": "core/build.sh",
+      "line": 28,
+      "kind": "build",
+      "to": "core/transports.go"
     },
     {
       "from": "core/build.sh",
@@ -5790,6 +6578,30 @@
       "from": "core/build.sh",
       "line": 65,
       "kind": "build",
+      "to": "core/pool_recovery.go"
+    },
+    {
+      "from": "core/build.sh",
+      "line": 65,
+      "kind": "build",
+      "to": "core/pool_recovery_test.go"
+    },
+    {
+      "from": "core/build.sh",
+      "line": 65,
+      "kind": "build",
+      "to": "core/pool_runtime.go"
+    },
+    {
+      "from": "core/build.sh",
+      "line": 65,
+      "kind": "build",
+      "to": "core/pool_runtime_test.go"
+    },
+    {
+      "from": "core/build.sh",
+      "line": 65,
+      "kind": "build",
       "to": "core/profiles.go"
     },
     {
@@ -5820,37 +6632,79 @@
       "from": "core/build.sh",
       "line": 65,
       "kind": "build",
+      "to": "core/recovery_paths_test.go"
+    },
+    {
+      "from": "core/build.sh",
+      "line": 65,
+      "kind": "build",
+      "to": "core/recovery_probe.go"
+    },
+    {
+      "from": "core/build.sh",
+      "line": 65,
+      "kind": "build",
+      "to": "core/recovery_probe_darwin.go"
+    },
+    {
+      "from": "core/build.sh",
+      "line": 65,
+      "kind": "build",
+      "to": "core/recovery_probe_darwin_test.go"
+    },
+    {
+      "from": "core/build.sh",
+      "line": 65,
+      "kind": "build",
+      "to": "core/recovery_probe_test.go"
+    },
+    {
+      "from": "core/build.sh",
+      "line": 65,
+      "kind": "build",
       "to": "core/route_pool_test.go"
     },
     {
       "from": "core/build.sh",
-      "line": 91,
+      "line": 65,
+      "kind": "build",
+      "to": "core/transports.go"
+    },
+    {
+      "from": "core/build.sh",
+      "line": 97,
       "kind": "executable",
       "to": "core/main.go"
     },
     {
       "from": "core/build.sh",
-      "line": 92,
+      "line": 98,
       "kind": "executable",
       "to": "core/main.go"
     },
     {
       "from": "core/build.sh",
-      "line": 94,
+      "line": 100,
       "kind": "build",
       "to": "core/proxy.m"
     },
     {
       "from": "core/build.sh",
-      "line": 94,
+      "line": 100,
       "kind": "executable",
       "to": "core/proxy.m"
     },
     {
       "from": "core/build.sh",
-      "line": 99,
+      "line": 105,
       "kind": "executable",
       "to": "core/proxy.m"
+    },
+    {
+      "from": "core/diagnostics.go",
+      "line": 51,
+      "kind": "call",
+      "to": "core/pool_recovery.go"
     },
     {
       "from": "core/diagnostics_test.go",
@@ -5968,37 +6822,43 @@
     },
     {
       "from": "core/main.go",
-      "line": 157,
+      "line": 158,
       "kind": "call",
       "to": "core/profiles_runtime.go"
     },
     {
       "from": "core/main.go",
-      "line": 313,
+      "line": 179,
+      "kind": "call",
+      "to": "core/pool_runtime.go"
+    },
+    {
+      "from": "core/main.go",
+      "line": 276,
       "kind": "call",
       "to": "core/latency.go"
     },
     {
       "from": "core/main.go",
-      "line": 362,
+      "line": 325,
       "kind": "call",
       "to": "core/diagnostics.go"
     },
     {
       "from": "core/main.go",
-      "line": 366,
+      "line": 329,
       "kind": "call",
       "to": "core/policy.go"
     },
     {
       "from": "core/main.go",
-      "line": 377,
+      "line": 340,
       "kind": "call",
       "to": "core/diagnostics.go"
     },
     {
       "from": "core/main.go",
-      "line": 387,
+      "line": 350,
       "kind": "call",
       "to": "core/profiles_runtime.go"
     },
@@ -6046,21 +6906,27 @@
     },
     {
       "from": "core/policy_stats.go",
-      "line": 34,
+      "line": 35,
       "kind": "call",
       "to": "core/app_usage.go"
     },
     {
       "from": "core/policy_stats.go",
-      "line": 115,
+      "line": 158,
+      "kind": "call",
+      "to": "core/pool_recovery.go"
+    },
+    {
+      "from": "core/policy_stats.go",
+      "line": 180,
       "kind": "call",
       "to": "core/diagnostics.go"
     },
     {
       "from": "core/policy_stats.go",
-      "line": 146,
+      "line": 228,
       "kind": "call",
-      "to": "core/latency.go"
+      "to": "core/pool_recovery.go"
     },
     {
       "from": "core/policy_test.go",
@@ -6115,6 +6981,78 @@
       "line": 167,
       "kind": "call",
       "to": "core/policy.go"
+    },
+    {
+      "from": "core/pool_recovery_test.go",
+      "line": 222,
+      "kind": "call",
+      "to": "core/pool_recovery.go"
+    },
+    {
+      "from": "core/pool_recovery_test.go",
+      "line": 228,
+      "kind": "call",
+      "to": "core/pool_recovery.go"
+    },
+    {
+      "from": "core/pool_runtime.go",
+      "line": 71,
+      "kind": "call",
+      "to": "core/main.go"
+    },
+    {
+      "from": "core/pool_runtime.go",
+      "line": 111,
+      "kind": "call",
+      "to": "core/main.go"
+    },
+    {
+      "from": "core/pool_runtime.go",
+      "line": 178,
+      "kind": "call",
+      "to": "core/latency.go"
+    },
+    {
+      "from": "core/pool_runtime_test.go",
+      "line": 29,
+      "kind": "call",
+      "to": "core/pool_runtime.go"
+    },
+    {
+      "from": "core/pool_runtime_test.go",
+      "line": 43,
+      "kind": "call",
+      "to": "core/main.go"
+    },
+    {
+      "from": "core/pool_runtime_test.go",
+      "line": 59,
+      "kind": "call",
+      "to": "core/latency.go"
+    },
+    {
+      "from": "core/pool_runtime_test.go",
+      "line": 85,
+      "kind": "call",
+      "to": "core/pool_runtime.go"
+    },
+    {
+      "from": "core/pool_runtime_test.go",
+      "line": 121,
+      "kind": "call",
+      "to": "core/profiles_runtime.go"
+    },
+    {
+      "from": "core/pool_runtime_test.go",
+      "line": 129,
+      "kind": "call",
+      "to": "core/pool_runtime.go"
+    },
+    {
+      "from": "core/pool_runtime_test.go",
+      "line": 154,
+      "kind": "call",
+      "to": "core/profiles_xhttp.go"
     },
     {
       "from": "core/profiles.go",
@@ -6256,79 +7194,85 @@
     },
     {
       "from": "core/profiles_xhttp.go",
-      "line": 39,
+      "line": 53,
       "kind": "call",
       "to": "core/profiles.go"
     },
     {
       "from": "core/profiles_xhttp.go",
-      "line": 72,
+      "line": 89,
       "kind": "call",
       "to": "core/profiles.go"
     },
     {
       "from": "core/profiles_xhttp.go",
-      "line": 120,
+      "line": 122,
       "kind": "call",
       "to": "core/profiles.go"
     },
     {
       "from": "core/profiles_xhttp.go",
-      "line": 125,
+      "line": 170,
       "kind": "call",
       "to": "core/profiles.go"
     },
     {
       "from": "core/profiles_xhttp.go",
-      "line": 128,
+      "line": 175,
       "kind": "call",
       "to": "core/profiles.go"
     },
     {
       "from": "core/profiles_xhttp.go",
-      "line": 140,
+      "line": 178,
       "kind": "call",
       "to": "core/profiles.go"
     },
     {
       "from": "core/profiles_xhttp.go",
-      "line": 141,
+      "line": 190,
       "kind": "call",
       "to": "core/profiles.go"
     },
     {
       "from": "core/profiles_xhttp.go",
-      "line": 142,
+      "line": 191,
       "kind": "call",
       "to": "core/profiles.go"
     },
     {
       "from": "core/profiles_xhttp.go",
-      "line": 145,
+      "line": 192,
       "kind": "call",
       "to": "core/profiles.go"
     },
     {
       "from": "core/profiles_xhttp.go",
-      "line": 149,
+      "line": 195,
       "kind": "call",
       "to": "core/profiles.go"
     },
     {
       "from": "core/profiles_xhttp.go",
-      "line": 150,
+      "line": 199,
       "kind": "call",
       "to": "core/profiles.go"
     },
     {
       "from": "core/profiles_xhttp.go",
-      "line": 160,
+      "line": 200,
       "kind": "call",
       "to": "core/profiles.go"
     },
     {
       "from": "core/profiles_xhttp.go",
-      "line": 167,
+      "line": 210,
+      "kind": "call",
+      "to": "core/profiles.go"
+    },
+    {
+      "from": "core/profiles_xhttp.go",
+      "line": 217,
       "kind": "call",
       "to": "core/profiles.go"
     },
@@ -6361,6 +7305,84 @@
       "line": 197,
       "kind": "call",
       "to": "native/ProxyOwner.m"
+    },
+    {
+      "from": "core/recovery_paths_test.go",
+      "line": 30,
+      "kind": "call",
+      "to": "core/recovery_probe_test.go"
+    },
+    {
+      "from": "core/recovery_paths_test.go",
+      "line": 57,
+      "kind": "call",
+      "to": "core/pool_runtime.go"
+    },
+    {
+      "from": "core/recovery_paths_test.go",
+      "line": 108,
+      "kind": "call",
+      "to": "core/main.go"
+    },
+    {
+      "from": "core/recovery_paths_test.go",
+      "line": 115,
+      "kind": "call",
+      "to": "core/recovery_probe_test.go"
+    },
+    {
+      "from": "core/recovery_paths_test.go",
+      "line": 131,
+      "kind": "call",
+      "to": "core/pool_runtime.go"
+    },
+    {
+      "from": "core/recovery_probe_darwin.go",
+      "line": 51,
+      "kind": "call",
+      "to": "core/recovery_probe.go"
+    },
+    {
+      "from": "core/recovery_probe_darwin_test.go",
+      "line": 11,
+      "kind": "call",
+      "to": "core/recovery_probe_darwin.go"
+    },
+    {
+      "from": "core/recovery_probe_test.go",
+      "line": 74,
+      "kind": "call",
+      "to": "core/recovery_probe.go"
+    },
+    {
+      "from": "core/recovery_probe_test.go",
+      "line": 79,
+      "kind": "call",
+      "to": "core/recovery_probe.go"
+    },
+    {
+      "from": "core/recovery_probe_test.go",
+      "line": 84,
+      "kind": "call",
+      "to": "core/recovery_probe.go"
+    },
+    {
+      "from": "core/recovery_probe_test.go",
+      "line": 87,
+      "kind": "call",
+      "to": "core/recovery_probe.go"
+    },
+    {
+      "from": "core/recovery_probe_test.go",
+      "line": 98,
+      "kind": "call",
+      "to": "core/recovery_probe.go"
+    },
+    {
+      "from": "core/recovery_probe_test.go",
+      "line": 115,
+      "kind": "call",
+      "to": "core/recovery_probe.go"
     },
     {
       "from": "core/route_pool_test.go",
@@ -6520,37 +7542,37 @@
     },
     {
       "from": "lib/core.dart",
-      "line": 166,
+      "line": 199,
       "kind": "channel",
       "to": "native/MainFlutterWindow.swift"
     },
     {
       "from": "lib/core.dart",
-      "line": 211,
+      "line": 243,
       "kind": "executable",
       "to": "core/proxy.m"
     },
     {
       "from": "lib/core.dart",
-      "line": 237,
+      "line": 269,
       "kind": "executable",
       "to": "core/proxy.m"
     },
     {
       "from": "lib/core.dart",
-      "line": 264,
+      "line": 296,
       "kind": "executable",
       "to": "core/main.go"
     },
     {
       "from": "lib/core.dart",
-      "line": 298,
+      "line": 330,
       "kind": "executable",
       "to": "core/main.go"
     },
     {
       "from": "lib/core.dart",
-      "line": 311,
+      "line": 343,
       "kind": "executable",
       "to": "core/proxy.m"
     },
@@ -7342,55 +8364,61 @@
     },
     {
       "from": "test/installed_proxy_test.dart",
-      "line": 110,
+      "line": 111,
       "kind": "executable",
       "to": "core/main.go"
     },
     {
       "from": "test/installed_proxy_test.dart",
-      "line": 129,
+      "line": 135,
       "kind": "executable",
       "to": "core/main.go"
     },
     {
       "from": "test/installed_proxy_test.dart",
-      "line": 146,
+      "line": 152,
       "kind": "executable",
       "to": "core/main.go"
     },
     {
       "from": "test/installed_proxy_test.dart",
-      "line": 157,
-      "kind": "executable",
-      "to": "core/proxy.m"
-    },
-    {
-      "from": "test/installed_proxy_test.dart",
-      "line": 187,
-      "kind": "executable",
-      "to": "core/proxy.m"
-    },
-    {
-      "from": "test/installed_proxy_test.dart",
-      "line": 188,
-      "kind": "executable",
-      "to": "core/proxy.m"
-    },
-    {
-      "from": "test/installed_proxy_test.dart",
-      "line": 199,
+      "line": 169,
       "kind": "executable",
       "to": "core/main.go"
     },
     {
       "from": "test/installed_proxy_test.dart",
-      "line": 199,
+      "line": 180,
       "kind": "executable",
       "to": "core/proxy.m"
     },
     {
       "from": "test/installed_proxy_test.dart",
-      "line": 212,
+      "line": 210,
+      "kind": "executable",
+      "to": "core/proxy.m"
+    },
+    {
+      "from": "test/installed_proxy_test.dart",
+      "line": 211,
+      "kind": "executable",
+      "to": "core/proxy.m"
+    },
+    {
+      "from": "test/installed_proxy_test.dart",
+      "line": 222,
+      "kind": "executable",
+      "to": "core/main.go"
+    },
+    {
+      "from": "test/installed_proxy_test.dart",
+      "line": 222,
+      "kind": "executable",
+      "to": "core/proxy.m"
+    },
+    {
+      "from": "test/installed_proxy_test.dart",
+      "line": 235,
       "kind": "executable",
       "to": "core/main.go"
     },
@@ -7727,6 +8755,60 @@
       "to": "unicode/utf8"
     },
     {
+      "from": "core/bridge.go.in",
+      "line": 5,
+      "kind": "import",
+      "to": "context"
+    },
+    {
+      "from": "core/bridge.go.in",
+      "line": 6,
+      "kind": "import",
+      "to": "io"
+    },
+    {
+      "from": "core/bridge.go.in",
+      "line": 7,
+      "kind": "import",
+      "to": "net"
+    },
+    {
+      "from": "core/bridge.go.in",
+      "line": 8,
+      "kind": "import",
+      "to": "sync/atomic"
+    },
+    {
+      "from": "core/bridge.go.in",
+      "line": 10,
+      "kind": "import",
+      "to": "github.com/sagernet/sing-box/adapter"
+    },
+    {
+      "from": "core/bridge.go.in",
+      "line": 11,
+      "kind": "import",
+      "to": "github.com/sagernet/sing-box/adapter/outbound"
+    },
+    {
+      "from": "core/bridge.go.in",
+      "line": 12,
+      "kind": "import",
+      "to": "github.com/sagernet/sing-box/log"
+    },
+    {
+      "from": "core/bridge.go.in",
+      "line": 13,
+      "kind": "import",
+      "to": "github.com/sagernet/sing/common/metadata"
+    },
+    {
+      "from": "core/bridge.go.in",
+      "line": 14,
+      "kind": "import",
+      "to": "github.com/sagernet/sing/common/network"
+    },
+    {
       "from": "core/diagnostics.go",
       "line": 5,
       "kind": "import",
@@ -7917,6 +8999,24 @@
       "line": 19,
       "kind": "import",
       "to": "time"
+    },
+    {
+      "from": "core/gateway_darwin.go.in",
+      "line": 7,
+      "kind": "import",
+      "to": "net/netip"
+    },
+    {
+      "from": "core/gateway_darwin.go.in",
+      "line": 8,
+      "kind": "import",
+      "to": "syscall"
+    },
+    {
+      "from": "core/gateway_darwin.go.in",
+      "line": 10,
+      "kind": "import",
+      "to": "golang.org/x/net/route"
     },
     {
       "from": "core/latency.go",
@@ -8324,23 +9424,11 @@
       "from": "core/main.go",
       "line": 24,
       "kind": "import",
-      "to": "ThroneCore/internal/xray"
-    },
-    {
-      "from": "core/main.go",
-      "line": 25,
-      "kind": "import",
       "to": "github.com/sagernet/sing-box/adapter"
     },
     {
       "from": "core/main.go",
-      "line": 26,
-      "kind": "import",
-      "to": "github.com/sagernet/sing/common/control"
-    },
-    {
-      "from": "core/main.go",
-      "line": 27,
+      "line": 25,
       "kind": "import",
       "to": "github.com/sagernet/sing/service"
     },
@@ -8522,31 +9610,31 @@
       "from": "core/policy_stats.go",
       "line": 9,
       "kind": "import",
-      "to": "net/http"
+      "to": "net/url"
     },
     {
       "from": "core/policy_stats.go",
       "line": 10,
       "kind": "import",
-      "to": "net/url"
+      "to": "strings"
     },
     {
       "from": "core/policy_stats.go",
       "line": 11,
       "kind": "import",
-      "to": "strings"
+      "to": "sync/atomic"
     },
     {
       "from": "core/policy_stats.go",
       "line": 12,
       "kind": "import",
-      "to": "sync/atomic"
+      "to": "time"
     },
     {
       "from": "core/policy_stats.go",
-      "line": 13,
+      "line": 14,
       "kind": "import",
-      "to": "time"
+      "to": "ThroneCore/internal/netmon"
     },
     {
       "from": "core/policy_stats.go",
@@ -8558,17 +9646,23 @@
       "from": "core/policy_stats.go",
       "line": 16,
       "kind": "import",
-      "to": "github.com/sagernet/sing-tun"
+      "to": "github.com/sagernet/sing-box/protocol/group"
     },
     {
       "from": "core/policy_stats.go",
       "line": 17,
       "kind": "import",
-      "to": "github.com/sagernet/sing/common/bufio"
+      "to": "github.com/sagernet/sing-tun"
     },
     {
       "from": "core/policy_stats.go",
       "line": 18,
+      "kind": "import",
+      "to": "github.com/sagernet/sing/common/bufio"
+    },
+    {
+      "from": "core/policy_stats.go",
+      "line": 19,
       "kind": "import",
       "to": "github.com/sagernet/sing/common/network"
     },
@@ -8595,6 +9689,240 @@
       "line": 8,
       "kind": "import",
       "to": "testing"
+    },
+    {
+      "from": "core/pool_recovery.go",
+      "line": 5,
+      "kind": "import",
+      "to": "context"
+    },
+    {
+      "from": "core/pool_recovery.go",
+      "line": 6,
+      "kind": "import",
+      "to": "math/rand/v2"
+    },
+    {
+      "from": "core/pool_recovery.go",
+      "line": 7,
+      "kind": "import",
+      "to": "net/url"
+    },
+    {
+      "from": "core/pool_recovery.go",
+      "line": 8,
+      "kind": "import",
+      "to": "slices"
+    },
+    {
+      "from": "core/pool_recovery.go",
+      "line": 9,
+      "kind": "import",
+      "to": "strconv"
+    },
+    {
+      "from": "core/pool_recovery.go",
+      "line": 10,
+      "kind": "import",
+      "to": "strings"
+    },
+    {
+      "from": "core/pool_recovery.go",
+      "line": 11,
+      "kind": "import",
+      "to": "sync"
+    },
+    {
+      "from": "core/pool_recovery.go",
+      "line": 12,
+      "kind": "import",
+      "to": "time"
+    },
+    {
+      "from": "core/pool_recovery_test.go",
+      "line": 5,
+      "kind": "import",
+      "to": "context"
+    },
+    {
+      "from": "core/pool_recovery_test.go",
+      "line": 6,
+      "kind": "import",
+      "to": "fmt"
+    },
+    {
+      "from": "core/pool_recovery_test.go",
+      "line": 7,
+      "kind": "import",
+      "to": "net/url"
+    },
+    {
+      "from": "core/pool_recovery_test.go",
+      "line": 8,
+      "kind": "import",
+      "to": "runtime"
+    },
+    {
+      "from": "core/pool_recovery_test.go",
+      "line": 9,
+      "kind": "import",
+      "to": "strings"
+    },
+    {
+      "from": "core/pool_recovery_test.go",
+      "line": 10,
+      "kind": "import",
+      "to": "sync/atomic"
+    },
+    {
+      "from": "core/pool_recovery_test.go",
+      "line": 11,
+      "kind": "import",
+      "to": "testing"
+    },
+    {
+      "from": "core/pool_recovery_test.go",
+      "line": 12,
+      "kind": "import",
+      "to": "time"
+    },
+    {
+      "from": "core/pool_runtime.go",
+      "line": 5,
+      "kind": "import",
+      "to": "context"
+    },
+    {
+      "from": "core/pool_runtime.go",
+      "line": 6,
+      "kind": "import",
+      "to": "crypto/rand"
+    },
+    {
+      "from": "core/pool_runtime.go",
+      "line": 7,
+      "kind": "import",
+      "to": "encoding/json"
+    },
+    {
+      "from": "core/pool_runtime.go",
+      "line": 8,
+      "kind": "import",
+      "to": "fmt"
+    },
+    {
+      "from": "core/pool_runtime.go",
+      "line": 9,
+      "kind": "import",
+      "to": "math/rand/v2"
+    },
+    {
+      "from": "core/pool_runtime.go",
+      "line": 10,
+      "kind": "import",
+      "to": "net/http"
+    },
+    {
+      "from": "core/pool_runtime.go",
+      "line": 11,
+      "kind": "import",
+      "to": "net/url"
+    },
+    {
+      "from": "core/pool_runtime.go",
+      "line": 12,
+      "kind": "import",
+      "to": "slices"
+    },
+    {
+      "from": "core/pool_runtime.go",
+      "line": 13,
+      "kind": "import",
+      "to": "time"
+    },
+    {
+      "from": "core/pool_runtime.go",
+      "line": 15,
+      "kind": "import",
+      "to": "ThroneCore/internal/boxmain"
+    },
+    {
+      "from": "core/pool_runtime.go",
+      "line": 16,
+      "kind": "import",
+      "to": "github.com/sagernet/sing-box/adapter"
+    },
+    {
+      "from": "core/pool_runtime.go",
+      "line": 17,
+      "kind": "import",
+      "to": "github.com/sagernet/sing-box/protocol/group"
+    },
+    {
+      "from": "core/pool_runtime.go",
+      "line": 18,
+      "kind": "import",
+      "to": "github.com/sagernet/sing/service"
+    },
+    {
+      "from": "core/pool_runtime_test.go",
+      "line": 5,
+      "kind": "import",
+      "to": "encoding/json"
+    },
+    {
+      "from": "core/pool_runtime_test.go",
+      "line": 6,
+      "kind": "import",
+      "to": "fmt"
+    },
+    {
+      "from": "core/pool_runtime_test.go",
+      "line": 7,
+      "kind": "import",
+      "to": "net/http"
+    },
+    {
+      "from": "core/pool_runtime_test.go",
+      "line": 8,
+      "kind": "import",
+      "to": "net/http/httptest"
+    },
+    {
+      "from": "core/pool_runtime_test.go",
+      "line": 9,
+      "kind": "import",
+      "to": "net/url"
+    },
+    {
+      "from": "core/pool_runtime_test.go",
+      "line": 10,
+      "kind": "import",
+      "to": "runtime"
+    },
+    {
+      "from": "core/pool_runtime_test.go",
+      "line": 11,
+      "kind": "import",
+      "to": "strings"
+    },
+    {
+      "from": "core/pool_runtime_test.go",
+      "line": 12,
+      "kind": "import",
+      "to": "testing"
+    },
+    {
+      "from": "core/pool_runtime_test.go",
+      "line": 13,
+      "kind": "import",
+      "to": "time"
+    },
+    {
+      "from": "core/pool_runtime_test.go",
+      "line": 15,
+      "kind": "import",
+      "to": "ThroneCore/internal/boxmain"
     },
     {
       "from": "core/profiles.go",
@@ -8867,6 +10195,264 @@
       "to": "fcntl.h"
     },
     {
+      "from": "core/recovery_paths_test.go",
+      "line": 5,
+      "kind": "import",
+      "to": "context"
+    },
+    {
+      "from": "core/recovery_paths_test.go",
+      "line": 6,
+      "kind": "import",
+      "to": "encoding/json"
+    },
+    {
+      "from": "core/recovery_paths_test.go",
+      "line": 7,
+      "kind": "import",
+      "to": "io"
+    },
+    {
+      "from": "core/recovery_paths_test.go",
+      "line": 8,
+      "kind": "import",
+      "to": "net/http"
+    },
+    {
+      "from": "core/recovery_paths_test.go",
+      "line": 9,
+      "kind": "import",
+      "to": "net/url"
+    },
+    {
+      "from": "core/recovery_paths_test.go",
+      "line": 10,
+      "kind": "import",
+      "to": "strconv"
+    },
+    {
+      "from": "core/recovery_paths_test.go",
+      "line": 11,
+      "kind": "import",
+      "to": "strings"
+    },
+    {
+      "from": "core/recovery_paths_test.go",
+      "line": 12,
+      "kind": "import",
+      "to": "testing"
+    },
+    {
+      "from": "core/recovery_paths_test.go",
+      "line": 13,
+      "kind": "import",
+      "to": "time"
+    },
+    {
+      "from": "core/recovery_paths_test.go",
+      "line": 15,
+      "kind": "import",
+      "to": "ThroneCore/internal/boxmain"
+    },
+    {
+      "from": "core/recovery_paths_test.go",
+      "line": 16,
+      "kind": "import",
+      "to": "github.com/sagernet/sing-box/adapter"
+    },
+    {
+      "from": "core/recovery_paths_test.go",
+      "line": 17,
+      "kind": "import",
+      "to": "github.com/sagernet/sing-box/protocol/group"
+    },
+    {
+      "from": "core/recovery_paths_test.go",
+      "line": 18,
+      "kind": "import",
+      "to": "github.com/sagernet/sing/service"
+    },
+    {
+      "from": "core/recovery_probe.go",
+      "line": 5,
+      "kind": "import",
+      "to": "bufio"
+    },
+    {
+      "from": "core/recovery_probe.go",
+      "line": 6,
+      "kind": "import",
+      "to": "context"
+    },
+    {
+      "from": "core/recovery_probe.go",
+      "line": 7,
+      "kind": "import",
+      "to": "crypto/tls"
+    },
+    {
+      "from": "core/recovery_probe.go",
+      "line": 8,
+      "kind": "import",
+      "to": "crypto/x509"
+    },
+    {
+      "from": "core/recovery_probe.go",
+      "line": 9,
+      "kind": "import",
+      "to": "encoding/base64"
+    },
+    {
+      "from": "core/recovery_probe.go",
+      "line": 10,
+      "kind": "import",
+      "to": "io"
+    },
+    {
+      "from": "core/recovery_probe.go",
+      "line": 11,
+      "kind": "import",
+      "to": "net"
+    },
+    {
+      "from": "core/recovery_probe.go",
+      "line": 12,
+      "kind": "import",
+      "to": "net/http"
+    },
+    {
+      "from": "core/recovery_probe.go",
+      "line": 13,
+      "kind": "import",
+      "to": "net/url"
+    },
+    {
+      "from": "core/recovery_probe.go",
+      "line": 14,
+      "kind": "import",
+      "to": "strings"
+    },
+    {
+      "from": "core/recovery_probe.go",
+      "line": 15,
+      "kind": "import",
+      "to": "time"
+    },
+    {
+      "from": "core/recovery_probe_darwin.go",
+      "line": 5,
+      "kind": "import",
+      "to": "context"
+    },
+    {
+      "from": "core/recovery_probe_darwin.go",
+      "line": 6,
+      "kind": "import",
+      "to": "crypto/tls"
+    },
+    {
+      "from": "core/recovery_probe_darwin.go",
+      "line": 7,
+      "kind": "import",
+      "to": "net"
+    },
+    {
+      "from": "core/recovery_probe_darwin.go",
+      "line": 8,
+      "kind": "import",
+      "to": "strings"
+    },
+    {
+      "from": "core/recovery_probe_darwin.go",
+      "line": 9,
+      "kind": "import",
+      "to": "syscall"
+    },
+    {
+      "from": "core/recovery_probe_darwin_test.go",
+      "line": 5,
+      "kind": "import",
+      "to": "context"
+    },
+    {
+      "from": "core/recovery_probe_darwin_test.go",
+      "line": 6,
+      "kind": "import",
+      "to": "testing"
+    },
+    {
+      "from": "core/recovery_probe_test.go",
+      "line": 5,
+      "kind": "import",
+      "to": "context"
+    },
+    {
+      "from": "core/recovery_probe_test.go",
+      "line": 6,
+      "kind": "import",
+      "to": "crypto/x509"
+    },
+    {
+      "from": "core/recovery_probe_test.go",
+      "line": 7,
+      "kind": "import",
+      "to": "encoding/base64"
+    },
+    {
+      "from": "core/recovery_probe_test.go",
+      "line": 8,
+      "kind": "import",
+      "to": "io"
+    },
+    {
+      "from": "core/recovery_probe_test.go",
+      "line": 9,
+      "kind": "import",
+      "to": "log"
+    },
+    {
+      "from": "core/recovery_probe_test.go",
+      "line": 10,
+      "kind": "import",
+      "to": "net"
+    },
+    {
+      "from": "core/recovery_probe_test.go",
+      "line": 11,
+      "kind": "import",
+      "to": "net/http"
+    },
+    {
+      "from": "core/recovery_probe_test.go",
+      "line": 12,
+      "kind": "import",
+      "to": "net/http/httptest"
+    },
+    {
+      "from": "core/recovery_probe_test.go",
+      "line": 13,
+      "kind": "import",
+      "to": "net/url"
+    },
+    {
+      "from": "core/recovery_probe_test.go",
+      "line": 14,
+      "kind": "import",
+      "to": "strings"
+    },
+    {
+      "from": "core/recovery_probe_test.go",
+      "line": 15,
+      "kind": "import",
+      "to": "testing"
+    },
+    {
+      "from": "core/recovery_probe_test.go",
+      "line": 16,
+      "kind": "import",
+      "to": "time"
+    },
+    {
       "from": "core/route_pool_test.go",
       "line": 5,
       "kind": "import",
@@ -8913,6 +10499,150 @@
       "line": 13,
       "kind": "import",
       "to": "ThroneCore/internal/boxmain"
+    },
+    {
+      "from": "core/selector_patch.go.in",
+      "line": 7,
+      "kind": "import",
+      "to": "context"
+    },
+    {
+      "from": "core/selector_patch.go.in",
+      "line": 8,
+      "kind": "import",
+      "to": "strings"
+    },
+    {
+      "from": "core/selector_patch.go.in",
+      "line": 9,
+      "kind": "import",
+      "to": "sync/atomic"
+    },
+    {
+      "from": "core/selector_patch.go.in",
+      "line": 10,
+      "kind": "import",
+      "to": "time"
+    },
+    {
+      "from": "core/selector_patch_test.go.in",
+      "line": 5,
+      "kind": "import",
+      "to": "context"
+    },
+    {
+      "from": "core/selector_patch_test.go.in",
+      "line": 6,
+      "kind": "import",
+      "to": "fmt"
+    },
+    {
+      "from": "core/selector_patch_test.go.in",
+      "line": 7,
+      "kind": "import",
+      "to": "slices"
+    },
+    {
+      "from": "core/selector_patch_test.go.in",
+      "line": 8,
+      "kind": "import",
+      "to": "sync"
+    },
+    {
+      "from": "core/selector_patch_test.go.in",
+      "line": 9,
+      "kind": "import",
+      "to": "testing"
+    },
+    {
+      "from": "core/selector_patch_test.go.in",
+      "line": 10,
+      "kind": "import",
+      "to": "time"
+    },
+    {
+      "from": "core/selector_patch_test.go.in",
+      "line": 12,
+      "kind": "import",
+      "to": "github.com/sagernet/sing-box/adapter/outbound"
+    },
+    {
+      "from": "core/selector_patch_test.go.in",
+      "line": 13,
+      "kind": "import",
+      "to": "github.com/sagernet/sing-box/common/interrupt"
+    },
+    {
+      "from": "core/selector_patch_test.go.in",
+      "line": 14,
+      "kind": "import",
+      "to": "github.com/sagernet/sing-box/constant"
+    },
+    {
+      "from": "core/selector_patch_test.go.in",
+      "line": 15,
+      "kind": "import",
+      "to": "github.com/sagernet/sing-box/log"
+    },
+    {
+      "from": "core/selector_patch_test.go.in",
+      "line": 16,
+      "kind": "import",
+      "to": "github.com/sagernet/sing/common/network"
+    },
+    {
+      "from": "core/selector_patch_test.go.in",
+      "line": 17,
+      "kind": "import",
+      "to": "github.com/sagernet/sing/service"
+    },
+    {
+      "from": "core/selector_patch_test.go.in",
+      "line": 18,
+      "kind": "import",
+      "to": "github.com/sagernet/sing/service/pause"
+    },
+    {
+      "from": "core/transports.go",
+      "line": 5,
+      "kind": "import",
+      "to": "crypto/rand"
+    },
+    {
+      "from": "core/transports.go",
+      "line": 6,
+      "kind": "import",
+      "to": "encoding/json"
+    },
+    {
+      "from": "core/transports.go",
+      "line": 7,
+      "kind": "import",
+      "to": "fmt"
+    },
+    {
+      "from": "core/transports.go",
+      "line": 8,
+      "kind": "import",
+      "to": "maps"
+    },
+    {
+      "from": "core/transports.go",
+      "line": 10,
+      "kind": "import",
+      "to": "ThroneCore/internal/netmon"
+    },
+    {
+      "from": "core/transports.go",
+      "line": 11,
+      "kind": "import",
+      "to": "ThroneCore/internal/xray"
+    },
+    {
+      "from": "core/transports.go",
+      "line": 12,
+      "kind": "import",
+      "to": "github.com/sagernet/sing/common/control"
     },
     {
       "from": "lib/account.dart",

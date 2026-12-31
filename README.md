@@ -66,6 +66,18 @@ the macOS Keychain is opt-in. The account is rechecked every 30 minutes.
   more consecutive failures pause a link for 30, 120, then 300 seconds.
   Health history stays in memory and clears on logout or network loss.
   Active pools favor stable routes with passive monitoring and dial failover.
+- A session samples the selector in memory every two seconds (ten when the
+  display is off). Untested reserve members are explored separately. Only
+  after 20 continuous seconds of exhaustion can two failed TLS pairs,
+  a conclusive 32 KiB sweep and physical internet checks authorize replacing
+  the main pool. A working member or live reply vetoes replacement. Recovery
+  uses Microsoft, Cloudflare and Google endpoints. Device checks bind to
+  Ethernet or Wi-Fi outside the tunnel and skip recovery on uncertain paths.
+  The new generation must pass a data check before the eight-second proof
+  expires. Replacements retain the host TUN, DNS, policy and shared listener,
+  rotate private loopback credentials, and retire stale main connections.
+  Retry delays increase from 60 seconds to ten minutes. Sleep, network
+  changes, logout and manual disconnect invalidate outstanding work.
 - The displayed exit address and IANA zone are sampled together from
   ipwho.is over the main pool. A subsequent connection may exit elsewhere.
   Changing the Mac time zone is a separate, confirmed, system-wide action.

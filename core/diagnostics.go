@@ -48,7 +48,7 @@ func readControls(reader *bufio.Reader, commands chan<- string) {
 			return
 		}
 		line := string(raw[:len(raw)-1])
-		if line != "CHECK" && line != "LOCATION" && line != "UNSHARE" && !strings.HasPrefix(line, "SHARE ") {
+		if _, env := parseEnvironment(line); !env && line != "CHECK" && line != "LOCATION" && line != "UNSHARE" && !strings.HasPrefix(line, "SHARE ") {
 			return
 		}
 		// Never block EOF detection behind command execution. A misbehaving

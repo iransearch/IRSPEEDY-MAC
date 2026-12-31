@@ -134,6 +134,7 @@ class _Child {
   final heartbeat = Stopwatch();
   final _first = Completer<String>();
   Future<int>? _closing;
+  Future<bool>? _writing;
   bool exited = false;
 
   void _eof() {
@@ -146,8 +147,28 @@ class _Child {
 
   Future<int> close() => _closing ??= _close();
 
+  // Path, power and UI events can arrive together. IOSink cannot accept a
+  // second write during flush. Bind each queue to this process, never its successor.
+  Future<bool> writeCommand(String value) {
+    if (_closing != null || exited) return Future.value(false);
+    final previous = _writing;
+    Future<bool> write() async {
+      if (previous != null) await previous;
+      if (_closing != null || exited) return false;
+      try {
+        process.stdin.writeln(value);
+        await process.stdin.flush().timeout(const Duration(seconds: 4));
+        return !exited;
+      } catch (_) {
+        return false;
+      }
+    }
+    return _writing = write();
+  }
+
   Future<int> _close() async {
     try {
+      await _writing?.timeout(const Duration(seconds: 1));
       await process.stdin.close().timeout(const Duration(seconds: 1));
     } catch (_) {
       if (!exited) process.kill();
@@ -157,6 +178,18 @@ class _Child {
       return -1;
     });
   }
+}
+
+// The same bounded format is enforced at both ends of tunnel XPC. Proxy
+// sessions write to the child's stdin directly, without crossing XPC.
+String? environmentMode(String command) {
+  if (command.length > 22 || !command.startsWith('ENV ')) return null;
+  final fields = command.split(' ');
+  if (fields.length != 3 || !const {'ON', 'OFF', 'SLEEP', 'OFFLINE'}.contains(fields[1])) return null;
+  final generation = int.tryParse(fields[2], radix: 10);
+  if (generation == null || generation < 0 || generation > 0xffffffff ||
+      generation.toString() != fields[2]) return null;
+  return fields[1];
 }
 
 /// One engine per connection. Only a restored, idle proxy helper may be reused.
@@ -190,10 +223,9 @@ class ThroneCore {
 
   Future<bool> command(String value) async {
     final child = _engine;
-    if (child == null || !connected || value.length > 512 || value.contains('\n')) return false;
-    child.process.stdin.writeln(value);
-    await child.process.stdin.flush().timeout(const Duration(seconds: 4));
-    return child == _engine && connected;
+    if (child == null || !connected || value.length > 512 || value.contains('\n') ||
+        value.contains('\r') || (value.startsWith('ENV') && environmentMode(value) == null)) return false;
+    return await child.writeCommand(value) && child == _engine && connected;
   }
 
   bool get connected =>

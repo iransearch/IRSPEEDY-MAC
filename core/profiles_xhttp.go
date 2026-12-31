@@ -14,6 +14,7 @@ import (
 // process. In particular no certificates, socket options or file paths cross
 // this boundary. The query string was already URL-decoded by parseProfile.
 type xhttpExtra struct {
+	XMUX                                        map[string]json.RawMessage
 	Mode, XPaddingBytes                         string
 	XPaddingObfsMode, NoGRPCHeader, NoSSEHeader bool
 	Headers                                     map[string]string
@@ -21,7 +22,56 @@ type xhttpExtra struct {
 
 var httpFieldName = regexp.MustCompile("^[A-Za-z0-9!#$%&'*+.^_~|-]+$")
 
+// Admit only the six scalar options understood by the pinned Xray compiler.
+// Upload and download can use independent HTTP connection managers. Never
+// pass a raw subscription object to the privileged process.
+func applyXMUX(opts object, fields map[string]json.RawMessage) bool {
+	if len(fields) == 0 {
+		return true
+	}
+	values := object{}
+	limits := 0
+	for _, key := range []string{"maxConcurrency", "maxConnections", "cMaxReuseTimes", "hMaxRequestTimes", "hMaxReusableSecs", "hKeepAlivePeriod"} {
+		raw, ok := fields[key]
+		if !ok {
+			continue
+		}
+		if key == "hKeepAlivePeriod" {
+			n, err := strconv.ParseInt(string(raw), 10, 32)
+			if err != nil || n < -1 {
+				return false
+			}
+			values[key] = n
+			continue
+		}
+		value := strings.Trim(string(raw), "\"")
+		if !digits.MatchString(value) {
+			return false
+		}
+		start, end, _ := strings.Cut(value, "-")
+		lo, e1 := strconv.ParseUint(start, 10, 31)
+		hi, e2 := strconv.ParseUint(first(end, start), 10, 31)
+		if e1 != nil || e2 != nil || hi < lo {
+			return false
+		}
+		if (key == "maxConcurrency" || key == "maxConnections") && hi > 0 {
+			limits++
+			if limits > 1 || hi > 65535 {
+				return false
+			}
+		}
+		values[key] = value
+	}
+	if len(values) > 0 {
+		opts["xmux"] = values
+	}
+	return true
+}
+
 func applyXHTTP(opts object, extra xhttpExtra, pairs string) bool {
+	if !applyXMUX(opts, extra.XMUX) {
+		return false
+	}
 	if extra.Mode != "" && opts["mode"] == "auto" {
 		opts["mode"] = extra.Mode
 	}

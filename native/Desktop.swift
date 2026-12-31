@@ -41,12 +41,32 @@ private func qrImage(_ value: String) -> Data? {
 private final class Desktop: NSObject {
     private weak var window: NSWindow?
     private var bridge: FlutterMethodChannel?
-    private let network = NWPathMonitor()
+    // The default path can stay on utun across a Wi-Fi/Ethernet handover.
+    // Physical monitors invalidate measurements but never decide reachability.
+    private let network = [NWPathMonitor(), NWPathMonitor(requiredInterfaceType: .wifi),
+                           NWPathMonitor(requiredInterfaceType: .wiredEthernet)]
+    private var environment = PoolEnvironment()
     private var started = false
     private lazy var status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let state = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let disconnect = NSMenuItem(title: "قطع اتصال", action: #selector(Desktop.stopLink), keyEquivalent: "")
     init(_ window: NSWindow) { self.window = window; super.init() }
+    deinit { for monitor in network { monitor.cancel() } }
+
+    private func publishEnvironment() {
+        bridge?.invokeMethod("environment", arguments: environment.command)
+    }
+
+    @objc private func powerChanged(_ notification: Notification) {
+        switch notification.name {
+        case NSWorkspace.willSleepNotification: environment.setSleeping(true)
+        case NSWorkspace.didWakeNotification: environment.setSleeping(false)
+        case NSWorkspace.screensDidSleepNotification: environment.screenOff = true
+        case NSWorkspace.screensDidWakeNotification: environment.screenOff = false
+        default: return
+        }
+        publishEnvironment()
+    }
 
     @objc private func reveal() {
         NSApp.activate(ignoringOtherApps: true)
@@ -71,11 +91,22 @@ private final class Desktop: NSObject {
         menu.addItem(withTitle: "خروج از برنامه", action: #selector(quit), keyEquivalent: "q").target = self
         status.menu = menu
         update("idle")
-        network.pathUpdateHandler = { [weak self] path in
-            let online = path.status != .unsatisfied
-            DispatchQueue.main.async { [weak self] in self?.bridge?.invokeMethod("online", arguments: online) }
+        let center = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.willSleepNotification, NSWorkspace.didWakeNotification,
+                     NSWorkspace.screensDidSleepNotification, NSWorkspace.screensDidWakeNotification] {
+            center.addObserver(self, selector: #selector(powerChanged(_:)), name: name, object: nil)
         }
-        network.start(queue: DispatchQueue(label: "com.irspeedy.client.mac.network"))
+        let queue = DispatchQueue(label: "com.irspeedy.client.mac.network")
+        for (index, monitor) in network.enumerated() {
+            monitor.pathUpdateHandler = { [weak self] path in
+                let online: Bool? = index == 0 ? path.status != .unsatisfied : nil
+                DispatchQueue.main.async { [weak self] in
+                    self?.environment.pathChanged(online: online)
+                    self?.publishEnvironment()
+                }
+            }
+            monitor.start(queue: queue)
+        }
     }
 
     private func update(_ phase: String) {
@@ -100,6 +131,7 @@ private final class Desktop: NSObject {
         case "desktopReady":
             bridge = channel
             start()
+            publishEnvironment()
             let mode = defaults.string(forKey: "appearance") ?? "system"
             appearance(mode)
             result(mode)

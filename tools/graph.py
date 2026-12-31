@@ -29,7 +29,7 @@ DECLARATIONS = {
     ".sh": [r"^()(\w+)\(\)\s*\{"],
 }
 CHANNEL = re.compile(r"""\b(?:Flutter)?MethodChannel\s*\(\s*(?:name:\s*)?["']([^"']+)["']""")
-REFERENCE = re.compile(r"(?<![\w/.-])(?:[\w.-]+/)*[\w.*-]+\.(?:dart|sh|py|go|m|h|swift|plist|ya?ml)\b")
+REFERENCE = re.compile(r"(?<![\w/.-])(?:[\w.-]+/)*[\w.*-]+\.(?:dart|sh|py|go(?:\.in)?|m|h|swift|plist|ya?ml)\b")
 
 
 def sources(root):
@@ -38,7 +38,7 @@ def sources(root):
         base = root / folder
         if base.is_symlink():
             continue
-        paths.extend(p for p in base.rglob("*") if p.suffix in LISTED)
+        paths.extend(p for p in base.rglob("*") if p.suffix in LISTED or p.name.endswith(".go.in"))
     for path in sorted(paths):
         name = path.relative_to(root)
         if path.is_file() and not path.is_symlink() and SKIP.isdisjoint(name.parts):
@@ -46,7 +46,7 @@ def sources(root):
 
 
 def declarations(name, text):
-    ext = Path(name).suffix
+    ext = ".go" if name.endswith(".go.in") else Path(name).suffix
     if ext == ".py":
         for node in ast.walk(ast.parse(text, filename=name)):
             if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -63,7 +63,7 @@ def declarations(name, text):
 
 
 def imports(name, text):
-    ext = Path(name).suffix
+    ext = ".go" if name.endswith(".go.in") else Path(name).suffix
     if ext == ".py":
         for node in ast.walk(ast.parse(text, filename=name)):
             if isinstance(node, ast.Import):
@@ -160,7 +160,7 @@ def wiring(name, text, files, channels, go_functions):
                 yield number, "xpc", "native/Daemon.swift"
             if "SMAppService.daemon(" in line and "tunnelLabel" in line:
                 yield number, "service", "native/com.irspeedy.client.mac.tunnel.plist"
-        if name.endswith(".go"):
+        if name.endswith((".go", ".go.in")):
             for function in re.findall(r"(?<![.\w])(\w+)\(", line):
                 sibling = go_functions.get((posixpath.dirname(name), function))
                 if sibling:
@@ -180,7 +180,7 @@ def generate(root):
         if name.endswith(".swift"):
             for channel in CHANNEL.finditer(text):
                 channels.setdefault(channel[1], []).append(name)
-        if name.endswith(".go"):
+        if name.endswith((".go", ".go.in")):
             for function in re.findall(r"^func (\w+)\(", text, re.M):
                 go_functions[posixpath.dirname(name), function] = name
     nodes, edges, external = [], set(), set()
@@ -222,7 +222,7 @@ def diagram(graph):
     runtime = ("lib/", "core/", "native/")
     links = sorted({(edge["from"], edge["to"], edge["kind"]) for edge in graph["edges"]
                     if edge["from"].startswith(runtime) and edge["kind"] not in {"build", "test"}
-                    and not edge["from"].endswith((".sh", "_test.go"))})
+                    and not edge["from"].endswith((".sh", "_test.go", "_test.go.in"))})
     if not links:
         return []
     paths = sorted({path for src, dst, _ in links for path in (src, dst)})

@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package group
+
+import (
+	"context"
+	"io"
+	"net"
+	"sync/atomic"
+
+	"github.com/sagernet/sing-box/adapter"
+	"github.com/sagernet/sing-box/adapter/outbound"
+	"github.com/sagernet/sing-box/log"
+	M "github.com/sagernet/sing/common/metadata"
+	N "github.com/sagernet/sing/common/network"
+)
+
+// The host box owns TUN, DNS, policy and listeners. Each independent pool box
+// owns exactly one selector and its transports. A single atomic load pins a
+// route to one generation, including its member handles and flow outbounds.
+type MainBridge struct {
+	outbound.Adapter
+	current atomic.Pointer[AutoSelector]
+}
+
+var _ adapter.OutboundGroup = (*MainBridge)(nil)
+
+func newMainBridge(_ context.Context, _ adapter.Router, _ log.ContextLogger, tag string, _ struct{}) (adapter.Outbound, error) {
+	if tag != "pool" {
+		return nil, net.ErrClosed
+	}
+	return &MainBridge{Adapter: outbound.NewAdapter("irspeedy-main", tag, []string{N.NetworkTCP, N.NetworkUDP}, nil)}, nil
+}
+func (b *MainBridge) Replace(old, next *AutoSelector) bool {
+	return next != nil && next.Tag() == "pool" && b.current.CompareAndSwap(old, next)
+}
+func (b *MainBridge) Current() *AutoSelector { return b.current.Load() }
+func (b *MainBridge) Selected(_ string) adapter.Outbound {
+	if current := b.Current(); current != nil {
+		return current
+	}
+	return nil
+}
+func (b *MainBridge) All() []string {
+	if current := b.Current(); current != nil {
+		return current.All()
+	}
+	return nil
+}
+
+// The router attaches the next link in the chain, the actual selector.
+func (*MainBridge) AttachConnection(io.Closer) func() { return func() {} }
+func (*MainBridge) SelectOutbound(string) bool        { return false }
+func (b *MainBridge) DialContext(ctx context.Context, network string, destination M.Socksaddr) (net.Conn, error) {
+	if current := b.Current(); current != nil {
+		return current.DialContext(ctx, network, destination)
+	}
+	return nil, net.ErrClosed
+}
+func (b *MainBridge) ListenPacket(ctx context.Context, destination M.Socksaddr) (net.PacketConn, error) {
+	if current := b.Current(); current != nil {
+		return current.ListenPacket(ctx, destination)
+	}
+	return nil, net.ErrClosed
+}

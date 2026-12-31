@@ -137,6 +137,31 @@ func testRegistration() async {
 
 await testRegistration()
 
+var environment = PoolEnvironment()
+precondition(environment.command == "ENV ON 0")
+environment.pathChanged(online: true)
+environment.pathChanged() // physical path changed, utun remained online
+precondition(environment.command == "ENV ON 2")
+environment.screenOff = true
+precondition(environment.command == "ENV OFF 2")
+environment.setSleeping(true)
+environment.pathChanged(online: false)
+precondition(environment.command == "ENV SLEEP 3")
+environment.setSleeping(false)
+precondition(environment.command == "ENV OFFLINE 4")
+environment.pathChanged(online: true)
+precondition(environment.command == "ENV OFF 5")
+environment.screenOff = false
+precondition(environment.command == "ENV ON 5")
+for line in ["ENV ON 0", "ENV OFF 1", "ENV OFFLINE 4294967295", "ENV SLEEP 234"] {
+    precondition(SessionRequest.command(line) == Data((line + "\n").utf8))
+    precondition(ProxyCommand.parse(line) == nil)
+}
+for line in ["ENV ON 0\nCHECK", "ENV ON 0\r", "ENV ON +1", "ENV ON 01", "ENV ON -1",
+             "ENV OFF 4294967296", "ENV OFF  1", "ENV offline 1", "ENV SLEEP", "ENV ON 1 "] {
+    precondition(SessionRequest.command(line) == nil)
+}
+
 for operation in [ProxyCommand.capability, .status, .start(port: 1024, pid: 2), .start(port: 65535, pid: Int32.max)] {
     precondition(ProxyCommand.parse(operation.wire) == operation)
     precondition(SessionRequest.command(operation.wire) == nil)

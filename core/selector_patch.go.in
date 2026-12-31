@@ -1,0 +1,307 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// IRSPEEDY extension for the pinned Throne auto-selector. All member health,
+// including the reserve, belongs to the selector and stays under s.access.
+package group
+
+import (
+	"context"
+	"strings"
+	"sync/atomic"
+	"time"
+)
+
+const mainTrafficWindow = 20 * time.Second
+
+var mainTrafficOrigin = time.Now()
+
+type poolEvidence struct {
+	generation atomic.Uint64
+	received   atomic.Int64
+	slots      chan struct{}
+}
+
+// ObserveMainReply complements passiveFlow's first-byte scoring with
+// coalesced evidence of ongoing traffic, including unwrapped tunnel flows.
+func (s *AutoSelector) ObserveMainReply() {
+	if s.Tag() != "pool" {
+		return
+	}
+	now := time.Since(mainTrafficOrigin).Nanoseconds()
+	last := s.evidence.received.Load()
+	if (last == 0 || now-last >= int64(time.Second)) && s.evidence.received.CompareAndSwap(last, now) {
+		s.evidence.generation.Add(1)
+	}
+}
+
+// Read the same rings as Status(), without sorting, allocating a status per
+// member, or counting warm entries and samples from before a path change.
+func (s *AutoSelector) mainEvidence(h *memberHealth, now time.Time) (tested, alive bool) {
+	// Throne keeps bench history for up to two bench cycles. A previously
+	// successful reserve that went quiet must be explored again rather than
+	// masking a sustained outage for that whole period.
+	fresh := max(s.interval+s.watchInterval, mainTrafficWindow)
+	if h.lastOK.After(h.lastProbe) && h.lastOK.After(h.networkAt) && now.Sub(h.lastOK) <= min(fresh, h.validity) {
+		return true, true
+	}
+	var latest pingSample
+	for _, v := range h.samples {
+		if v.value == rttUntested || !v.at.After(h.networkAt) || now.Sub(v.at) > h.validity {
+			continue
+		}
+		if v.value != rttFailed && now.Sub(v.at) <= fresh {
+			return true, true
+		}
+		if v.at.After(latest.at) {
+			latest = v
+		}
+	}
+	return latest.value == rttFailed, false
+}
+
+// MainPoolState is memory-only. Tags, as in All(), are immutable and include
+// the entire bench. A different generation invalidates any work in progress.
+func (s *AutoSelector) MainPoolState() (string, uint64, []string) {
+	s.access.Lock()
+	defer s.access.Unlock()
+	generation := s.evidence.generation.Load()
+	return s.mainStateLocked(time.Now()), generation, s.tags
+}
+
+func (s *AutoSelector) mainStateLocked(now time.Time) string {
+	if s.Tag() != "pool" || !s.started || s.searching || len(s.tags) == 0 ||
+		s.ctx.Err() != nil || s.pause != nil && s.pause.IsPaused() {
+		return "PAUSED"
+	}
+	// After suspension grace the OS pause manager above still vetoes any
+	// review while offline. A missing interface hint must not prevent the
+	// owner's independent, device-bound internet check indefinitely.
+	if s.suspended && (s.suspendedSince.IsZero() || now.Sub(s.suspendedSince) < mainTrafficWindow) {
+		return "PAUSED"
+	}
+	if at := s.evidence.received.Load(); at > 0 && now.Sub(mainTrafficOrigin)-time.Duration(at) < mainTrafficWindow {
+		return "USABLE"
+	}
+	var unknown, stalled bool
+	for _, tag := range s.tags {
+		h := s.members[tag]
+		if h == nil || !strings.HasPrefix(tag, "member-") {
+			return "PAUSED"
+		}
+		if s.passive && h.passive.lastAnswered.After(h.networkAt) && now.Sub(h.passive.lastAnswered) < mainTrafficWindow {
+			return "USABLE"
+		}
+		if h.stall.heldOut(now) {
+			stalled = true
+			continue
+		}
+		measured, alive := s.mainEvidence(h, now)
+		if !measured {
+			unknown = true
+			continue
+		}
+		// Even a slow or passively suspect member vetoes a restart.
+		if alive && !h.inCooldown(now) {
+			return "USABLE"
+		}
+	}
+	switch {
+	case unknown:
+		return "UNMEASURED"
+	case stalled:
+		return "STALLED"
+	default:
+		return "DEAD"
+	}
+}
+
+// MainPoolUnmeasured is used only when exploring the untested reserve. That
+// phase cannot authorize a rebuild, even if every discovery probe fails.
+func (s *AutoSelector) MainPoolUnmeasured() []string {
+	s.access.Lock()
+	defer s.access.Unlock()
+	now := time.Now()
+	var unknown []string
+	if s.mainStateLocked(now) == "UNMEASURED" {
+		for _, tag := range s.tags {
+			h := s.members[tag]
+			if tested, _ := s.mainEvidence(h, now); !tested && !h.stall.heldOut(now) {
+				unknown = append(unknown, tag)
+			}
+		}
+	}
+	return unknown
+}
+
+// Only the winning authenticated, verified transfer is published. Retiring
+// the old failures matters: otherwise a full ring of losses would keep the
+// member above fail_tolerance even after it started carrying data again.
+func (s *AutoSelector) RecoverMainPoolMember(gen uint64, tag string, latency time.Duration) bool {
+	s.access.Lock()
+	defer s.access.Unlock()
+	now := time.Now()
+	h := s.members[tag]
+	if h == nil || latency <= 0 || latency >= rttFailed || !s.canRecordMainLocked(gen, now) {
+		return false
+	}
+	h.rollbackFailuresSince(time.Time{})
+	h.clearCooldown()
+	h.passive.rollbackSince(time.Time{})
+	h.lastDialErr = ""
+	h.stall.note(false, now)
+	h.put(latency, now)
+	delete(s.recentDialFails, tag)
+	s.suspended, s.suspendedSince = false, time.Time{}
+	s.evidence.generation.Add(1)
+	s.evaluateLocked(now)
+	return true
+}
+
+func (s *AutoSelector) canRecordMainLocked(gen uint64, now time.Time) bool {
+	state := s.mainStateLocked(now)
+	return (state == "DEAD" || state == "STALLED" || state == "UNMEASURED") && gen == s.evidence.generation.Load()
+}
+
+// Call only after every probe finished conclusively and the direct path was
+// independently verified again. No canceled or partial sweep is recorded.
+func (s *AutoSelector) RecordMainPoolFailures(gen uint64, tags []string) bool {
+	s.access.Lock()
+	defer s.access.Unlock()
+	now := time.Now()
+	if len(tags) == 0 || !s.canRecordMainLocked(gen, now) {
+		return false
+	}
+	// The production monitor passes the whole pool, or exactly its
+	// unmeasured subset during discovery. Reject duplicate/partial results
+	// even if a future caller forgets to check completeness first.
+	seen := make(map[string]bool, len(tags))
+	for _, tag := range tags {
+		if s.members[tag] == nil || seen[tag] {
+			return false
+		}
+		seen[tag] = true
+	}
+	if len(tags) != len(s.tags) {
+		for _, tag := range s.tags {
+			h := s.members[tag]
+			tested, _ := s.mainEvidence(h, now)
+			if seen[tag] != (!tested && !h.stall.heldOut(now)) {
+				return false
+			}
+		}
+	}
+	for _, tag := range tags {
+		s.members[tag].put(rttFailed, now)
+	}
+	s.evaluateLocked(now)
+	return true
+}
+
+// A stall requires a conclusive no-progress result from both independent
+// transfers. Only that subset should receive Throne's separate stall hold.
+func (s *AutoSelector) RecordMainPoolStalls(gen uint64, tags []string) bool {
+	if len(tags) == 0 {
+		return true
+	}
+	s.access.Lock()
+	defer s.access.Unlock()
+	now := time.Now()
+	if !s.canRecordMainLocked(gen, now) {
+		return false
+	}
+	stalled := make(map[string]bool, len(tags))
+	for _, tag := range tags {
+		if s.members[tag] == nil || stalled[tag] {
+			return false
+		}
+		stalled[tag] = true
+	}
+	for _, tag := range tags {
+		s.members[tag].stall.note(true, now)
+	}
+	s.evaluateLocked(now)
+	return true
+}
+
+func (s *AutoSelector) invalidateMainLocked(now time.Time) {
+	s.evidence.generation.Add(1)
+	s.evidence.received.Store(0)
+	for _, h := range s.members {
+		h.networkAt = now
+		h.stall = stallHealth{}
+		h.clearCooldown()
+		h.passive = passiveHealth{}
+	}
+	clear(s.recentDialFails)
+	clear(s.sites)
+	s.sweepPending = true
+}
+
+// Called on wake even if the OS reports the same physical interface.
+func (s *AutoSelector) InvalidateMainPool() {
+	s.access.Lock()
+	s.invalidateMainLocked(time.Now())
+	s.access.Unlock()
+	s.InterfaceUpdated(s.ctx)
+}
+
+// Pause the existing Throne tickers on sleep. NetworkPause and NetworkWake
+// remain the responsibility of the OS network monitor.
+func (s *AutoSelector) PauseMainPool(paused bool) {
+	if paused {
+		s.pause.DevicePause()
+		s.evidence.generation.Add(1)
+		return
+	}
+	s.pause.DeviceWake()
+	s.InvalidateMainPool()
+}
+
+// Undo any dial, passive and probe penalties incurred while the physical
+// network was unavailable. The next healthy member can still end the outage.
+func (s *AutoSelector) UndoMainPoolFailures(since time.Time) {
+	s.access.Lock()
+	defer s.access.Unlock()
+	s.evidence.generation.Add(1)
+	s.rollbackLocked(since)
+	for tag, at := range s.recentDialFails {
+		if !at.Before(since) {
+			delete(s.recentDialFails, tag)
+		}
+	}
+}
+
+// Recovery, scheduled rounds, selected-member watches and stall checks all
+// share these four slots. Never wait for a token while holding s.access.
+func (s *AutoSelector) AcquireMainPoolProbe(ctx context.Context) (func(), bool) {
+	if s.evidence.slots == nil {
+		return func() {}, true
+	}
+	select {
+	case <-ctx.Done():
+		return nil, false
+	case <-s.ctx.Done():
+		return nil, false
+	case s.evidence.slots <- struct{}{}:
+		if ctx.Err() != nil || s.ctx.Err() != nil || s.pause.IsPaused() {
+			<-s.evidence.slots
+			return nil, false
+		}
+		return func() { <-s.evidence.slots }, true
+	}
+}
+
+func (s *AutoSelector) mainProbePassed(h *memberHealth, now time.Time) {
+	h.clearCooldown()
+	if !h.stall.heldOut(now) {
+		s.evidence.generation.Add(1)
+	}
+}
+
+// The host router outlives its replaceable members. Close both kinds of
+// stale flow when retiring a detached generation, without penalizing it.
+func (s *AutoSelector) RetireMainPool() {
+	s.cancel()
+	s.interrupting.Store(true)
+	s.attachedGroup.Interrupt(true)
+	s.interruptGroup.Interrupt(true)
+}

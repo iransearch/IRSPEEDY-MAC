@@ -165,6 +165,61 @@ void main() {
     expect(calls.where((c) => c.method == 'start'), hasLength(2));
   });
 
+  clockTest('tunnel follows route and power without reconnecting on display sleep', (tester) async {
+    link.setEnvironment('ENV ON 6');
+    await link.start([de], de, Mode.tunnel);
+    link.setEnvironment('ENV ON 7'); // Wi-Fi to Ethernet, still online
+    link.setEnvironment('ENV ON 7');
+    link.setEnvironment('ENV OFF 7');
+    link.setEnvironment('ENV SLEEP 7');
+    await tester.pump(const Duration(minutes: 2));
+    expect(calls.where((c) => c.method == 'traffic'), isEmpty);
+    expect(link.phase, Phase.connected);
+    link.setEnvironment('ENV OFF 8'); // woke with the display still dark
+    link.setEnvironment('ENV ON 8');
+    await tester.pump();
+    expect(calls.where((c) => c.method == 'command').map((c) => c.arguments),
+        ['ENV ON 6', 'ENV ON 7', 'ENV OFF 7', 'ENV SLEEP 7', 'ENV OFF 8', 'ENV ON 8']);
+    await tester.pump(const Duration(seconds: 1));
+    expect(calls.where((c) => c.method == 'traffic'), hasLength(1));
+    expect(calls.where((c) => c.method == 'start'), hasLength(1));
+  });
+
+  clockTest('manual stop while sleeping cancels reconnect and never restarts on wake', (tester) async {
+    link.setEnvironment('ENV ON 1');
+    await link.start([de], de, Mode.tunnel);
+    link.setEnvironment('ENV OFFLINE 2');
+    await tester.pump();
+    link.setEnvironment('ENV ON 3');
+    await tester.pump();
+    link.setEnvironment('ENV SLEEP 3');
+    await tester.pump(const Duration(minutes: 5));
+    expect(link.phase, Phase.reconnecting);
+    await link.stop();
+    link.setEnvironment('ENV ON 4');
+    await tester.pump(const Duration(minutes: 1));
+    expect(link.phase, Phase.idle);
+    expect(calls.where((c) => c.method == 'start'), hasLength(1));
+  });
+
+  connectionTest('account switch and logout stop the old core even with identical links', () async {
+    AccountSession session(String name) => AccountSession(username: name, plan: 'ECO', pools: [de]);
+    link.setEnvironment('ENV ON 1');
+    link.updateAccount(session('one'));
+    await link.start([de], de, Mode.tunnel);
+    link.updateAccount(session('one'));
+    expect(link.phase, Phase.connected);
+    for (final replacement in [session('two'), null]) {
+      if (replacement == null) await link.start([de], de, Mode.tunnel);
+      link.updateAccount(replacement);
+      expect(link.phase, Phase.stopping);
+      await link.stop();
+      expect(link.phase, Phase.idle);
+    }
+    expect(calls.where((c) => c.arguments == 'ENV SLEEP 0'), hasLength(2));
+    expect(calls.where((c) => c.method == 'stop'), hasLength(2));
+  });
+
   clockTest('ambiguous share acknowledgement cannot leave an invisible listener', (tester) async {
     messenger.setMockMethodCallHandler(control, (call) async {
       calls.add(call);
