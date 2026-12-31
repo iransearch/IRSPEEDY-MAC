@@ -1,0 +1,40 @@
+package group
+
+import (
+	"fmt"
+	"runtime"
+	"syscall"
+	"testing"
+	"time"
+)
+
+func TestIRSPollCPU(t *testing.T) {
+	cpu := func() int64 {
+		var r syscall.Rusage
+		if err := syscall.Getrusage(syscall.RUSAGE_SELF, &r); err != nil {
+			t.Fatal(err)
+		}
+		return r.Utime.Nano() + r.Stime.Nano()
+	}
+	for _, n := range []int{1, 32, 512} {
+		tags := make([]string, n)
+		for i := range tags {
+			tags[i] = fmt.Sprintf("member-%d", i)
+		}
+		s := irsSelector(t, tags...)
+		for _, h := range s.members {
+			h.put(rttFailed, time.Now())
+		}
+		runtime.GC()
+		iters := 1000000 / n
+		first := cpu()
+		for range iters {
+			state, _, members := s.MainPoolState()
+			if state != "DEAD" || len(members) != n {
+				t.Fatal("did not traverse entire pool")
+			}
+		}
+		nanos := float64(cpu()-first) / float64(iters)
+		t.Logf("members=%d samples=%d processCPU_ns_per_full_scan=%.1f", n, iters, nanos)
+	}
+}

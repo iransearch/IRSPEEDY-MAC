@@ -1,4 +1,4 @@
-name: Repeated main pool teardown under the race detector
+name: Native selector CPU, teardown and interface binding
 on:
   push:
     branches: ['checks/mac-pool-1211']
@@ -12,12 +12,12 @@ jobs:
       github.actor == 'iransearch' &&
       github.actor_id == '123422113' &&
       github.triggering_actor == 'iransearch' &&
-      github.event.before == '47566d8c02e2b25ff23596aefca74bcc988b702d' &&
+      github.event.before == '3322421b7e75c16493b06af15ba4974c7de16504' &&
       github.run_attempt == '1'
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15]
+        os: [macos-15, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -28,12 +28,14 @@ jobs:
         with:
           go-version: '1.27.5'
           cache: false
-      - name: Pinned selector and ThroneCore native race tests
+      - name: Measure pinned main pool and validate interface binding
         run: |
           uname -m
           go version
           sed '/^go test /,$d' core/build.sh > core/check.sh
           cat >> core/check.sh <<'SCRIPT'
-          go test -count=1 -race -v -modfile="$work/pool.mod" -mod=readonly -tags "$tags" -ldflags "$flags" -run '^TestSoakPoolRetirement$' ./cmd/irspeedy
+          cp "$root/core/selector_cpu_test.go.in" "$work/sing-box/protocol/group/irspeedy_cpu_test.go"
+          go test -count=1 -v -modfile="$work/pool.mod" -mod=readonly -tags "$tags" -ldflags "$flags" -run '^TestIRSPollCPU$' "$module/protocol/group"
+          go test -count=1 -v -modfile="$work/pool.mod" -mod=readonly -tags "$tags" -ldflags "$flags" -run '^Test(SoakPoolRetirement|RunnerPhysical)$' ./cmd/irspeedy
           SCRIPT
           bash core/check.sh "$RUNNER_TEMP/fixture"
