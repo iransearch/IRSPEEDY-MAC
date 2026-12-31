@@ -525,8 +525,8 @@ flowchart TD
 | [test/login_test.dart#6](../../test/login_test.dart#L6) | import | [lib/appearance.dart](../../lib/appearance.dart) |
 | [test/login_test.dart#7](../../test/login_test.dart#L7) | import | [lib/connection.dart](../../lib/connection.dart) |
 | [test/login_test.dart#8](../../test/login_test.dart#L8) | import | [lib/login.dart](../../lib/login.dart) |
-| [test/maintenance_test.dart#6](../../test/maintenance_test.dart#L6) | import | [lib/maintenance.dart](../../lib/maintenance.dart) |
-| [test/maintenance_test.dart#10](../../test/maintenance_test.dart#L10) | channel | [native/MainFlutterWindow.swift](../../native/MainFlutterWindow.swift) |
+| [test/maintenance_test.dart#7](../../test/maintenance_test.dart#L7) | import | [lib/maintenance.dart](../../lib/maintenance.dart) |
+| [test/maintenance_test.dart#11](../../test/maintenance_test.dart#L11) | channel | [native/MainFlutterWindow.swift](../../native/MainFlutterWindow.swift) |
 | [test/policy_test.dart#8](../../test/policy_test.dart#L8) | import | [lib/account.dart](../../lib/account.dart) |
 | [test/policy_test.dart#9](../../test/policy_test.dart#L9) | import | [lib/connection.dart](../../lib/connection.dart) |
 | [test/policy_test.dart#10](../../test/policy_test.dart#L10) | import | [lib/core.dart](../../lib/core.dart) |
@@ -600,7 +600,7 @@ flowchart TD
 | [lib/login.dart](../../lib/login.dart) | 17 |
 | [lib/login_dns.dart](../../lib/login_dns.dart) | 14 |
 | [lib/main.dart](../../lib/main.dart) | 23 |
-| [lib/maintenance.dart](../../lib/maintenance.dart) | 38 |
+| [lib/maintenance.dart](../../lib/maintenance.dart) | 33 |
 | [lib/policy.dart](../../lib/policy.dart) | 18 |
 | [lib/settings.dart](../../lib/settings.dart) | 21 |
 | [lib/settings_chrome.dart](../../lib/settings_chrome.dart) | 3 |

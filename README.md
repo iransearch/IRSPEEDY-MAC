@@ -143,10 +143,12 @@ problem. A changed source tree requires a fresh version.
 Official builds require a separate IRSPEEDY_CRASHRELAY_DSN Actions secret for
 macOS. Use an ingest-only DSN from CrashRelay API 1.0.5 or later. Anyone can
 extract it from the distributed binary. Never use a read, administrative or
-server signing key. A local build without this setting hides the control.
+server signing key. A local build without this setting sends no reports.
 
-Users can opt in under Settings → … → گزارش خطا. Collection starts disabled
-and respects the saved choice. The app reports fixed categories for unexpected
-Flutter, async, login, service startup and connection failures. Each event
-includes the time, app version and build, and a random event ID. Reports omit
-account details, server addresses, exception text and device identifiers.
+Official builds report errors automatically from startup, including after an
+upgrade. The reporting notice in Settings is informational. Earlier local
+reporting preferences no longer apply. The app reports fixed categories for
+unexpected Flutter, async, login, service startup and connection failures.
+Each event includes the time, app version and build, and a random event ID.
+Reports omit account details, server addresses, exception text and device
+identifiers.

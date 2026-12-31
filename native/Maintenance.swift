@@ -6,7 +6,6 @@ import UniformTypeIdentifiers
 
 @MainActor
 enum Maintenance {
-    private static let consent = "com.irspeedy.client.mac.diagnosticsConsent"
     private static let automatic = "com.irspeedy.client.mac.automaticUpdates"
     private static var verifying = false
     private static var release: MacRelease?
@@ -14,11 +13,6 @@ enum Maintenance {
 
     static func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) -> Bool {
         switch call.method {
-        case "diagnosticsConsent":
-            if let value = call.arguments as? Bool {
-                UserDefaults.standard.set(value, forKey: consent)
-            }
-            result(UserDefaults.standard.bool(forKey: consent))
         case "openReleases":
             let address = "https://github.com/iransearch/IRSPEEDY-MAC/releases/latest"
             result(URL(string: address).map { NSWorkspace.shared.open($0) } ?? false)

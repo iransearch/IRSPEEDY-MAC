@@ -91,6 +91,8 @@ jobs:
           روی مک، [فایل نصب]($base/$dmg) را مستقیم با Safari دانلود کنید و IRSPEEDY را به Applications بکشید.
           اگر برنامه از بار اول باز نشد، دیسک قبلی را خارج کنید، [نسخهٔ ZIP]($base/$archive) را با Safari بگیرید، نسخهٔ قبلی را کنار بگذارید و برنامهٔ تازه را در Applications نصب کنید.
 
+          گزارش خطا از این نسخه خودکار است و گزینهٔ خاموش کردن ندارد. هنگام خطا، نوع خطا، زمان و نسخهٔ برنامه بدون اطلاعات حساب ارسال می‌شود.
+
           macOS 13+ · Intel and Apple Silicon · build $BUILD_NUMBER. Both downloads contain the same Developer ID signed, Apple notarized application. Both copies passed Gatekeeper. Includes the source for the bundled Throne core.
           EOF
           gh release create "v$APP_VERSION" "$dmg" "$archive" SHA256SUMS ThroneCore-source.tar.gz \

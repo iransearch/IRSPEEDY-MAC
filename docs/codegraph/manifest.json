@@ -3,7 +3,7 @@
   "files": [
     {
       "path": ".github/workflows/macos-release.yml",
-      "sha256": "d4f5dd5837db804bccf5073b137b75f03327175d648642cbd97e36def33ee1d3",
+      "sha256": "6b47fae3601a0972bb9a9988712bbbb225cebcc65b727f798876fdc2885225bd",
       "symbols": []
     },
     {
@@ -13,7 +13,7 @@
     },
     {
       "path": "ci/build.sh",
-      "sha256": "0585a6e94c0445c1dd05d657fab125e2010703e88093c4711e0c0e4273965834",
+      "sha256": "f80dd7b282969b8738c3b46362ba10a938d3048943166b18e820f7190bbc8f9d",
       "symbols": []
     },
     {
@@ -2792,7 +2792,7 @@
     },
     {
       "path": "lib/maintenance.dart",
-      "sha256": "879e2bf0668178be9aa7f0ee8bf63e3891acf3df7402b097453f7ee1d93d13c6",
+      "sha256": "1a9a7453c6ad5f267ba8f44150c1a9f30266c604754903a9079c380de5dbd669",
       "symbols": [
         {
           "line": 22,
@@ -2815,172 +2815,147 @@
           "name": "CrashRelay"
         },
         {
-          "line": 52,
-          "kind": "get",
-          "name": "enabled"
-        },
-        {
-          "line": 53,
-          "kind": "function",
-          "name": "enabled"
-        },
-        {
-          "line": 58,
+          "line": 50,
           "kind": "function",
           "name": "parse"
         },
         {
-          "line": 71,
+          "line": 63,
           "kind": "function",
           "name": "_hex"
         },
         {
-          "line": 74,
+          "line": 66,
           "kind": "function",
           "name": "_uuid"
         },
         {
-          "line": 81,
+          "line": 73,
           "kind": "function",
           "name": "report"
         },
         {
-          "line": 124,
+          "line": 116,
           "kind": "function",
           "name": "_send"
         },
         {
-          "line": 152,
+          "line": 141,
           "kind": "class",
           "name": "Maintenance"
         },
         {
-          "line": 154,
+          "line": 143,
           "kind": "function",
           "name": "Function"
         },
         {
-          "line": 157,
+          "line": 146,
           "kind": "get",
           "name": "configured"
         },
         {
-          "line": 158,
-          "kind": "get",
-          "name": "consent"
-        },
-        {
-          "line": 160,
+          "line": 148,
           "kind": "function",
           "name": "initialize"
         },
         {
-          "line": 179,
-          "kind": "function",
-          "name": "_restore"
-        },
-        {
-          "line": 187,
-          "kind": "function",
-          "name": "setConsent"
-        },
-        {
-          "line": 197,
+          "line": 165,
           "kind": "function",
           "name": "report"
         },
         {
-          "line": 200,
+          "line": 168,
           "kind": "typedef",
           "name": "ChangePassword"
         },
         {
-          "line": 204,
+          "line": 172,
           "kind": "function",
           "name": "showMaintenance"
         },
         {
-          "line": 213,
+          "line": 181,
           "kind": "class",
           "name": "_MaintenanceDialog"
         },
         {
-          "line": 218,
+          "line": 186,
           "kind": "function",
           "name": "createState"
         },
         {
-          "line": 221,
+          "line": 189,
           "kind": "class",
           "name": "_MaintenanceDialogState"
         },
         {
-          "line": 230,
+          "line": 198,
           "kind": "function",
           "name": "_clear"
         },
         {
-          "line": 238,
+          "line": 206,
           "kind": "function",
           "name": "dispose"
         },
         {
-          "line": 245,
+          "line": 213,
           "kind": "function",
           "name": "Function"
         },
         {
-          "line": 260,
+          "line": 228,
           "kind": "function",
           "name": "_change"
         },
         {
-          "line": 272,
+          "line": 240,
           "kind": "function",
           "name": "_releases"
         },
         {
-          "line": 281,
+          "line": 249,
           "kind": "function",
           "name": "_verify"
         },
         {
-          "line": 284,
+          "line": 252,
           "kind": "function",
           "name": "_outcome"
         },
         {
-          "line": 294,
+          "line": 262,
           "kind": "function",
           "name": "_update"
         },
         {
-          "line": 321,
+          "line": 289,
           "kind": "get",
           "name": "_status"
         },
         {
-          "line": 335,
+          "line": 303,
           "kind": "function",
           "name": "_secret"
         },
         {
-          "line": 375,
+          "line": 343,
           "kind": "function",
           "name": "_passwordForm"
         },
         {
-          "line": 390,
+          "line": 358,
           "kind": "function",
           "name": "_row"
         },
         {
-          "line": 405,
+          "line": 373,
           "kind": "function",
           "name": "_overview"
         },
         {
-          "line": 470,
+          "line": 436,
           "kind": "function",
           "name": "build"
         }
@@ -4139,7 +4114,7 @@
     },
     {
       "path": "native/Maintenance.swift",
-      "sha256": "b7eef53d18124122a25b71da5932d7e98314098483d83201cd4fd504a68dddf6",
+      "sha256": "9950279b86bd318bfba3d0d4421799a2aee06c9a34a6a4d0cd08dc511061a6fa",
       "symbols": [
         {
           "line": 8,
@@ -4147,67 +4122,67 @@
           "name": "Maintenance"
         },
         {
-          "line": 15,
+          "line": 14,
           "kind": "func",
           "name": "handle"
         },
         {
-          "line": 105,
+          "line": 99,
           "kind": "func",
           "name": "finish"
         },
         {
-          "line": 125,
+          "line": 119,
           "kind": "enum",
           "name": "ReleaseDownload"
         },
         {
-          "line": 126,
+          "line": 120,
           "kind": "enum",
           "name": "Outcome"
         },
         {
-          "line": 133,
+          "line": 127,
           "kind": "func",
           "name": "cli"
         },
         {
-          "line": 147,
+          "line": 141,
           "kind": "func",
           "name": "check"
         },
         {
-          "line": 156,
+          "line": 150,
           "kind": "func",
           "name": "prepare"
         },
         {
-          "line": 175,
+          "line": 169,
           "kind": "func",
           "name": "withImage"
         },
         {
-          "line": 186,
+          "line": 180,
           "kind": "func",
           "name": "inspect"
         },
         {
-          "line": 198,
+          "line": 192,
           "kind": "func",
           "name": "detach"
         },
         {
-          "line": 202,
+          "line": 196,
           "kind": "func",
           "name": "mount"
         },
         {
-          "line": 213,
+          "line": 207,
           "kind": "func",
           "name": "verify"
         },
         {
-          "line": 238,
+          "line": 232,
           "kind": "func",
           "name": "startAgent"
         }
@@ -4615,7 +4590,7 @@
     },
     {
       "path": "pubspec.yaml",
-      "sha256": "645962fef49aa57939fb76b4dcb46fef4f6e30ff333d0571033a25699db82029",
+      "sha256": "6e7be6f13c7c49609f1cc626b0edb53bf5146ca588a2d62b36918c600a1efd0d",
       "symbols": []
     },
     {
@@ -4804,10 +4779,10 @@
     },
     {
       "path": "test/maintenance_test.dart",
-      "sha256": "7d1cde39947995ab1e78115d86abf096f4da70782410cb6571e9dbae142b62c8",
+      "sha256": "97065b71f82b895696a831120f1656942e6bc2155eccfa9fdaafb7556d51de97",
       "symbols": [
         {
-          "line": 12,
+          "line": 13,
           "kind": "function",
           "name": "main"
         }
@@ -7445,13 +7420,13 @@
     },
     {
       "from": "test/maintenance_test.dart",
-      "line": 6,
+      "line": 7,
       "kind": "import",
       "to": "lib/maintenance.dart"
     },
     {
       "from": "test/maintenance_test.dart",
-      "line": 10,
+      "line": 11,
       "kind": "channel",
       "to": "native/MainFlutterWindow.swift"
     },
@@ -9793,19 +9768,25 @@
     },
     {
       "from": "test/maintenance_test.dart",
-      "line": 3,
+      "line": 2,
       "kind": "import",
-      "to": "package:flutter/material.dart"
+      "to": "dart:io"
     },
     {
       "from": "test/maintenance_test.dart",
       "line": 4,
       "kind": "import",
-      "to": "package:flutter/services.dart"
+      "to": "package:flutter/material.dart"
     },
     {
       "from": "test/maintenance_test.dart",
       "line": 5,
+      "kind": "import",
+      "to": "package:flutter/services.dart"
+    },
+    {
+      "from": "test/maintenance_test.dart",
+      "line": 6,
       "kind": "import",
       "to": "package:flutter_test/flutter_test.dart"
     },

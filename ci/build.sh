@@ -56,7 +56,7 @@ if dsn:
         for value in (key, secret):
             print("::add-mask::" + value)
     config["IRSPEEDY_CRASHRELAY_DSN"] = dsn
-    print("CrashRelay ingest configured for macOS with user consent")
+    print("CrashRelay ingest configured for macOS, automatic reporting enabled")
 Path(sys.argv[1]).write_text(json.dumps(config))
 PY
 configured=no
