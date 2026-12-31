@@ -1,39 +1,61 @@
-name: Measure macOS application traffic on loopback
+name: Check native sources and capture real Flutter controls
 on:
   push:
     branches: ['checks/mac-usage-ui']
 permissions:
   contents: read
 jobs:
-  runtime:
+  controls:
     if: >-
       github.repository_id == '1517933987' &&
       github.repository_owner_id == '123422113' &&
       github.actor == 'iransearch' &&
       github.actor_id == '123422113' &&
       github.triggering_actor == 'iransearch' &&
-      github.event.before == '143339269e0dd10a128a88330297e8c3e6c0acfd' &&
+      github.event.before == 'b91c753751fa3d74d68d269a948e46858804a29d' &&
       github.run_attempt == '1'
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-15]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    runs-on: macos-15
+    timeout-minutes: 18
+    env:
+      FLUTTER_SUPPRESS_ANALYTICS: 'true'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
-        with:
-          go-version: '1.27.5'
-          cache: false
-      - name: Pinned selector and ThroneCore native race tests
+      - name: Fetch pinned test runtime
         run: |
-          uname -m
-          go version
-          sed '/^go test /,$d' core/build.sh > core/check.sh
-          cat >> core/check.sh <<'SCRIPT'
-          go test -count=1 -race -v -modfile="$work/pool.mod" -mod=readonly -tags "$tags" -ldflags "$flags" ./cmd/irspeedy
-          SCRIPT
-          bash core/check.sh "$RUNNER_TEMP/fixture"
+          git clone --quiet --depth 1 --branch 3.50.4 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = fd84ba6db81a704a5cc59ea539c3ecc244c930b3
+          export PATH="$RUNNER_TEMP/flutter/bin:$PATH"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          flutter pub get
+          flutter precache --macos
+          echo "ICON_FONT=$RUNNER_TEMP/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf" >> "$GITHUB_ENV"
+      - name: Capture the Flutter widget surfaces on macOS
+        run: |
+          mkdir -p captures
+          flutter test --dart-define=APP_VERSION=1.2.11 --reporter expanded checks/capture_ui_test.dart
+          shasum -a 256 captures/*.png
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: macos-flutter-controls
+          path: captures/*.png
+          retention-days: 1
+          if-no-files-found: warn
+      - name: Type check macOS sources without linking an app
+        if: always()
+        run: |
+          framework=$(find "$RUNNER_TEMP/flutter/bin/cache/artifacts/engine/darwin-x64" -type d -name FlutterMacOS.framework | head -1)
+          test -d "$framework"
+          for file in MainFlutterWindow Peer Maintenance UpdateKit Desktop TunnelService TrafficHistory TrafficDrawer; do
+            cat "native/$file.swift"
+            echo
+          done > "$RUNNER_TEMP/CheckedWindow.swift"
+          echo 'func RegisterGeneratedPlugins(registry: FlutterPluginRegistry) {}' >> "$RUNNER_TEMP/CheckedWindow.swift"
+          xcrun swiftc -swift-version 5 -typecheck -target arm64-apple-macos13.0 -F "$(dirname "$framework")" "$RUNNER_TEMP/CheckedWindow.swift"
+      - name: Flutter checks
+        if: always()
+        run: |
+          flutter analyze --no-fatal-infos --no-fatal-warnings
+          flutter test --reporter expanded

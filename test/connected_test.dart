@@ -49,9 +49,9 @@ void main() {
       expect(find.text('قطع اتصال'), findsNothing);
       await tester.tap(find.text('لغو اتصال'));
       expect(link.stops, 1);
-      link..phase = Phase.reconnecting..online = false;
+      link.phase = Phase.stopping;
       await render();
-      expect(find.text('در انتظار اینترنت'), findsOneWidget);
+      expect(find.text('در حال قطع اتصال…'), findsOneWidget);
       link..online = true..active = _pool..phase = Phase.connected;
       link.exit.zone = 'Europe/Berlin';
       await render();

@@ -47,11 +47,15 @@ private final class Desktop: NSObject {
                            NWPathMonitor(requiredInterfaceType: .wiredEthernet)]
     private var environment = PoolEnvironment()
     private var started = false
+    private var drawer: TrafficDrawer?
+    private let history = TrafficHistory()
     private lazy var status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let state = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let disconnect = NSMenuItem(title: "قطع اتصال", action: #selector(Desktop.stopLink), keyEquivalent: "")
     init(_ window: NSWindow) { self.window = window; super.init() }
     deinit { for monitor in network { monitor.cancel() } }
+
+    func hideUsage() { drawer?.ownerHidden() }
 
     private func publishEnvironment() {
         bridge?.invokeMethod("environment", arguments: environment.command)
@@ -111,10 +115,11 @@ private final class Desktop: NSObject {
 
     private func update(_ phase: String) {
         let labels = ["connected": "متصل", "starting": "در حال اتصال", "stopping": "در حال قطع",
-                      "reconnecting": "در انتظار اتصال", "idle": "قطع"]
+                      "idle": "قطع"]
         let label = "IRSPEEDY  ·  " + (labels[phase] ?? "قطع")
         state.title = label
-        disconnect.isEnabled = ["connected", "reconnecting", "starting"].contains(phase)
+        disconnect.isEnabled = ["connected", "starting"].contains(phase)
+        if phase != "connected" { drawer?.stop(); drawer = nil }
         let symbol = phase == "connected" ? "checkmark.shield.fill" : "shield"
         status.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
         status.button?.toolTip = label
@@ -144,16 +149,20 @@ private final class Desktop: NSObject {
         case "status":
             update(call.arguments as? String ?? "idle")
             result(nil)
-        case "appCounters":
-            result(defaults.string(forKey: "localUsage.v1"))
-        case "saveCounters":
-            guard let text = call.arguments as? String, text.utf8.count <= 256 * 1024,
-                  let rows = try? JSONDecoder().decode([String:[UInt64]].self, from: Data(text.utf8)),
-                  rows.count <= 512,
-                  rows.allSatisfy({ !$0.key.contains("/") && $0.key.utf8.count <= 256 && $0.value.count == 2 })
-            else { result(false); return true }
-            defaults.set(text, forKey: "localUsage.v1")
-            result(true)
+        case "toggleUsage":
+            guard let window else { result(nil); return true }
+            if drawer == nil { drawer = TrafficDrawer(window, bridge: channel) }
+            guard let drawer else {
+                result(FlutterError(code: "drawer", message: nil, details: nil))
+                return true
+            }
+            drawer.toggle()
+            result(nil)
+        case "usageSnapshot":
+            drawer?.publish(call.arguments)
+            result(nil)
+        case "appCounters", "saveCounters", "resetCounters":
+            history.handle(call.method, value: call.arguments as? String, completion: result)
         case "qr":
             if let value = call.arguments as? String, let data = qrImage(value) {
                 result(FlutterStandardTypedData(bytes: data))

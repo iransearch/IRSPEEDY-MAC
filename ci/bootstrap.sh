@@ -43,7 +43,7 @@ printf '\n' >> "$runner/MainFlutterWindow.swift"
 cat native/Peer.swift >> "$runner/MainFlutterWindow.swift"
 printf '\n' >> "$runner/MainFlutterWindow.swift"
 cat native/Maintenance.swift >> "$runner/MainFlutterWindow.swift"
-for source in native/UpdateKit.swift native/Desktop.swift native/TunnelService.swift; do
+for source in native/UpdateKit.swift native/Desktop.swift native/TunnelService.swift native/TrafficHistory.swift native/TrafficDrawer.swift; do
     printf '\n' >> "$runner/MainFlutterWindow.swift"
     cat "$source" >> "$runner/MainFlutterWindow.swift"
 done

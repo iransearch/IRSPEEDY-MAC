@@ -39,7 +39,6 @@ class ConnectedView extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final stopping = link.phase == Phase.stopping;
     final message = switch (link.phase) {
-      Phase.reconnecting => link.online ? 'در حال اتصال دوباره…' : 'در انتظار اینترنت',
       Phase.stopping => 'در حال قطع اتصال…',
       _ => 'در حال اتصال…',
     };

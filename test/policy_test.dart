@@ -89,8 +89,11 @@ void main() {
     connection.dispose();
   });
 
-  testWidgets('a lost pool recovers once and preserves traffic counters', (tester) async {
-    final connection = Connection(interval: const Duration(seconds: 1), delays: const [2]);
+  testWidgets('legacy preference cannot restart a terminated session', (tester) async {
+    final connection = Connection(interval: const Duration(seconds: 1));
+    final old = RoutePreferences.parse('{"reconnect":true}');
+    expect(old.save(), isNot(contains('reconnect')));
+    connection.preferences = old;
     int starts = 0, polls = 0;
     messenger.setMockMethodCallHandler(control, (call) async {
       if (call.method == 'start') starts++;
@@ -102,12 +105,10 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       expect(connection.traffic.up, 10);
       await tester.pump(const Duration(seconds: 1));
-      expect(connection.phase, Phase.reconnecting);
-      await tester.pump(const Duration(seconds: 2));
-      await tester.pump(const Duration(seconds: 1));
-      expect(connection.phase, Phase.connected);
-      expect(connection.traffic.up, 20);
-      expect(starts, 2);
+      expect(connection.phase, Phase.idle);
+      await tester.pump(const Duration(minutes: 2));
+      expect(starts, 1);
+      expect(connection.traffic.up, 10);
     } finally {
       await connection.stop();
       connection.dispose();
@@ -115,7 +116,7 @@ void main() {
     }
   });
 
-  testWidgets('manual stop cancels a scheduled reconnect', (tester) async {
+  testWidgets('manual stop never restarts the core', (tester) async {
     final connection = Connection();
     var starts = 0;
     messenger.setMockMethodCallHandler(control, (call) async {
@@ -124,8 +125,7 @@ void main() {
       return true;
     });
     await connection.start([pool], pool, Mode.tunnel);
-    await tester.pump(const Duration(seconds: 2));
-    expect(connection.phase, Phase.reconnecting);
+    expect(connection.phase, Phase.connected);
     await connection.stop();
     await tester.pump(const Duration(minutes: 2));
     expect(starts, 1);

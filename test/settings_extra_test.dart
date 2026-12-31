@@ -28,7 +28,7 @@ void main() {
     theme: ThemeData.dark(), home: child,
   );
 
-  testWidgets('shortcut opens picker, bulk operations preserve hidden choices and reject overflow', (tester) async {
+  testWidgets('split picker bulk operations preserve hidden choices and reject overflow', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(420, 610);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -40,9 +40,14 @@ void main() {
       if (call.method == 'applications') return paths;
       throw StateError(call.method);
     });
-    await tester.pumpWidget(window(NetworkSettings(link: link, pickOnOpen: true)));
+    await tester.pumpWidget(window(NetworkSettings(link: link)));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+    await tapKey(tester, 'settings-methods');
+    expect(find.text('پروکسی‌فایر'), findsNothing);
+    expect(find.text('اتصال مجدد خودکار'), findsNothing);
+    await tapKey(tester, 'settings-split');
+    await tapKey(tester, 'split-enable');
     expect(find.text('۱۲۹ مورد'), findsOneWidget);
     expect(find.text('Item0'), findsOneWidget);
     await tester.tap(find.text('انتخاب همه'));
@@ -60,7 +65,7 @@ void main() {
     expect(find.textContaining('۱ از ۱۲۸'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('settings-save')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('انتخاب برنامه‌ها  ·  ۱'), findsOneWidget);
+    expect(find.text('تقسیم تونل روشن است'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

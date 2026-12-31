@@ -54,10 +54,10 @@ bool validBundle(String path) =>
 class RoutePreferences {
   const RoutePreferences({this.apps = const [], this.split = false,
     this.direct = const [], this.vpn = const [], this.shield = const [],
-    this.gaming = false, this.smart = false, this.reconnect = true});
+    this.gaming = false, this.smart = false});
 
   final List<String> apps, direct, vpn, shield;
-  final bool split, gaming, smart, reconnect;
+  final bool split, gaming, smart;
   bool get requiresTunnel => split || gaming;
 
   factory RoutePreferences.parse(String text) {
@@ -72,12 +72,12 @@ class RoutePreferences {
       throw const FormatException();
     }
     return RoutePreferences(apps: apps, split: split, direct: direct, vpn: vpn,
-        shield: shield, smart: json['smart'] == true, gaming: gaming, reconnect: json['reconnect'] != false);
+        shield: shield, smart: json['smart'] == true, gaming: gaming);
   }
 
   String save() => jsonEncode({
     'apps': apps, 'direct': direct, 'vpn': vpn, 'split': split, 'gaming': gaming,
-    'smart': smart, 'shield': shield, 'reconnect': reconnect,
+    'smart': smart, 'shield': shield,
   });
 
   // Keys and subscriptions only travel through the live connection channel.

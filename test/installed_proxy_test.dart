@@ -56,8 +56,8 @@ void main() {
   late Future<bool> Function() start;
   late bool restore, active, temporaryLaunch;
 
-  void prepare({Duration interval = const Duration(minutes: 1), List<int> delays = const []}) {
-    link = Connection(interval: interval, delays: delays);
+  void prepare({Duration interval = const Duration(minutes: 1)}) {
+    link = Connection(interval: interval);
     var pid = 150;
     link.core.testLauncher = (name, args) async {
       events.add('spawn:$name');
@@ -188,7 +188,7 @@ void main() {
 
   test('one explicitly requested temporary attempt cannot authorize a reconnect', () async {
     link.dispose();
-    prepare(delays: [0]);
+    prepare();
     start = () async => throw PlatformException(code: 'handshake');
     await connect();
     link.requestTemporaryProxy();
@@ -197,16 +197,14 @@ void main() {
     expect(link.canTryTemporaryProxy || link.useTemporaryProxyOnce, isFalse);
     expect(await link.core.proxyHealthy(), isTrue);
     expect(events, isNot(contains('proxyActive')));
-    final reconnected = Completer<void>();
-    link.addListener(() {
-      if (link.phase == Phase.connected && starts.length == 2 && !reconnected.isCompleted) {
-        reconnected.complete();
-      }
-    });
     start = () async => true;
     link.setOnline(false);
     link.setOnline(true);
-    await reconnected.future.timeout(const Duration(seconds: 3));
+    await link.stop();
+    expect(link.phase, Phase.idle);
+    expect(starts, hasLength(1));
+    await connect();
+    expect(link.phase, Phase.connected);
     expect(events.where((e) => e == 'spawn:ProxyLease'), hasLength(1));
     expect(events, containsAllInOrder(['lease:18080', 'lease:STOP', 'closed:ProxyLease', 'startProxy']));
   });

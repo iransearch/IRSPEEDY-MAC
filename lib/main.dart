@@ -11,8 +11,12 @@ import 'appearance.dart';
 import 'connection.dart';
 import 'maintenance.dart';
 import 'views.dart';
+import 'traffic.dart';
 
 void main() => runApp(initializeApp());
+
+@pragma('vm:entry-point')
+void trafficMain() => runApp(const TrafficWindow());
 
 Widget initializeApp() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -63,12 +67,23 @@ class _HomeState extends State<Home> {
   LoginStep? _step;
   bool _online = true;
 
+  bool _usageVisible = false;
+
+  void _sendUsage() {
+    if (!live || !_usageVisible || connection.phase != Phase.connected) return;
+    unawaited(control.invokeMethod<void>('usageSnapshot', {
+      'rows': connection.apps.save(), 'status': connection.usageStatus, 'theme': appearance.value.name,
+    }).catchError((_) {}));
+  }
+
   void _syncDesktop() {
     if (!live) return;
     if (_displayed != connection.phase) {
       _displayed = connection.phase;
       unawaited(_setStatus(connection.phase.name));
     }
+    if (connection.phase != Phase.connected) _usageVisible = false;
+    _sendUsage();
     if (_online == connection.online) return;
     _online = connection.online;
     setState(() {});
@@ -117,10 +132,17 @@ class _HomeState extends State<Home> {
     super.initState();
     Maintenance.canInstall = () => live && !pending && !refreshing && connection.phase == Phase.idle;
     connection.addListener(_syncDesktop);
+    appearance.addListener(_sendUsage);
     control.setMethodCallHandler((call) async {
-      if (!live) return;
+      if (!live) return null;
+      if (call.method == 'usageVisible') {
+        _usageVisible = call.arguments == true && connection.phase == Phase.connected;
+        _sendUsage();
+      }
+      if (call.method == 'resetUsage' && _usageVisible) return await connection.resetUsage();
       if (call.method == 'environment') connection.setEnvironment(call.arguments);
       if (call.method == 'disconnect') await connection.stop();
+      return null;
     });
     life = AppLifecycleListener(onExitRequested: () async {
       ending = true;
@@ -342,6 +364,7 @@ class _HomeState extends State<Home> {
     refresh?.cancel();
     expiry?.cancel();
     Maintenance.canInstall = null;
+    appearance.removeListener(_sendUsage);
     control.setMethodCallHandler(null);
     connection.removeListener(_syncDesktop);
     life.dispose();

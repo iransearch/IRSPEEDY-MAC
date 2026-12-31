@@ -12,7 +12,7 @@ import 'policy.dart';
 import 'maintenance.dart';
 
 enum Mode { tunnel, proxy, perApp }
-enum Phase { idle, starting, connected, reconnecting, stopping }
+enum Phase { idle, starting, connected, stopping }
 
 const control = MethodChannel('com.irspeedy.client.mac/control');
 
@@ -38,8 +38,7 @@ class MacAccount {
 }
 
 class Connection extends ChangeNotifier {
-  Connection({this.interval = const Duration(seconds: 2),
-      this.delays = const [2, 4, 8, 15, 30, 45]}) {
+  Connection({this.interval = const Duration(seconds: 1)}) {
     core = ThroneCore(onUnexpectedExit: () {
       if (mode == Mode.proxy) _lost();
     });
@@ -47,7 +46,6 @@ class Connection extends ChangeNotifier {
   }
 
   final Duration interval;
-  final List<int> delays;
   late ThroneCore core;
   late final ServerCatalog catalog;
   final Stopwatch uptime = Stopwatch();
@@ -74,13 +72,11 @@ class Connection extends ChangeNotifier {
   RoutePreferences preferences = const RoutePreferences();
   Sharing? sharing;
   Traffic traffic = Traffic.zero;
-  Traffic _previous = Traffic.zero;
   List<String> aiLinks = const [];
   List<ServerPool> _choices = const [];
   String? _manual;
-  Timer? _monitor, _timer;
-  Completer<void>? _wake;
-  int _revision = 0, _retry = 0, _configuration = 0;
+  Timer? _monitor;
+  int _revision = 0, _configuration = 0;
   bool _disposed = false, _checking = false;
   Future<void>? _operation;
 
@@ -109,18 +105,16 @@ class Connection extends ChangeNotifier {
     return available.containsAll(_activeLinks) && account.aiLinks.toSet().containsAll(_activeAI);
   }
 
-  // Keep the latest path across startup and reconnect. A network handover can
+  // Keep the latest path across startup. A network handover can
   // leave the online flag unchanged. Display sleep does not imply system sleep.
   void setEnvironment(Object? command) {
     if (_disposed || command is! String || command == _environment) return;
     final mode = environmentMode(command);
     if (mode == null) return;
-    final waking = _sleeping;
     _environment = command;
     _sleeping = mode == 'SLEEP';
     unawaited(_forwardEnvironment());
     if (_sleeping) return;
-    if (waking && online && mode != 'OFFLINE') _resumeReconnect();
     setOnline(mode != 'OFFLINE');
   }
 
@@ -134,52 +128,62 @@ class Connection extends ChangeNotifier {
     }
   }
 
-  void _resumeReconnect() {
-    final wake = _wake;
-    if (wake != null && !wake.isCompleted) {
-      _timer?.cancel();
-      wake.complete();
-    }
-  }
-
   void setOnline(bool value) {
     if (_disposed || value == online) return;
     online = value;
     if (!online) {
       if (phase == Phase.connected) _lost();
       unawaited(catalog.clear());
-    } else if (!_sleeping) {
-      _resumeReconnect();
     }
     _notify();
   }
 
-  Future<void> saveUsage() async {
-    if (!apps.dirty) return;
-    apps.dirty = false;
-    try {
-      if (await control.invokeMethod<bool>('saveCounters', apps.save()) != true) apps.dirty = true;
-    } catch (_) { apps.dirty = true; }
+  bool _savingFailed = false, _historyUnavailable = false;
+  Future<bool> _saved = Future.value(true);
+  final _lastCounters = Stopwatch();
+
+  String get usageStatus {
+    if (_historyUnavailable) return 'خواندن تاریخچهٔ آمار انجام نشد';
+    if (_savingFailed) return 'ذخیرهٔ آمار انجام نشد، دوباره تلاش می‌شود';
+    if (phase != Phase.connected) return 'آمار ذخیره شده است';
+    if (!_lastCounters.isRunning) return 'در انتظار آمار';
+    if (_lastCounters.elapsed > const Duration(seconds: 5)) return 'دریافت آمار موقتاً در دسترس نیست';
+    return 'ثبت مصرف فعال است';
   }
 
-  Future<void> resetUsage() async {
-    if (_resetting) return;
+  // Serialise saves with reset. New bytes arriving during disk I/O mark
+  // the next snapshot dirty independently of the current write's result.
+  Future<bool> _save({bool reset = false}) => _saved = _saved.then((_) async {
+    if (_historyUnavailable) return false;
+    if (!apps.dirty && !reset) return true;
+    final previous = reset ? apps.save() : null;
+    if (reset) apps.reset();
+    apps.dirty = false;
+    try {
+      final result = await control.invokeMethod<bool>(
+          reset ? 'resetCounters' : 'saveCounters', apps.save());
+      _savingFailed = result != true;
+    } catch (_) {
+      _savingFailed = true;
+    }
+    if (_savingFailed) {
+      if (previous != null) apps.addBack(previous);
+      apps.dirty = true;
+    }
+    return !_savingFailed;
+  });
+
+  Future<void> saveUsage() async { await _save(); }
+
+  Future<bool> resetUsage() async {
+    if (_resetting || _historyUnavailable || phase != Phase.connected) return false;
+    final id = _revision;
     _resetting = true;
     try {
-      if (phase == Phase.connected) {
-        final waiter = _baseline = Completer<bool>();
-        if (!await waiter.future.timeout(const Duration(seconds: 8), onTimeout: () => false)) {
-          message = 'آمار تازه دریافت نشد. آمار قبلی حفظ شد.';
-          return;
-        }
-      }
-      final previous = apps.save();
-      apps.reset();
-      await saveUsage();
-      if (apps.dirty) {
-        apps.addBack(previous);
-        message = 'پاک کردن آمار ذخیره‌شده انجام نشد.';
-      }
+      final waiter = _baseline = Completer<bool>();
+      if (!await waiter.future.timeout(const Duration(seconds: 8), onTimeout: () => false) ||
+          id != _revision || phase != Phase.connected) return false;
+      return await _save(reset: true);
     } finally {
       _baseline = null;
       _resetting = false;
@@ -295,7 +299,8 @@ class Connection extends ChangeNotifier {
     // Invalid optional telemetry never tears down a healthy tunnel.
     try {
       if (line.startsWith('APPS ')) {
-        apps.read(line.substring(5));
+        if (!apps.read(line.substring(5))) return;
+        _lastCounters..reset()..start();
         final waiter = _baseline;
         if (waiter != null && !waiter.isCompleted) waiter.complete(true);
       } else if (line.startsWith('SHARE ')) {
@@ -334,8 +339,15 @@ class Connection extends ChangeNotifier {
     }
     try {
       final stored = await control.invokeMethod<String>('appCounters');
-      if (stored != null) apps.read(stored, restoring: true);
-    } catch (_) {}
+      if (stored != null) {
+        final history = AppUsage();
+        if (history.read(stored, restoring: true)) {
+          apps.totals.addAll(history.totals);
+        } else {
+          _historyUnavailable = true;
+        }
+      }
+    } catch (_) { _historyUnavailable = true; }
     try {
       await core.recover();
     } catch (_) {
@@ -398,13 +410,12 @@ class Connection extends ChangeNotifier {
           ? Traffic.parse(lines.removeAt(0)) : core.connected ? core.traffic : null;
       if (sample == null) { _lost(); return; }
       for (final line in lines) { _update(line); }
-      traffic = _previous.plus(sample);
-      if (uptime.elapsed.inSeconds - _lastSave >= 15) {
+      traffic = sample;
+      if (uptime.elapsed.inSeconds - _lastSave >= 10) {
         _lastSave = uptime.elapsed.inSeconds;
         unawaited(saveUsage());
       }
       if (!_sleeping && !exit.requested) unawaited(locate());
-      if (uptime.elapsed.inMinutes >= 2 && sample.failures == 0) _retry = 0;
       _notify();
     } catch (_) {
       if (id == _revision) _lost();
@@ -418,44 +429,9 @@ class Connection extends ChangeNotifier {
     if (online) unawaited(Maintenance.report(Fault.core));
     _monitor?.cancel();
     uptime.stop();
-    // Never re-open a network listener or a hotspot after an unexpected loss.
-    if (!preferences.reconnect || sharing != null || shareBusy || _retry >= delays.length) {
-      message = sharing != null ? 'اتصال قطع شد. اشتراک را دوباره بررسی کنید.' : 'ارتباط قطع شد. دوباره تلاش کنید.';
-      unawaited(stop());
-      return;
-    }
-    final id = ++_revision;
-    _previous = traffic;
-    phase = Phase.reconnecting;
-    _notify();
-    _operation = _reconnect(id);
-  }
-
-  Future<void> _reconnect(int id) async {
-    if (!await _release() || _revision != id) {
-      if (_revision == id) _idle();
-      return;
-    }
-    while (_retry < delays.length && id == _revision) {
-      while ((!online || _sleeping) && id == _revision) {
-        final waiting = _wake = Completer<void>();
-        await waiting.future;
-        _wake = null;
-      }
-      if (id != _revision) return;
-      final wake = _wake = Completer<void>();
-      _timer = Timer(Duration(seconds: delays[_retry++]), () => wake.complete());
-      await wake.future;
-      _wake = null;
-      if (id != _revision) return;
-      if (!online || _sleeping) { _retry--; continue; }
-      if (_manual == null) await catalog.clear(keepHistory: true);
-      if (id != _revision || await _attempt(id)) return;
-    }
-    if (id == _revision) {
-      message = 'اتصال دوباره برقرار نشد. شبکه یا موقعیت دیگری را امتحان کنید.';
-      _idle();
-    }
+    // A terminated session stays down until the user explicitly connects.
+    message = sharing != null ? 'اتصال قطع شد. اشتراک را دوباره بررسی کنید.' : 'ارتباط قطع شد. دوباره تلاش کنید.';
+    unawaited(stop());
   }
 
   Future<void> start(List<ServerPool> choices, ServerPool? manual, Mode selected) {
@@ -486,16 +462,15 @@ class Connection extends ChangeNotifier {
     final id = ++_revision;
     _manual = manual?.id;
     _choices = choices;
-    _retry = 0;
-    traffic = _previous = Traffic.zero;
+    traffic = Traffic.zero;
     mode = selected;
     phase = Phase.starting;
     message = null;
     _notify();
-    return _operation = _attempt(id, temporaryOnce: temporaryOnce).then<void>((_) {});
+    return _operation = _attempt(id, temporaryOnce: temporaryOnce);
   }
 
-  Future<bool> _attempt(int id, {bool temporaryOnce = false}) async {
+  Future<void> _attempt(int id, {bool temporaryOnce = false}) async {
     try {
       final manual = _manual;
       var pool = manual == null ? catalog.fastest(_choices)
@@ -503,12 +478,12 @@ class Connection extends ChangeNotifier {
       if (pool == null && manual == null && _choices.isNotEmpty) {
         pool = await catalog.check(_choices, core.test, settleAfter: const Duration(milliseconds: 700));
       }
-      if (_revision != id) return true;
+      if (_revision != id) return;
       if (pool == null) throw StateError('Unavailable');
       await catalog.cancel();
       final share = sharing;
       if (share != null && !await share.network.present()) throw const SocketChanged();
-      if (_revision != id) return true;
+      if (_revision != id) return;
       if (pool.quotaExhausted) throw const QuotaExhausted();
       final links = manual == null ? catalog.automaticLinks(_choices) : catalog.preferredLinks(pool).take(512).toList();
       if (links.isEmpty) throw PlatformException(code: 'health');
@@ -526,20 +501,20 @@ class Connection extends ChangeNotifier {
         }
         if (!core.connected) throw StateError('Unavailable');
       }
-      if (id != _revision) return true;
+      if (id != _revision) return;
       active = pool;
       apps.begin();
+      _lastCounters..stop()..reset();
       exit.clear();
       _lastSave = 0;
       uptime..reset()..start();
       phase = Phase.connected;
       unawaited(_forwardEnvironment());
       _monitor = Timer.periodic(interval, (_) => _health(id));
-      if (!online) { _lost(); return true; }
+      if (!online) { _lost(); return; }
       _notify();
-      return true;
     } catch (error) {
-      if (id != _revision) return true;
+      if (id != _revision) return;
       if (error is PlatformException && error.code == 'installation') needsInstallation = true;
       final reason = switch (error) {
         PlatformException(code: 'apps') => 'یک برنامه جابه‌جا یا حذف شده است. فهرست برنامه‌ها را دوباره انتخاب کنید.',
@@ -579,17 +554,13 @@ class Connection extends ChangeNotifier {
         _ => null,
       };
       final released = await _release();
-      if (id != _revision) return true;
+      if (id != _revision) return;
       final fault = Fault.startup(error);
       if (online && fault != null) unawaited(Maintenance.report(fault));
       _canTryTemporaryProxy = released && mode == Mode.proxy && !_temporaryLaunch && !temporaryOnce &&
           error is PlatformException && const {'handshake', 'oldService', 'registration'}.contains(error.code);
-      final transient = error is PlatformException &&
-          const {'service', 'engine', 'network', 'health'}.contains(error.code);
-      if (released && (reason == null || transient) && phase == Phase.reconnecting) return false;
       if (released) message = reason ?? 'اتصال برقرار نشد. موقعیت یا تنظیمات اتصال را بررسی کنید.';
       _idle();
-      return true;
     }
   }
 
@@ -618,6 +589,17 @@ class Connection extends ChangeNotifier {
       if (!restored) message = 'بازگشت منطقهٔ زمانی تأیید نشد. ساعت مک را بررسی کنید.';
       zoneBusy = zoneChanged = false;
     }
+    // Drain the latest pending cumulative frame before normal teardown.
+    if (active != null && !_sleeping) {
+      try {
+        final frames = mode == Mode.proxy ? core.takeUpdates() :
+            (await control.invokeMethod<String>('traffic').timeout(
+                const Duration(milliseconds: 400)) ?? '').split('\n');
+        for (final line in frames.where((line) => line.startsWith('APPS '))) {
+          _update(line);
+        }
+      } catch (_) {}
+    }
     await saveUsage();
     try {
       if (mode != Mode.proxy) {
@@ -635,13 +617,6 @@ class Connection extends ChangeNotifier {
     }
   }
 
-  void _cancelTimers() {
-    _monitor?.cancel();
-    _timer?.cancel();
-    final wake = _wake;
-    if (wake != null && !wake.isCompleted) wake.complete();
-  }
-
   Future<void> stop() {
     if (phase == Phase.stopping) return _operation ?? Future.value();
     if (phase == Phase.idle) return catalog.cancel();
@@ -651,7 +626,7 @@ class Connection extends ChangeNotifier {
       unawaited(_command('ENV SLEEP 0'));
     }
     _revision++;
-    _cancelTimers();
+    _monitor?.cancel();
     phase = Phase.stopping;
     _notify();
     return _operation = _stop(_operation);
@@ -668,7 +643,7 @@ class Connection extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     if (phase != Phase.idle) unawaited(stop());
-    _cancelTimers();
+    _monitor?.cancel();
     catalog.dispose();
     super.dispose();
   }
