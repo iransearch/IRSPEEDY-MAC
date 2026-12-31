@@ -1,0 +1,39 @@
+name: Measure macOS application traffic on loopback
+on:
+  push:
+    branches: ['checks/mac-usage-ui']
+permissions:
+  contents: read
+jobs:
+  runtime:
+    if: >-
+      github.repository_id == '1517933987' &&
+      github.repository_owner_id == '123422113' &&
+      github.actor == 'iransearch' &&
+      github.actor_id == '123422113' &&
+      github.triggering_actor == 'iransearch' &&
+      github.event.before == '143339269e0dd10a128a88330297e8c3e6c0acfd' &&
+      github.run_attempt == '1'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Pinned selector and ThroneCore native race tests
+        run: |
+          uname -m
+          go version
+          sed '/^go test /,$d' core/build.sh > core/check.sh
+          cat >> core/check.sh <<'SCRIPT'
+          go test -count=1 -race -v -modfile="$work/pool.mod" -mod=readonly -tags "$tags" -ldflags "$flags" ./cmd/irspeedy
+          SCRIPT
+          bash core/check.sh "$RUNNER_TEMP/fixture"
