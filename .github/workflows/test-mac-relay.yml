@@ -1,0 +1,31 @@
+name: Mac reporting tests with a local fixture
+on:
+  push:
+    branches: ['checks/mac-relay-129']
+permissions:
+  contents: read
+jobs:
+  offline:
+    if: >-
+      github.repository_id == '1517933987' &&
+      github.repository_owner_id == '123422113' &&
+      github.actor == 'iransearch' &&
+      github.actor_id == '123422113' &&
+      github.triggering_actor == 'iransearch' &&
+      github.event.before == '5b72301472eb48efa25e0097a173bd290e69b9d8' &&
+      github.run_attempt == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Run Flutter feature tests with a non-routable test endpoint
+        env:
+          FLUTTER_SUPPRESS_ANALYTICS: 'true'
+        run: |
+          git clone --depth 1 --branch 3.50.4 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = fd84ba6db81a704a5cc59ea539c3ecc244c930b3
+          export PATH="$RUNNER_TEMP/flutter/bin:$PATH"
+          flutter pub get
+          flutter test test/maintenance_test.dart test/connection_test.dart --dart-define="IRSPEEDY_CRASHRELAY_DSN=https://ingest.invalid|00000000-0000-4000-8000-000000000001|$(printf '%064d' 0)"

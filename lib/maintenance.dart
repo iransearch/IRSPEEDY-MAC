@@ -19,7 +19,19 @@ const _channel = MethodChannel('com.irspeedy.client.mac/control');
 
 // No exception message, stack text, URLs, profile, account or device identifier
 // enters the wire format. The ingest credential grants no read access.
-enum Fault { flutter, asynchronous, core, login }
+enum Fault {
+  flutter, asynchronous, core, login, serviceStart, corePreparation, coreStart;
+
+  // Only unexpected service failures. Never forward a platform message,
+  // arbitrary code, permission decision or an ordinary network timeout.
+  static Fault? startup(Object error) => switch (error) {
+    PlatformException(code: 'handshake' || 'registration' || 'service') => serviceStart,
+    PlatformException(code: 'coreLocation' || 'coreAccess' || 'coreStaging' ||
+        'coreSignature' || 'incomplete') => corePreparation,
+    PlatformException(code: 'engine' || 'coreLaunch') => coreStart,
+    _ => null,
+  };
+}
 
 typedef RelayPost = Future<({int code, int? retry})> Function(
     Uri endpoint, Map<String, String> headers, Uint8List payload);
