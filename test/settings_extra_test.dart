@@ -36,6 +36,27 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('settings menu only controls appearance and password remains separate', (tester) async {
+    final link = Connection();
+    addTearDown(link.dispose);
+    final taps = <String>[];
+    await tester.pumpWidget(window(NetworkSettings(link: link,
+      onPassword: () => taps.add('password'))));
+    await tapKey(tester, 'settings-more');
+    for (final title in ['ظاهر برنامه', 'هماهنگ با مک', 'تیره', 'روشن']) {
+      expect(find.text(title), findsOneWidget);
+    }
+    expect(find.text('تمدید اشتراک'), findsNothing);
+    expect(find.text('نگهداری و به‌روزرسانی'), findsNothing);
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
+    expect(find.text('به‌روزرسانی'), findsNothing);
+    expect(find.text('بررسی نسخهٔ جدید'), findsNothing);
+    expect(find.text('گزارش خودکار خطا'), findsNothing);
+    await tapKey(tester, 'settings-password');
+    expect(taps, ['password']);
+  });
+
   testWidgets('method rows stay together on compact and tall windows', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(420, 700);
@@ -97,13 +118,12 @@ void main() {
     final methods = await fit();
     expect(methods, lessThan(610));
     await tapKey(tester, 'settings-split');
-    final collapsed = await fit();
-    expect(collapsed, lessThan(methods));
+    final picker = await fit();
+    expect(find.text('Example'), findsOneWidget);
     await tapKey(tester, 'split-enable');
-    final expanded = await fit();
-    expect(expanded, greaterThan(collapsed));
+    expect(await fit(), picker);
     await tapKey(tester, 'settings-save');
-    expect(await fit(), greaterThan(expanded));
+    expect(await fit(), greaterThan(picker));
     await tapKey(tester, 'settings-close');
     expect(await fit(), methods);
     await tapKey(tester, 'settings-close');
@@ -115,6 +135,59 @@ void main() {
     await tapKey(tester, 'settings-close');
     expect(heights.last, 0);
     expect(heights.where((height) => height == 0), hasLength(1));
+  });
+
+  testWidgets('split shows installed apps but locks changes until enabled', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(420, 700);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final link = Connection();
+    addTearDown(link.dispose);
+    final calls = <String>[];
+    messenger.setMockMethodCallHandler(control, (call) async {
+      calls.add(call.method);
+      if (call.method == 'applications') return ['/Applications/Example.app'];
+      return null;
+    });
+    await tester.pumpWidget(window(NetworkSettings(link: link)));
+    await tapKey(tester, 'settings-methods');
+    await tapKey(tester, 'settings-split');
+    final more = find.byKey(const ValueKey('split-more'));
+    void checkLock() {
+      expect(find.text('Example'), findsOneWidget);
+      expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
+      expect(tester.widget<PopupMenuButton<String>>(more).enabled, isFalse);
+      for (final label in ['انتخاب همه', 'لغو انتخاب همه', 'افزودن برنامه']) {
+        final button = find.ancestor(of: find.text(label),
+          matching: find.byWidgetPredicate((w) => w is TextButton));
+        expect(tester.widget<TextButton>(button).onPressed, isNull);
+      }
+    }
+    checkLock();
+    await tester.tap(find.text('Example'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('۰ از ۱۲۸'), findsOneWidget);
+    await tapKey(tester, 'split-enable');
+    expect(tester.widget<TextField>(find.byType(TextField)).enabled, isTrue);
+    await tapKey(tester, 'split-more');
+    expect(find.text('تازه‌سازی فهرست'), findsNothing);
+    expect(find.text('افزودن فایل اجرایی'), findsOneWidget);
+    expect(find.text('افزودن پوشه'), findsOneWidget);
+    await tester.tapAt(const Offset(210, 30));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Example'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'absent');
+    await tester.pumpAndSettle();
+    await tapKey(tester, 'split-enable');
+    checkLock();
+    expect(find.textContaining('۱ از ۱۲۸'), findsOneWidget);
+    await tapKey(tester, 'settings-close');
+    await tapKey(tester, 'settings-split');
+    expect(calls, ['applications', 'applications']);
+    expect(find.textContaining('۰ از ۱۲۸'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('split picker bulk operations preserve hidden choices and reject overflow', (tester) async {

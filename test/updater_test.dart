@@ -21,7 +21,6 @@ void main() {
       sent.add(call);
       return switch (call.method) {
         'updateStarted' => 'ok',
-        'automaticUpdates' => call.arguments ?? true,
         'checkUpdate' => latest,
         'prepareUpdate' => prepared,
         'discardUpdate' || 'installUpdate' => true,
@@ -40,15 +39,11 @@ void main() {
     await updates.start();
     await updates.start();
     expect(updates.available, '1.10.1');
-    expect(operations(), ['updateStarted', 'automaticUpdates', 'checkUpdate']);
+    expect(operations(), ['updateStarted', 'checkUpdate']);
     await tester.pump(const Duration(minutes: 29));
-    expect(sent.length, 3);
+    expect(sent.length, 2);
     await tester.pump(const Duration(minutes: 1));
-    expect(operations().last, 'checkUpdate');
-    expect(sent.length, 4);
-    await updates.setAutomatic(false);
-    await tester.pump(const Duration(hours: 2));
-    expect(sent.length, 5);
+    expect(operations(), ['updateStarted', 'checkUpdate', 'checkUpdate']);
     latest = 'current';
     await updates.check();
     expect(updates.available, isNull);
@@ -110,36 +105,88 @@ void main() {
     expect(sent.length, 3);
   });
 
-  testWidgets('compact dark account dialog offers confirmation before installation', (tester) async {
+  Widget dashboard({bool enabled = true}) => MaterialApp(theme: ThemeData.dark(), home: Scaffold(
+    body: AutomaticUpdateNotice(updates: updates, enabled: enabled, child: const Text('Dashboard')),
+  ));
+
+  testWidgets('automatic offer waits for idle and deferring does not download or repeat', (tester) async {
+    Maintenance.canInstall = () => true;
+    addTearDown(() => Maintenance.canInstall = null);
+    await tester.pumpWidget(dashboard(enabled: false));
+    await updates.check();
+    await tester.pumpAndSettle();
+    expect(find.text('نسخهٔ جدید برنامه'), findsNothing);
+    await tester.pumpWidget(dashboard());
+    await tester.pumpAndSettle();
+    expect(find.text('نسخهٔ جدید برنامه'), findsOneWidget);
+    await tester.tap(find.text('بعداً'));
+    await tester.pumpAndSettle();
+    await updates.check();
+    await tester.pumpAndSettle();
+    expect(find.text('نسخهٔ جدید برنامه'), findsNothing);
+    expect(operations(), ['checkUpdate', 'checkUpdate']);
+    latest = 'available:1.10.2';
+    await updates.check();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('1.10.2'), findsOneWidget);
+    await tester.tap(find.text('بعداً'));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('settings stay undisturbed when a new release is found', (tester) async {
+    Maintenance.canInstall = () => true;
+    addTearDown(() => Maintenance.canInstall = null);
+    await tester.pumpWidget(dashboard());
+    final nav = tester.state<NavigatorState>(find.byType(Navigator));
+    nav.push<void>(MaterialPageRoute(builder: (_) => const Scaffold(body: Text('Settings'))));
+    await tester.pumpAndSettle();
+    await updates.check();
+    await tester.pumpAndSettle();
+    expect(find.text('نسخهٔ جدید برنامه'), findsNothing);
+    nav.pop();
+    await tester.pumpAndSettle();
+    expect(find.text('نسخهٔ جدید برنامه'), findsOneWidget);
+    await tester.tap(find.text('بعداً'));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('unverified downloads never offer installation', (tester) async {
+    Maintenance.canInstall = () => true;
+    addTearDown(() => Maintenance.canInstall = null);
+    prepared = 'rejected';
+    await tester.pumpWidget(dashboard());
+    await updates.check();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('دریافت و بررسی نسخه'));
+    await tester.pumpAndSettle();
+    expect(operations(), ['checkUpdate', 'prepareUpdate']);
+    expect(find.textContaining('اصالت فایل تأیید نشد'), findsOneWidget);
+    expect(find.text('نصب و اجرای مجدد'), findsNothing);
+  });
+
+  testWidgets('automatic offer requires confirmation before installation', (tester) async {
     tester.view.physicalSize = const Size(420, 610);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
     Maintenance.canInstall = () => true;
     addTearDown(() => Maintenance.canInstall = null);
-    await tester.pumpWidget(MaterialApp(theme: ThemeData.dark(), home: Builder(
-      builder: (context) => Scaffold(body: TextButton(
-        onPressed: () => showMaintenance(context, onPassword: null), child: const Text('Open'),
-      )),
-    )));
-    await tester.tap(find.text('Open'));
+    await tester.pumpWidget(dashboard());
+    await updates.check();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('بررسی نسخهٔ جدید'));
-    await tester.pumpAndSettle();
+    expect(operations(), ['checkUpdate']);
     await tester.tap(find.text('دریافت و بررسی نسخه'));
     await tester.pumpAndSettle();
     expect(find.text('نصب و اجرای مجدد'), findsOneWidget);
-    expect(Maintenance.updates.confirming, isTrue);
-    expect(Maintenance.updates.busy, isTrue);
+    expect(updates.confirming, isTrue);
+    expect(updates.busy, isTrue);
     expect(find.byType(LinearProgressIndicator), findsNothing);
     expect(operations(), ['checkUpdate', 'prepareUpdate']);
     await tester.tap(find.text('بعداً'));
     await tester.pumpAndSettle();
     expect(operations().last, 'discardUpdate');
-    expect(Maintenance.updates.confirming, isFalse);
-    expect(Maintenance.updates.busy, isFalse);
+    expect(updates.confirming, isFalse);
+    expect(updates.busy, isFalse);
     expect(tester.takeException(), isNull);
-    await tester.tap(find.text('بستن'));
-    await tester.pumpAndSettle();
   });
 }

@@ -29,13 +29,13 @@ String formatBytes(int count) {
 class NetworkSettings extends StatefulWidget {
   const NetworkSettings({
     super.key, required this.link, this.live = false,
-    this.mode, this.onMode, this.onPassword, this.onMaintenance, this.onRenew,
+    this.mode, this.onMode, this.onPassword,
   });
   final Connection link;
   final bool live;
   final Mode? mode;
   final ValueChanged<Mode>? onMode;
-  final VoidCallback? onPassword, onMaintenance, onRenew;
+  final VoidCallback? onPassword;
   @override
   State<NetworkSettings> createState() => _NetworkSettingsState();
 }
@@ -122,8 +122,7 @@ class _NetworkSettingsState extends State<NetworkSettings> {
     final shareAvailable = !locked || link.phase == Phase.connected;
     return SettingsPage(
       title: 'تنظیمات سرویس', subtitle: 'شخصی‌سازی رفتار اتصال',
-      action: busy ? null : SettingsMenu(
-        onMaintenance: locked ? null : widget.onMaintenance, onRenew: widget.onRenew),
+      action: busy ? null : const SettingsMenu(),
       busy: busy, onSave: locked ? null : _save,
       notice: !shareAvailable ? 'اتصال متوقف شده است.' : notice,
       child: SettingsGroup(children: [

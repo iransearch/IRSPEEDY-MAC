@@ -15,7 +15,6 @@ import 'updater.dart';
 
 const _version = String.fromEnvironment('APP_VERSION', defaultValue: '0.0.0');
 const _build = String.fromEnvironment('BUILD_NUMBER', defaultValue: '0');
-const _channel = MethodChannel('com.irspeedy.client.mac/control');
 
 // No exception message, stack text, URLs, profile, account or device identifier
 // enters the wire format. The ingest credential grants no read access.
@@ -169,36 +168,25 @@ typedef ChangePassword = Future<void> Function(String current, String next);
 
 /// Returns the queued password only after the shop has confirmed acceptance.
 /// The caller re-authenticates once before offering to persist the change.
-Future<String?> showMaintenance(BuildContext context, {
-  required ChangePassword? onPassword, bool passwordOnly = false,
-}) =>
+Future<String?> showPasswordChange(BuildContext context, ChangePassword onPassword) =>
     Navigator.push<String>(context, MaterialPageRoute(
-      builder: (context) => _MaintenanceDialog(onPassword, passwordOnly && onPassword != null),
+      builder: (_) => _PasswordPage(onPassword: onPassword),
     ));
 
-class _MaintenanceDialog extends StatefulWidget {
-  const _MaintenanceDialog(this.onPassword, this.passwordOnly);
-  final bool passwordOnly;
-  final ChangePassword? onPassword;
+class _PasswordPage extends StatefulWidget {
+  const _PasswordPage({required this.onPassword});
+  final ChangePassword onPassword;
   @override
-  State<_MaintenanceDialog> createState() => _MaintenanceDialogState();
+  State<_PasswordPage> createState() => _PasswordPageState();
 }
 
-class _MaintenanceDialogState extends State<_MaintenanceDialog> {
+class _PasswordPageState extends State<_PasswordPage> {
   final old = TextEditingController();
   final next = TextEditingController();
   final confirmation = TextEditingController();
-  late bool editing = widget.passwordOnly;
   bool busy = false;
   final _visible = <TextEditingController>{};
   String? notice;
-
-  void _clear() {
-    _visible.clear();
-    old.clear();
-    next.clear();
-    confirmation.clear();
-  }
 
   @override
   void dispose() {
@@ -230,72 +218,9 @@ class _MaintenanceDialogState extends State<_MaintenanceDialog> {
     }
     if (next.text != confirmation.text) return 'تکرار رمز با رمز جدید یکسان نیست.';
     final accepted = next.text;
-    await widget.onPassword!(old.text, accepted);
+    await widget.onPassword(old.text, accepted);
     if (mounted) Navigator.of(context).pop(accepted);
     return null;
-  }
-
-  Future<String?> _releases() async {
-    if (await _channel.invokeMethod<bool>('openReleases') != true) {
-      return 'صفحهٔ دریافت نسخه باز نشد.';
-    }
-    return 'پس از دریافت نسخهٔ جدید، فایل را اینجا انتخاب کنید.';
-  }
-
-  final updates = Maintenance.updates;
-
-  Future<String?> _verify() async =>
-      _outcome(await _channel.invokeMethod<String>('verifyUpdate'));
-
-  String? _outcome(String? outcome) => switch (outcome) {
-    'cancelled' => null,
-    'blocked' => 'اتصال را قطع کنید و پس از پایان کارهای در جریان، دوباره تلاش کنید.',
-    'older' => 'نسخهٔ انتخاب‌شده جدیدتر از نسخهٔ فعلی نیست.',
-    'ready' => 'نسخه تأیید شد. اتصال را قطع کنید، از برنامه خارج شوید و برنامهٔ جدید را به Applications منتقل کنید.',
-    'failed' => 'به‌روزرسانی انجام نشد. دوباره تلاش کنید یا فایل را از مرورگر بگیرید.',
-    'installing' => 'برنامه برای نصب نسخهٔ جدید بسته می‌شود.',
-    _ => 'اصالت فایل تأیید نشد. نسخهٔ جدید را از صفحهٔ دریافت بگیرید.',
-  };
-
-  Future<String?> _update() async {
-    if (updates.available == null) {
-      await updates.check();
-      return null;
-    }
-    final result = await updates.install(
-      canInstall: () => mounted && (Maintenance.canInstall?.call() ?? false),
-      confirm: (version) async {
-        if (!mounted) return false;
-        return await showDialog<bool>(
-          context: context,
-          barrierDismissible: false,
-          builder: (context) => AlertDialog(
-            scrollable: true,
-            title: const Text('نصب نسخهٔ جدید'),
-            content: Text('نسخهٔ $version تأیید شد. برای نصب، برنامه بسته می‌شود و دوباره باز خواهد شد. ادامه می‌دهید؟'),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('بعداً')),
-              FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('نصب و اجرای مجدد')),
-            ],
-          ),
-        ) ?? false;
-      },
-    );
-    return _outcome(result);
-  }
-
-  String get _status {
-    if (updates.installing) return 'در حال آماده‌سازی نصب…';
-    if (updates.confirming) return 'نسخهٔ جدید تأیید شد.';
-    if (updates.downloading) return 'در حال دریافت و تأیید نسخه…';
-    if (updates.checking) return 'در حال بررسی نسخه‌ها…';
-    if (updates.available case final String version) return 'نسخهٔ $version در دسترس است.';
-    return switch (updates.status) {
-      'current' => 'برنامه به‌روز است.',
-      'manual' => 'در این مک می‌توانید نسخه را از مرورگر بگیرید.',
-      'unavailable' => 'دسترسی به نسخه‌ها برقرار نشد. از مرورگر هم می‌توانید دریافت کنید.',
-      _ => 'بررسی نسخهٔ جدید برنامه',
-    };
   }
 
   Widget _secret(TextEditingController controller, String label, String hint) {
@@ -346,101 +271,95 @@ class _MaintenanceDialogState extends State<_MaintenanceDialog> {
       textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: settingsMuted(context)))),
   ]);
 
-  Widget _row(IconData symbol, String label, VoidCallback? tap) {
-    final colors = Theme.of(context).colorScheme;
-    return ListTile(
-      dense: true,
-      enabled: tap != null,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14),
-      minLeadingWidth: 18, horizontalTitleGap: 10,
-      leading: Icon(symbol, color: colors.primary, size: 20),
-      title: Text(label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-      trailing: const Icon(Icons.chevron_left, size: 17, textDirection: TextDirection.ltr),
-      onTap: tap,
-    );
-  }
+  @override
+  Widget build(BuildContext context) => Directionality(textDirection: TextDirection.rtl, child:
+    SettingsPage(
+      title: 'تغییر رمز عبور', subtitle: 'به‌روزرسانی رمز عبور حساب کاربری',
+      saveLabel: 'تغییر رمز عبور', onSave: () => _perform(_change),
+      busy: busy, notice: notice, child: _passwordForm(context),
+    ),
+  );
+}
 
-  Widget _overview(ColorScheme colors, bool locked) {
-    final canCheck = !locked && !updates.checking;
-    return SettingsGroup(children: [
-      if (widget.onPassword != null)
-        _row(Icons.key_outlined, 'تغییر رمز',
-            locked ? null : () => setState(() { editing = true; notice = null; })),
-      SettingsInset(Column(
-        mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(children: [
-            Icon(Icons.system_update_alt_rounded, color: colors.primary, size: 20),
-            const SizedBox(width: 8),
-            const Expanded(child: Text('به‌روزرسانی', style: TextStyle(fontWeight: FontWeight.bold))),
-            const Text('v' + _version, textDirection: TextDirection.ltr,
-                style: TextStyle(fontWeight: FontWeight.w600)),
-          ]),
-          const SizedBox(height: 8),
-          if (updates.rolledBack)
-            Text('اجرای نسخهٔ جدید انجام نشد و به نسخهٔ قبلی برگشتید.', style: TextStyle(color: colors.error)),
-          Text(_status, style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant)),
-          const SizedBox(height: 10),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(minimumSize: const Size(72, 39),
-                textStyle: const TextStyle(fontFamily: 'Vazirmatn', fontWeight: FontWeight.w600, fontSize: 13)),
-            onPressed: canCheck ? () => _perform(_update) : null,
-            icon: Icon(updates.available == null ? Icons.refresh : Icons.download_outlined, size: 18),
-            label: Text(updates.available == null ? 'بررسی نسخهٔ جدید' : 'دریافت و بررسی نسخه'),
-          ),
-      ])),
-      Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: Row(children: [
-        const Expanded(child: Text('بررسی خودکار هر ۳۰ دقیقه', style: TextStyle(fontSize: 13))),
-        Switch.adaptive(
-          value: updates.automatic,
-          onChanged: !canCheck ? null : (value) => _perform(() async {
-            await updates.setAutomatic(value);
-            return null;
-          }),
+/// A check never opens Settings or downloads an update. Show a detected
+/// version on the idle dashboard only, after any other route has closed.
+class AutomaticUpdateNotice extends StatefulWidget {
+  const AutomaticUpdateNotice({super.key, required this.updates, required this.enabled, required this.child});
+  final MacUpdates updates;
+  final bool enabled;
+  final Widget child;
+
+  @override
+  State<AutomaticUpdateNotice> createState() => _AutomaticUpdateNoticeState();
+}
+
+class _AutomaticUpdateNoticeState extends State<AutomaticUpdateNotice> {
+  bool _presenting = false;
+
+  bool get _eligible => mounted && widget.enabled && (Maintenance.canInstall?.call() ?? false) &&
+      ModalRoute.of(context)?.isCurrent == true;
+
+  Future<bool> _ask(String title, String body, String accept) async =>
+      await showDialog<bool>(
+        context: context, barrierDismissible: false,
+        builder: (context) => AlertDialog(
+          scrollable: true, title: Text(title), content: Text(body),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('بعداً')),
+            FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(accept)),
+          ],
         ),
-      ])),
-      _row(Icons.open_in_browser_outlined, 'دریافت از مرورگر', locked ? null : () => _perform(_releases)),
-      _row(Icons.verified_outlined, 'بررسی و باز کردن فایل به‌روزرسانی',
-          !canCheck ? null : () => _perform(_verify)),
-      if (Maintenance.configured)
-        const ListTile(
-          contentPadding: EdgeInsets.symmetric(horizontal: 14),
-          title: Text('گزارش خودکار خطا', style: TextStyle(fontSize: 14)),
-          subtitle: Text('هنگام خطا، نوع و زمان آن همراه نسخهٔ برنامه و بدون اطلاعات حساب ارسال می‌شود.',
-              style: TextStyle(fontSize: 12)),
-        ),
-    ]);
+      ) ?? false;
+
+  Future<void> _offer() async {
+    if (_presenting || !_eligible) return;
+    final updates = widget.updates;
+    if (updates.rolledBack) {
+      updates.rolledBack = false;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('اجرای نسخهٔ جدید انجام نشد و به نسخهٔ قبلی برگشتید.')));
+      return;
+    }
+    final version = updates.takeOffer();
+    if (version == null) return;
+    _presenting = true;
+    try {
+      final accepted = await _ask('نسخهٔ جدید برنامه',
+          'نسخهٔ $version در دسترس است. آن را دریافت کنیم؟', 'دریافت و بررسی نسخه');
+      if (!accepted || !_eligible || updates.available != version) return;
+      final result = await updates.install(
+        canInstall: () => _eligible && updates.available == version,
+        confirm: (verified) => _ask('نصب نسخهٔ جدید',
+          'نسخهٔ $verified تأیید شد. برای نصب، برنامه بسته می‌شود و دوباره باز خواهد شد. ادامه می‌دهید؟',
+          'نصب و اجرای مجدد'),
+      );
+      if (!mounted) return;
+      final message = switch (result) {
+        'cancelled' || 'installing' => null,
+        'blocked' => 'نصب نسخهٔ جدید به زمان دیگری موکول شد.',
+        'older' => 'نسخهٔ دریافت‌شده جدیدتر از نسخهٔ فعلی نیست.',
+        'ready' => 'نسخه تأیید شد. از برنامه خارج شوید و برنامهٔ جدید را به Applications منتقل کنید.',
+        'failed' => 'به‌روزرسانی انجام نشد.',
+        _ => 'اصالت فایل تأیید نشد.',
+      };
+      if (message != null) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    } finally {
+      _presenting = false;
+    }
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: updates,
-    builder: (context, _) {
-      final colors = Theme.of(context).colorScheme;
-      final locked = busy || updates.installing;
-      void close() {
-        if (locked) return;
-        if (!editing || widget.passwordOnly) {
-          Navigator.of(context).pop();
-        } else {
-          _clear();
-          setState(() { editing = false; notice = null; });
+  Widget build(BuildContext context) {
+    final current = ModalRoute.isCurrentOf(context) == true;
+    return ListenableBuilder(
+      listenable: widget.updates, child: widget.child,
+      builder: (context, child) {
+        if (current && widget.enabled && !_presenting && !widget.updates.busy &&
+            (widget.updates.rolledBack || widget.updates.available != null)) {
+          WidgetsBinding.instance.addPostFrameCallback((_) => _offer());
         }
-      }
-      return Directionality(textDirection: TextDirection.rtl, child:
-        TickerMode(enabled: !updates.confirming, child: SettingsPage(
-          title: editing ? 'تغییر رمز عبور' : 'نگهداری و به‌روزرسانی',
-          subtitle: editing ? 'به‌روزرسانی رمز عبور حساب کاربری' : 'بررسی و دریافت نسخهٔ جدید',
-          saveLabel: editing ? 'تغییر رمز عبور' : 'بستن',
-          onSave: editing ? () => _perform(_change) : close, onClose: close, busy: locked,
-          notice: notice,
-          child: Column(key: ValueKey(editing), mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              if (!editing && updates.checking) const LinearProgressIndicator(minHeight: 2),
-              if (editing) _passwordForm(context) else _overview(colors, locked),
-            ]),
-        )),
-      );
-    },
-  );
+        return child!;
+      },
+    );
+  }
 }

@@ -321,11 +321,11 @@ class _HomeState extends State<Home> {
     }
   }
 
-  Future<void> _maintenance({bool passwordOnly = false}) async {
+  Future<void> _changePassword() async {
     if (!live || pending || session == null) return;
     final id = generation;
     final saved = remember;
-    final next = await showMaintenance(context, passwordOnly: passwordOnly, onPassword: (oldPassword, newPassword) async {
+    final next = await showPasswordChange(context, (oldPassword, newPassword) async {
       if (!live || refreshing || pending || generation != id || oldPassword != password.text) {
         throw const AccountException('رمز فعلی یا وضعیت حساب را بررسی کنید.');
       }
@@ -390,6 +390,6 @@ class _HomeState extends State<Home> {
             onRenew: expired ? _renew : null, remember: remember,
             onRemember: (v) => setState(() => remember = v), onLogin: signIn)
         : Dashboard(account: session!, link: connection, busy: pending, notice: notice,
-            onRenew: _renew, onUsage: _quota, onLogout: () => logout(), onRefresh: _validate, onMaintenance: _maintenance,
-            onPassword: () => _maintenance(passwordOnly: true));
+            onUsage: _quota, onLogout: () => logout(), onRefresh: _validate,
+            onPassword: _changePassword);
 }

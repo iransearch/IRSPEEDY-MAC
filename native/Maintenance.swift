@@ -2,20 +2,15 @@ import Cocoa
 import CryptoKit
 import FlutterMacOS
 import Security
-import UniformTypeIdentifiers
 
 @MainActor
 enum Maintenance {
-    private static let automatic = "com.irspeedy.client.mac.automaticUpdates"
     private static var verifying = false
     private static var release: MacRelease?
     private static var staged: (UpdateStage, MacVersion)?
 
     static func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) -> Bool {
         switch call.method {
-        case "openReleases":
-            let address = "https://github.com/iransearch/IRSPEEDY-MAC/releases/latest"
-            result(URL(string: address).map { NSWorkspace.shared.open($0) } ?? false)
         case "updateStarted":
             let args = CommandLine.arguments
             if let index = args.firstIndex(of: "--irspeedy-update"), index + 1 < args.count {
@@ -26,10 +21,6 @@ enum Maintenance {
                 }
             }
             result("ok")
-        case "automaticUpdates":
-            let prefs = UserDefaults.standard
-            if let value = call.arguments as? Bool { prefs.set(value, forKey: automatic) }
-            result(prefs.object(forKey: automatic) as? Bool ?? true)
         case "checkUpdate":
             guard !verifying, staged == nil else { result("busy"); return true }
             verifying = true
@@ -70,25 +61,6 @@ enum Maintenance {
                     // Flutter's AppLifecycleListener owns connection and
                     // account cleanup. Never use exit() in the GUI process.
                     if started { NSApp.terminate(nil) }
-                }
-            }
-        case "verifyUpdate":
-            guard !verifying, staged == nil else { result("cancelled"); return true }
-            verifying = true
-            let picker = NSOpenPanel()
-            picker.canChooseDirectories = false
-            picker.allowsMultipleSelection = false
-            picker.resolvesAliases = false
-            picker.allowedContentTypes = [UTType(filenameExtension: "dmg") ?? .data]
-            picker.prompt = "بررسی نسخه"
-            picker.begin { response in
-                guard response == .OK, let url = picker.url else {
-                    verifying = false
-                    return result("cancelled")
-                }
-                DispatchQueue.global(qos: .userInitiated).async {
-                    let outcome = ReleaseDownload.inspect(url)
-                    DispatchQueue.main.async { finish(outcome, result) }
                 }
             }
         default: return false
@@ -177,18 +149,6 @@ private enum ReleaseDownload {
         } catch { return .failed }
     }
 
-    static func inspect(_ original: URL) -> Outcome {
-        withImage { image in
-            guard original.isFileURL, original.pathExtension.lowercased() == "dmg",
-                  let size = try original.resourceValues(forKeys: [.fileSizeKey]).fileSize,
-                  (1...MacUpdate.limit).contains(size),
-                  try original.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true
-            else { return .rejected }
-            try FileManager.default.copyItem(at: original, to: image)
-            return verify(image, expected: nil)
-        }
-    }
-
     static func detach(_ volume: URL) {
         _ = MacUpdate.invoke("/usr/bin/hdiutil", ["detach", volume.path])
     }
@@ -204,19 +164,19 @@ private enum ReleaseDownload {
         return URL(fileURLWithPath: path, isDirectory: true)
     }
 
-    private static func verify(_ image: URL, expected: String?) -> Outcome {
+    private static func verify(_ image: URL, expected: String) -> Outcome {
         guard MacUpdate.validImage(image), let volume = mount(image) else { return .rejected }
         var keepMounted = false
         defer { if !keepMounted { detach(volume) } }
         let app = volume.appendingPathComponent("IRSPEEDY.app", isDirectory: true)
         let installed = Bundle.main.bundleURL
         guard let next = MacUpdate.validApp(app), let current = MacVersion.read(installed),
-              expected == nil || expected == next.name else { return .rejected }
+              expected == next.name else { return .rejected }
         guard next.upgrades(current) else { return .older }
-        guard expected != nil, let stage = UpdateStage(installed, uuid: UUID()),
+        guard let stage = UpdateStage(installed, uuid: UUID()),
               mkdir(stage.folder.path, 0o700) == 0 else {
-            // Preserve a manual Finder path for an existing browser download,
-            // a read-only installation or a non-standard bundle location.
+            // Preserve the Finder fallback for a verified update when the
+            // installed app is read-only or outside the standard location.
             keepMounted = true
             return .ready(volume)
         }
