@@ -10,8 +10,8 @@ app="$work/IRSPEEDY.app"
 im="$work/release.dmg"
 mount="$work/mount"
 mkdir "$mount"
-curl --fail --silent --show-error --retry 2 --max-time 150 --proto '=https' --proto-redir '=https' -L 'https://github.com/iransearch/IRSPEEDY-MAC/releases/download/v1.2.7/IRSPEEDY-1.2.7-universal.dmg' -o "$im"
-echo "c1c9f02fb657da68d57a7fb06f7e5b13932a09d4cbfa116a681b8117eecb7cda  $im" | shasum -a 256 -c -
+curl --fail --silent --show-error --retry 2 --max-time 150 --proto '=https' --proto-redir '=https' -L 'https://github.com/iransearch/IRSPEEDY-MAC/releases/download/v1.2.8/IRSPEEDY-1.2.8-universal.dmg' -o "$im"
+echo "5ea27b2d4a255233894d0f412500e3a613225bd1fd00e6bc155eeaadbcac3cd7  $im" | shasum -a 256 -c -
 codesign --verify --strict "$im"
 xcrun stapler validate "$im"
 spctl --assess --type open --context context:primary-signature --verbose=2 "$im"
@@ -21,7 +21,7 @@ ditto "$mount/IRSPEEDY.app" "$app"
 codesign --verify --deep --strict --all-architectures "$app"
 xcrun stapler validate "$app"
 spctl --assess --type execute --verbose=2 "$app"
-test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = 1.2.7
+test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = 1.2.8
 helper="$app/Contents/Library/LaunchServices/com.irspeedy.client.mac.tunnel"
 "$helper" --verify-core
 echo "Signed helper private copy and self-test passed"

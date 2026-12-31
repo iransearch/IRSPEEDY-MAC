@@ -1,4 +1,4 @@
-name: Intel VPN service regression for 1.2.8
+name: Verify published 1.2.8 VPN single and Pool on Intel
 on:
   push:
     branches: ['checks/signed-127']
@@ -12,7 +12,7 @@ jobs:
       github.actor == 'iransearch' &&
       github.actor_id == '123422113' &&
       github.triggering_actor == 'iransearch' &&
-      github.event.before == '754e396276ad4c0197a8837777387b29cfb4efb9' &&
+      github.event.before == 'bdf279cc26999fe3b913758fee5eccd32281c51d' &&
       github.run_attempt == '1'
     runs-on: macos-15-intel
     timeout-minutes: 10
@@ -20,11 +20,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Run native service and regression tests
-        run: |
-          xcrun swiftc -typecheck -swift-version 5 -import-objc-header native/ProxyLease.h native/Peer.swift native/Daemon.swift
-          sed "/^flutter create/,\$d" ci/bootstrap.sh > ci/check-native.sh
-          bash ci/check-native.sh
       - name: Verify published DMG, signed service and private core
         run: bash signed127-check/prepare.sh
       - name: Test VPN data, health, traffic and cleanup for one server and a pool

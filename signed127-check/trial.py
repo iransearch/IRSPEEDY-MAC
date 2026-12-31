@@ -1,6 +1,7 @@
 """Owner-only, disposable signed-core diagnostic. No production accounts."""
 import ipaddress, json, os, re, select, socket, subprocess as sp, threading, time, uuid
 from pathlib import Path
+from contextlib import ExitStack
 
 assert os.uname().sysname=='Darwin' and os.uname().machine=='x86_64'
 assert os.geteuid()!=0 and os.environ['RUNNER_ENVIRONMENT']=='github-hosted'
@@ -27,20 +28,17 @@ def recv(s,n):
         if not read: raise EOFError
         b+=read
     return b
-def health(listener,tokens,sockets,events,stop,nonce):
+def health(listener,token,index,sockets,events,stop,nonce,lock):
     # Only the two fixed HTTPS health hosts. Separate preconnected TLS sockets
     # keep the selector's parallel probes independent. Never log any payload.
-    lock=threading.Lock()
     def verify(s,addr):
         try:
             with s:
                 if addr[0]!=ipv4: return
                 s.settimeout(1.5)
                 header=recv(s,17)
-                ids=[b'\x00'+token.bytes for token in tokens]
-                if header not in ids: return
-                events.add(ids.index(header))
-                events.add('authenticated')
+                if header!=b'\x00'+token.bytes: return
+                events.add(index)
                 recv(s,recv(s,1)[0])
                 destination=recv(s,4)
                 # Terminate an exact TEST-NET flow locally. No forwarding.
@@ -90,17 +88,25 @@ def trial(mode,count):
             upstream.close()
     assert fixed
     tokens=[uuid.uuid4() for _ in range(count)]
-    with socket.socket() as listener:
-        listener.settimeout(.2)
-        listener.bind((ipv4,0)); listener.listen(3)
-        port=listener.getsockname()[1]
-        links=[f"vless://{token}@{ipv4}:{port}?security=none&type=tcp&encryption=none" for token in tokens]
+    with ExitStack() as stack:
+        # Distinct credentials and listening ports, restricted to this machine.
+        listeners=[]
+        links=[]
+        for token in tokens:
+            listener=stack.enter_context(socket.socket())
+            listener.settimeout(.2)
+            listener.bind((ipv4,0)); listener.listen(3)
+            listeners.append(listener)
+            port=listener.getsockname()[1]
+            links.append(f"vless://{token}@{ipv4}:{port}?security=none&type=tcp&encryption=none")
         body=json.dumps(dict(links=links,policy=dict(apps=[],direct=[],vpn=[],shield=[],smart=False,gaming=False)))
         events=set()
         nonce=os.urandom(32)
         stop=threading.Event()
-        th=threading.Thread(target=health,args=(listener,tokens,fixed,events,stop,nonce),daemon=True)
-        th.start()
+        lock=threading.Lock()
+        threads=[threading.Thread(target=health,args=(listener,tokens[k],k,fixed,events,stop,nonce,lock),daemon=True)
+                 for k,listener in enumerate(listeners)]
+        for th in threads: th.start()
         p=sp.Popen(['/usr/bin/sudo','-n','/usr/bin/env','-i','PATH=/usr/bin:/bin:/usr/sbin:/sbin','HOME=/var/empty','IRSPEEDY_PROBE=hosted-intel',str(driver),mode],
                    cwd='/',stdin=sp.PIPE,stdout=sp.PIPE,stderr=sp.DEVNULL,text=True)
         full=False; tunnel=False; echoed=False
@@ -126,7 +132,7 @@ def trial(mode,count):
             result=p.stdout.read().strip()
         finally:
             stop.set()
-            th.join(2)
+            for th in threads: th.join(2)
             for group in fixed.values():
                 for s in group: s.close()
         if not re.fullmatch(r'ready_ms=[0-9]+ retained=\w+ stats=\w+ payload=\w+ stopped=\w+ cleaned=\w+|failure=[a-zA-Z]+|driver precondition failed',result):

@@ -21,19 +21,18 @@ private func exercise() {
             }
             return
         }
-        let fs = FileManager.default
         let ms = Int(1000 * (ProcessInfo.processInfo.systemUptime - start))
         let directory = path.deletingLastPathComponent()
         let retained = proc.isRunning && directory.lastPathComponent.hasPrefix("irspeedy-") &&
-            directory.deletingLastPathComponent().path == "/private/var/run" && fs.isExecutableFile(atPath: path.path)
+            directory.deletingLastPathComponent().path == "/private/var/run" && FileManager.default.isExecutableFile(atPath: path.path)
         queue.asyncAfter(deadline: .now()+2.8) {
             session.traffic { frames in
                 let counters = frames.prefix { $0 != "\n" }.split(separator: " ")
                 let stats = counters.count == 5 && counters[0] == "STATS" && frames.contains("\nAPPS ")
                 let payload = stats && (Int(counters[1]) ?? 0) >= 16 && (Int(counters[2]) ?? 0) >= 16
-                let alive = proc.isRunning && fs.isExecutableFile(atPath: path.path)
+                let alive = proc.isRunning && FileManager.default.isExecutableFile(atPath: path.path)
                 session.stop { stopped in
-                    let clean = !fs.fileExists(atPath: directory.path) && owner == nil && session.runningTask == nil
+                    let clean = !FileManager.default.fileExists(atPath: directory.path) && owner == nil && session.runningTask == nil
                     let normal = !proc.isRunning && proc.terminationReason == .exit && proc.terminationStatus == 0
                     session.traffic { after in
                         let idle = stopped && normal && after.isEmpty
