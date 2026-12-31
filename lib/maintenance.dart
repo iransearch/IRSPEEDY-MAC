@@ -172,14 +172,19 @@ class Maintenance {
       unawaited(report(Fault.asynchronous));
       return previous?.call(error, stack) ?? false;
     };
-    unawaited(_restore());
+    unawaited(loadReporting());
   }
 
   static int _revision = 0;
+  static Future<void>? _restoring;
+  static Future<void> loadReporting() => _restoring ??= _restore();
+
   static Future<void> _restore() async {
+    if (!configured) return;
     final id = _revision;
     try {
-      final active = await _channel.invokeMethod<bool>('diagnosticsConsent');
+      final active = await _channel.invokeMethod<bool>('diagnosticsConsent')
+          .timeout(const Duration(seconds: 3));
       if (id == _revision) _relay?.enabled = active == true;
     } catch (_) {}
   }
@@ -194,7 +199,12 @@ class Maintenance {
     if (_revision == id) _relay?.enabled = value;
   }
 
-  static Future<void> report(Fault fault) => _relay?.report(fault) ?? Future.value();
+  static Future<void> report(Fault fault) async {
+    if (!configured) return;
+    // Startup faults must wait for macOS to rule out a saved opt-out.
+    await loadReporting();
+    await _relay?.report(fault);
+  }
 }
 
 typedef ChangePassword = Future<void> Function(String current, String next);

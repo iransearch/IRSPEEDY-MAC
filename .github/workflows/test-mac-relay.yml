@@ -1,63 +1,36 @@
-name: Mac reporting service configuration
+name: Mac default reporting and saved preferences
 on:
   push:
     branches: ['checks/mac-relay-129']
-permissions: {}
+permissions:
+  contents: read
 jobs:
-  verify:
+  offline:
     if: >-
       github.repository_id == '1517933987' &&
       github.repository_owner_id == '123422113' &&
       github.actor == 'iransearch' &&
       github.actor_id == '123422113' &&
       github.triggering_actor == 'iransearch' &&
-      github.event.before == '9fc9f91f8eb80cb4f50b55e07cd0f95b8f1b7972' &&
+      github.event.before == '3639064e2dfa5951d588b26730580de3d3286e58' &&
       github.run_attempt == '1'
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
+    runs-on: macos-15-intel
+    timeout-minutes: 10
     steps:
-      - name: Check signed read-only configuration without creating a report
-        shell: python
-        env:
-          MAC_DSN: ${{ secrets.IRSPEEDY_CRASHRELAY_DSN }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Check stored settings in isolated macOS preferences
         run: |
-          import hashlib, hmac, http.client, json, os, re, time
-          from urllib.parse import urlsplit
-          try:
-              root, key, secret = os.environ.pop('MAC_DSN').strip().split('|')
-              origin = urlsplit(root)
-              if not (origin.scheme == 'https' and origin.hostname and origin.path in ('','/') and
-                      not (origin.username or origin.password or origin.query or origin.fragment) and
-                      re.fullmatch('[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}', key) and
-                      re.fullmatch('[a-f0-9]{64}', secret)):
-                  raise ValueError
-          except Exception:
-              raise SystemExit('Missing or invalid ingest configuration')
-          def read(path, headers):
-              # No redirect, proxy, response content, project key or host in logs.
-              connection = http.client.HTTPSConnection(origin.hostname, origin.port or 443, timeout=12)
-              try:
-                  connection.request('GET', path, headers=headers)
-                  reply = connection.getresponse()
-                  if reply.status != 200: return reply.status, {}
-                  return 200, json.loads(reply.read(1048576))
-              except Exception:
-                  return 0, {}
-              finally:
-                  connection.close()
-          timestamp = str(int(time.time()))
-          path = '/v1/config'
-          body = '\n'.join((timestamp, 'GET', path, hashlib.sha256(b'').hexdigest()))
-          proof = hmac.new(secret.encode(), body.encode(), hashlib.sha256).hexdigest()
-          status, cfg = read(path, {'X-Project-Key':key, 'X-Timestamp':timestamp, 'X-Signature':proof})
-          if status != 200: raise SystemExit('Configuration check failed, HTTP ' + str(status))
-          if cfg.get('enabled') is not True: raise SystemExit('Collection is disabled')
-          if cfg.get('sample_rate',0) <= 0: raise SystemExit('Sampling is disabled')
-          print('Signed configuration accepted. Collection and sampling enabled.')
-          status, schema = read('/openapi.json', {})
-          try:
-              platforms = schema['components']['schemas']['App']['properties']['platform']['enum']
-          except Exception:
-              raise SystemExit('Schema check unavailable, HTTP ' + str(status))
-          if 'macos' not in platforms: raise SystemExit('Platform not supported')
-          print('Server schema accepts macos. No events submitted.')
+          cat native/ReportingPreference.swift ci/test_reporting.swift > "$RUNNER_TEMP/relay-check.swift"
+          MACOSX_DEPLOYMENT_TARGET=13.0 xcrun swift "$RUNNER_TEMP/relay-check.swift"
+          xcrun swiftc -frontend -parse native/Maintenance.swift native/ReportingPreference.swift
+      - name: Run Flutter feature tests with a non-routable test endpoint
+        env:
+          FLUTTER_SUPPRESS_ANALYTICS: 'true'
+        run: |
+          git clone --depth 1 --branch 3.50.4 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = fd84ba6db81a704a5cc59ea539c3ecc244c930b3
+          export PATH="$RUNNER_TEMP/flutter/bin:$PATH"
+          flutter pub get
+          flutter test test/maintenance_test.dart test/connection_test.dart test/early_reporting_test.dart --dart-define="IRSPEEDY_CRASHRELAY_DSN=https://ingest.invalid|00000000-0000-4000-8000-000000000001|$(printf '%064d' 0)"

@@ -43,7 +43,7 @@ void main() {
     expect(events, ['Mac.serviceStart', 'Mac.corePreparation', 'Mac.coreStart']);
   });
 
-  test('reporting is opt-in with bounded retries and a fixed event schema', () async {
+  test('transport waits for preferences and enforces limits and a fixed event schema', () async {
     var count = 0;
     late Map<String, String> sentHeaders;
     late Map<String, dynamic> record;
@@ -88,15 +88,21 @@ void main() {
     }
   });
 
-  testWidgets('a configured Mac exposes an opt-in switch and persists both choices', (tester) async {
+  testWidgets('a configured Mac starts enabled and supports disabling and re-enabling', (tester) async {
     final choices = <bool>[];
+    var reads = 0;
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(_channel, (call) async {
       if (call.method != 'diagnosticsConsent') return null;
+      if (call.arguments == null) {
+        reads++;
+        return true;
+      }
       choices.add(call.arguments as bool);
       return choices.last;
     });
     addTearDown(() => messenger.setMockMethodCallHandler(_channel, null));
+    await Maintenance.loadReporting();
     await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) => Scaffold(
       body: TextButton(onPressed: () => showMaintenance(context, onPassword: null),
           child: const Text('Open')),
@@ -104,21 +110,26 @@ void main() {
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
     final label = find.text('گزارش خطا');
-    expect(Maintenance.consent, isFalse);
     if (const String.fromEnvironment('IRSPEEDY_CRASHRELAY_DSN').isEmpty) {
+      expect(reads, 0);
+      expect(Maintenance.consent, isFalse);
       expect(label, findsNothing);
       expect(choices, isEmpty);
       return;
     }
+    expect(reads, 1);
+    expect(Maintenance.consent, isTrue);
+    expect(choices, isEmpty);
     expect(label, findsOneWidget);
-    for (final enabled in [true, false]) {
+    for (final enabled in [false, true]) {
       await tester.ensureVisible(label);
       await tester.pumpAndSettle();
       await tester.tap(label);
       await tester.pumpAndSettle();
       expect(Maintenance.consent, enabled);
     }
-    expect(choices, [true, false]);
+    expect(choices, [false, true]);
+    expect(reads, 1);
   });
 
   testWidgets('password dialog rejects mismatches and only resolves after success', (tester) async {
