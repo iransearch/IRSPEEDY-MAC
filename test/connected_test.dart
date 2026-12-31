@@ -60,8 +60,22 @@ void main() {
       await render();
       await tester.pumpAndSettle();
       expect(find.textContaining('۱۴۷ میلی‌ثانیه'), findsOneWidget);
-      expect(find.text('۹ روز'), findsOneWidget);
-      expect(find.text(jalaliTehran(account.expiresAt!)), findsOneWidget);
+      // Values share the physical left edge even when their reading directions differ.
+      final divider = find.descendant(of: find.byType(ConnectedView), matching: find.byType(Divider)).first;
+      final left = tester.getTopLeft(divider).dx;
+      for (final (label, value, direction) in [
+        ('مدت زمان اتصال', '۰۰:۰۰:۰۰', TextDirection.ltr),
+        ('تاریخ انقضا', jalaliTehran(account.expiresAt!), TextDirection.ltr),
+        ('اعتبار باقی‌مانده', '۹ روز', TextDirection.rtl),
+      ]) {
+        final field = find.text(value);
+        expect(field, findsOneWidget);
+        final text = tester.widget<Text>(field);
+        expect(text.textAlign, TextAlign.left);
+        expect(text.textDirection, direction);
+        expect(tester.getTopLeft(field).dx, closeTo(left, .01));
+        expect(tester.getRect(field).right, lessThanOrEqualTo(tester.getRect(find.text(label)).left + .01));
+      }
       await tester.tap(find.byTooltip('هماهنگی ساعت با Europe/Berlin'));
       await tester.tap(find.byTooltip('آمار مصرف برنامه‌ها'));
       await tester.tap(find.byKey(const ValueKey('connection-tools')));

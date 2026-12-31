@@ -113,7 +113,7 @@ void main() {
       print('Decoded images: ${images.where((x) => x.image != null).length} / ${images.length}');
       expect(images.length, greaterThanOrEqualTo(6));
       expect(images.every((x) => x.image != null), isTrue);
-      for (final name in ['curl', 'ruby', 'Python', 'perl', 'مصرف برنامه‌ها', 'قطع اتصال', 'v1.2.15']) {
+      for (final name in ['curl', 'ruby', 'Python', 'perl', 'مصرف برنامه‌ها', 'قطع اتصال', 'v1.2.16']) {
         expect(find.text(name), findsOneWidget);
       }
       expect(find.textContaining(RegExp(r'\b\d{1,3}(\.\d{1,3}){3}\b')), findsNothing);
@@ -127,12 +127,26 @@ void main() {
       }
       print('Measured windows: $dashboard and $traffic');
       final rootBox = root.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final label = find.text('اعتبار باقی‌مانده');
+      final parentCards = find.ancestor(of: label, matching: find.byType(Container));
+      final card = parentCards.evaluate().map((e) {
+        final box = e.findRenderObject()! as RenderBox;
+        return box.localToGlobal(Offset.zero) & box.size;
+      }).firstWhere((r) => (r.width - 376).abs() < .01 && r.height > 100 && r.height < 130);
+      final crop = card.inflate(6);
+      expect(dashboard.contains(crop.topLeft) && dashboard.contains(crop.bottomRight), isTrue);
+      final layer = rootBox.debugLayer! as OffsetLayer;
+      print('Connection details: $card');
       await tester.runAsync(() async {
+        final details = await layer.toImage(crop, pixelRatio: 2);
+        final detailPNG = (await details.toByteData(format: ui.ImageByteFormat.png))!;
+        await File('captures/IRSPEEDY-1.2.16-Connection-Details-2x.png').writeAsBytes(detailPNG.buffer.asUint8List());
+        details.dispose();
         final image = await rootBox.toImage(pixelRatio: 2);
         expect(image.width, 1720);
         expect(image.height, 1400);
         final data = (await image.toByteData(format: ui.ImageByteFormat.png))!;
-        await File('captures/IRSPEEDY-1.2.15-Connection-Usage-2x.png').writeAsBytes(data.buffer.asUint8List());
+        await File('captures/IRSPEEDY-1.2.16-Connection-Usage-2x.png').writeAsBytes(data.buffer.asUint8List());
         image.dispose();
       });
     } finally {

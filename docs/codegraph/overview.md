@@ -515,8 +515,8 @@ flowchart TD
 | [native/Daemon.swift#604](../../native/Daemon.swift#L604) | peer | [native/Peer.swift](../../native/Peer.swift) |
 | [native/Daemon.swift#614](../../native/Daemon.swift#L614) | peer | [native/Peer.swift](../../native/Peer.swift) |
 | [native/Daemon.swift#630](../../native/Daemon.swift#L630) | peer | [native/Peer.swift](../../native/Peer.swift) |
-| [native/Desktop.swift#51](../../native/Desktop.swift#L51) | call | [native/TrafficHistory.swift](../../native/TrafficHistory.swift) |
-| [native/Desktop.swift#154](../../native/Desktop.swift#L154) | call | [native/TrafficDrawer.swift](../../native/TrafficDrawer.swift) |
+| [native/Desktop.swift#79](../../native/Desktop.swift#L79) | call | [native/TrafficHistory.swift](../../native/TrafficHistory.swift) |
+| [native/Desktop.swift#182](../../native/Desktop.swift#L182) | call | [native/TrafficDrawer.swift](../../native/TrafficDrawer.swift) |
 | [native/MainFlutterWindow.swift#38](../../native/MainFlutterWindow.swift#L38) | peer | [native/Peer.swift](../../native/Peer.swift) |
 | [native/MainFlutterWindow.swift#38](../../native/MainFlutterWindow.swift#L38) | service | [native/com.irspeedy.client.mac.tunnel.plist](../../native/com.irspeedy.client.mac.tunnel.plist) |
 | [native/MainFlutterWindow.swift#39](../../native/MainFlutterWindow.swift#L39) | call | [native/TunnelService.swift](../../native/TunnelService.swift) |
@@ -723,14 +723,14 @@ flowchart TD
 | [lib/policy.dart](../../lib/policy.dart) | 18 |
 | [lib/settings.dart](../../lib/settings.dart) | 19 |
 | [lib/settings_chrome.dart](../../lib/settings_chrome.dart) | 19 |
-| [lib/settings_methods.dart](../../lib/settings_methods.dart) | 30 |
+| [lib/settings_methods.dart](../../lib/settings_methods.dart) | 33 |
 | [lib/settings_sharing.dart](../../lib/settings_sharing.dart) | 25 |
 | [lib/traffic.dart](../../lib/traffic.dart) | 27 |
 | [lib/updater.dart](../../lib/updater.dart) | 8 |
 | [lib/views.dart](../../lib/views.dart) | 37 |
 | [native/AppDelegate.swift](../../native/AppDelegate.swift) | 4 |
 | [native/Daemon.swift](../../native/Daemon.swift) | 40 |
-| [native/Desktop.swift](../../native/Desktop.swift) | 10 |
+| [native/Desktop.swift](../../native/Desktop.swift) | 12 |
 | [native/MainFlutterWindow.swift](../../native/MainFlutterWindow.swift) | 21 |
 | [native/Maintenance.swift](../../native/Maintenance.swift) | 14 |
 | [native/Peer.swift](../../native/Peer.swift) | 21 |
