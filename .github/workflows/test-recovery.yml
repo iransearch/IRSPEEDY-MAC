@@ -1,40 +1,37 @@
-name: Pool recovery runtime and race tests
+name: Session integration on macOS 15
 on:
   push:
     branches: ['checks/mac-pool-1211']
 permissions:
   contents: read
 jobs:
-  runtime:
+  lifecycle:
     if: >-
       github.repository_id == '1517933987' &&
       github.repository_owner_id == '123422113' &&
       github.actor == 'iransearch' &&
       github.actor_id == '123422113' &&
       github.triggering_actor == 'iransearch' &&
-      github.event.before == '6246d05ac0a0583566711d31fd1dfc4106b3d254' &&
+      github.event.before == 'a5851dd6ff2cfe1007a24e2dd284a18e0da83d10' &&
       github.run_attempt == '1'
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-26, macos-15-intel]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    runs-on: macos-15
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
-        with:
-          go-version: '1.27.5'
-          cache: false
-      - name: Pinned selector and ThroneCore native race tests
+      - name: Native session and proxy tests
         run: |
-          uname -m
-          go version
-          sed '/^go test /,$d' core/build.sh > core/check.sh
-          cat >> core/check.sh <<'SCRIPT'
-          go test -count=1 -race -v -modfile="$work/pool.mod" -mod=readonly -tags "$tags" -ldflags "$flags" -run 'TestIRS' github.com/sagernet/sing-box/protocol/group
-          go test -count=1 -race -v -modfile="$work/pool.mod" -mod=readonly -tags "$tags" -ldflags "$flags" ./cmd/irspeedy
-          SCRIPT
-          bash core/check.sh "$RUNNER_TEMP/fixture"
+          sed '/^flutter create/,$d' ci/bootstrap.sh > ci/check-native.sh
+          bash ci/check-native.sh
+      - name: Flutter tests
+        if: always()
+        env:
+          FLUTTER_SUPPRESS_ANALYTICS: 'true'
+        run: |
+          git clone --depth 1 --branch 3.50.4 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = fd84ba6db81a704a5cc59ea539c3ecc244c930b3
+          export PATH="$RUNNER_TEMP/flutter/bin:$PATH"
+          flutter pub get
+          flutter analyze --no-fatal-infos --no-fatal-warnings
+          flutter test
