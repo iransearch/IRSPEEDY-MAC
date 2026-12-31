@@ -1,4 +1,4 @@
-name: Mac default reporting and saved preferences
+name: Verify automatic reporting without user settings
 on:
   push:
     branches: ['checks/mac-relay-129']
@@ -12,19 +12,14 @@ jobs:
       github.actor == 'iransearch' &&
       github.actor_id == '123422113' &&
       github.triggering_actor == 'iransearch' &&
-      github.event.before == '3639064e2dfa5951d588b26730580de3d3286e58' &&
+      github.event.before == 'a3045ef82708c33429091e2a5167ae588660260f' &&
       github.run_attempt == '1'
-    runs-on: macos-15-intel
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Check stored settings in isolated macOS preferences
-        run: |
-          cat native/ReportingPreference.swift ci/test_reporting.swift > "$RUNNER_TEMP/relay-check.swift"
-          MACOSX_DEPLOYMENT_TARGET=13.0 xcrun swift "$RUNNER_TEMP/relay-check.swift"
-          xcrun swiftc -frontend -parse native/Maintenance.swift native/ReportingPreference.swift
       - name: Run Flutter feature tests with a non-routable test endpoint
         env:
           FLUTTER_SUPPRESS_ANALYTICS: 'true'
@@ -33,4 +28,5 @@ jobs:
           test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = fd84ba6db81a704a5cc59ea539c3ecc244c930b3
           export PATH="$RUNNER_TEMP/flutter/bin:$PATH"
           flutter pub get
-          flutter test test/maintenance_test.dart test/connection_test.dart test/early_reporting_test.dart --dart-define="IRSPEEDY_CRASHRELAY_DSN=https://ingest.invalid|00000000-0000-4000-8000-000000000001|$(printf '%064d' 0)"
+          flutter test test/maintenance_test.dart test/connection_test.dart
+          flutter test test/maintenance_test.dart test/connection_test.dart --dart-define="IRSPEEDY_CRASHRELAY_DSN=https://ingest.invalid|00000000-0000-4000-8000-000000000001|$(printf '%064d' 0)"

@@ -67,6 +67,45 @@ class ReleaseTests(unittest.TestCase):
             self.assertIn("24 ASCII", result.stderr)
             self.assertNotIn(private, result.stdout + result.stderr)
 
+    def test_release_requires_a_valid_macos_ingest_dsn(self):
+        key = "12345678-0000-4000-8000-0123456789ab"
+        secret = "a" * 64
+        valid = f"https://ingest.example|{key}|{secret}"
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "ci").mkdir()
+            for name in ("build.sh", "version.py"):
+                shutil.copy(Path(__file__).with_name(name), root / "ci")
+            (root / "pubspec.yaml").write_text("version: 1.0.0+1\n")
+            # Inspect only the temporary compiler input, without building an app.
+            flutter = root / "flutter"
+            flutter.write_text(
+                "#!/usr/bin/env python3\n"
+                "import json, os, sys\n"
+                "assert 'IRSPEEDY_CRASHRELAY_DSN' not in os.environ\n"
+                "path = next(a.split('=', 1)[1] for a in sys.argv if a.startswith('--dart-define-from-file='))\n"
+                "with open(path) as f: cfg = json.load(f)\n"
+                "if cfg['IRSPEEDY_CRASHRELAY_DSN'] == os.environ['EXPECTED']: sys.exit(73)\n"
+                "sys.exit(1)\n"
+            )
+            flutter.chmod(0o700)
+            env = {"PATH": folder + os.pathsep + os.environ["PATH"], "GITHUB_ACTIONS": "true",
+                   "EXPECTED": valid}
+            for dsn in ["", valid.replace("https", "http"), valid.replace("ingest", "u@ingest"),
+                        valid.replace(".example", ".example/path"), valid + "|extra",
+                        valid.replace(key, "invalid"), valid[:-1], valid.replace(".example", ".example:0"),
+                        valid.replace(".example", ".example?q=1"), valid.replace("ingest", "[bad")]:
+                result = subprocess.run(["bash", "ci/build.sh"], cwd=root,
+                    env={**env, "IRSPEEDY_CRASHRELAY_DSN": dsn}, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("IRSPEEDY_CRASHRELAY_DSN", result.stderr)
+                for part in [key, secret, "ingest.example"]:
+                    self.assertNotIn(part, result.stdout + result.stderr)
+            result = subprocess.run(["bash", "ci/build.sh"], cwd=root,
+                env={**env, "IRSPEEDY_CRASHRELAY_DSN": valid + "\n"}, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 73)
+            self.assertNotIn(valid, result.stdout + result.stderr)
+
     def test_identity_visible_to_codesign_and_search_list_restored(self):
         script = (Path(__file__).parent / "release.sh").read_text()
         self.assertIn('security list-keychains -d user -s "$keychain"', script)

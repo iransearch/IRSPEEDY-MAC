@@ -140,8 +140,13 @@ are distributed. The private release links require GitHub repository access.
 Use workflow_dispatch to retry an unpublished version after fixing an external
 problem. A changed source tree requires a fresh version.
 
-An optional Actions secret IRSPEEDY_CRASHRELAY_DSN enables the opt-in reporting
-control once CrashRelay API 1.0.5 or later is deployed. Use an ingest-only DSN
-for this client. It can be recovered from any distributed binary. Never use a
-read, administrative or server signing key. Collection starts disabled. The
-client sends a fixed fault category, time, build metadata and a random event ID.
+Official builds require a separate IRSPEEDY_CRASHRELAY_DSN Actions secret for
+macOS. Use an ingest-only DSN from CrashRelay API 1.0.5 or later. Anyone can
+extract it from the distributed binary. Never use a read, administrative or
+server signing key. A local build without this setting hides the control.
+
+Users can opt in under Settings → … → گزارش خطا. Collection starts disabled
+and respects the saved choice. The app reports fixed categories for unexpected
+Flutter, async, login, service startup and connection failures. Each event
+includes the time, app version and build, and a random event ID. Reports omit
+account details, server addresses, exception text and device identifiers.

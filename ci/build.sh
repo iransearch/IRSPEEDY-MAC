@@ -12,8 +12,10 @@ export APP_VERSION BUILD_NUMBER
 python3 - "$work/config.json" <<'PY'
 import json
 import os
+import re
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 raw = os.getenv("IRSPEEDY_API_CONFIG", "")
 config = {}
@@ -33,8 +35,28 @@ if raw:
         sys.exit("The Windows-compatible server key must consist of 24 ASCII characters")
 config["APP_VERSION"] = os.environ["APP_VERSION"]
 config["BUILD_NUMBER"] = os.environ["BUILD_NUMBER"]
-if os.getenv("IRSPEEDY_CRASHRELAY_DSN"):
-    config["IRSPEEDY_CRASHRELAY_DSN"] = os.environ["IRSPEEDY_CRASHRELAY_DSN"]
+dsn = os.getenv("IRSPEEDY_CRASHRELAY_DSN", "").strip()
+if not dsn and os.getenv("GITHUB_ACTIONS") == "true":
+    sys.exit("Missing IRSPEEDY_CRASHRELAY_DSN for macOS release")
+if dsn:
+    # Validate before compiling. Never print the URL, key, or parser errors.
+    try:
+        origin, key, secret = dsn.split("|")
+        endpoint = urlsplit(origin)
+        if not (origin.startswith("https://") and origin.isascii() and
+                not re.search(r"[\s\\@?#\x00-\x1f\x7f]", origin) and
+                endpoint.hostname and endpoint.path in ("", "/") and
+                not endpoint.netloc.endswith(":") and endpoint.port != 0 and
+                re.fullmatch(r"[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}", key) and
+                re.fullmatch(r"[a-f0-9]{64}", secret)):
+            raise ValueError
+    except ValueError:
+        sys.exit("Invalid IRSPEEDY_CRASHRELAY_DSN, expected a macOS ingest DSN")
+    if os.getenv("GITHUB_ACTIONS") == "true":
+        for value in (key, secret):
+            print("::add-mask::" + value)
+    config["IRSPEEDY_CRASHRELAY_DSN"] = dsn
+    print("CrashRelay ingest configured for macOS with user consent")
 Path(sys.argv[1]).write_text(json.dumps(config))
 PY
 configured=no

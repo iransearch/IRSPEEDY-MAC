@@ -13,7 +13,7 @@
     },
     {
       "path": "ci/build.sh",
-      "sha256": "a9b0e28f971c1f80671c815ed89e839efbb51cf5e4db2268777eda98e00dd200",
+      "sha256": "0585a6e94c0445c1dd05d657fab125e2010703e88093c4711e0c0e4273965834",
       "symbols": []
     },
     {
@@ -218,7 +218,7 @@
     },
     {
       "path": "ci/test_release.py",
-      "sha256": "9e3de877cc3b765a357c6b44b98440778611965608afd187c6e6e04f87565e80",
+      "sha256": "004c7e643229f3e93592dd19564ad9bc0e18e943fee4b0b132dc55a4a1716713",
       "symbols": [
         {
           "line": 12,
@@ -257,6 +257,11 @@
         },
         {
           "line": 70,
+          "kind": "function",
+          "name": "test_release_requires_a_valid_macos_ingest_dsn"
+        },
+        {
+          "line": 109,
           "kind": "function",
           "name": "test_identity_visible_to_codesign_and_search_list_restored"
         }
@@ -1999,7 +2004,7 @@
     },
     {
       "path": "lib/connection.dart",
-      "sha256": "e59281fe385f6696049b1cecb424606460b9394889bb02ba514922899a91a3ed",
+      "sha256": "4cbaeee9e9f78038cdf5e6f22b0635899520013e1c32cf53e93be5435383f967",
       "symbols": [
         {
           "line": 14,
@@ -2167,42 +2172,42 @@
           "name": "_attempt"
         },
         {
-          "line": 558,
+          "line": 560,
           "kind": "function",
           "name": "_idle"
         },
         {
-          "line": 569,
+          "line": 571,
           "kind": "function",
           "name": "_release"
         },
         {
-          "line": 600,
+          "line": 602,
           "kind": "function",
           "name": "_cancelTimers"
         },
         {
-          "line": 607,
+          "line": 609,
           "kind": "function",
           "name": "stop"
         },
         {
-          "line": 617,
+          "line": 619,
           "kind": "function",
           "name": "_stop"
         },
         {
-          "line": 625,
+          "line": 627,
           "kind": "function",
           "name": "dispose"
         },
         {
-          "line": 634,
+          "line": 636,
           "kind": "class",
           "name": "SocketChanged"
         },
         {
-          "line": 638,
+          "line": 640,
           "kind": "class",
           "name": "QuotaExhausted"
         }
@@ -2787,7 +2792,7 @@
     },
     {
       "path": "lib/maintenance.dart",
-      "sha256": "98b49ebf8501837d6b6da3ba781d9a7b0ed93a74e55d60829c156138c9a393c0",
+      "sha256": "879e2bf0668178be9aa7f0ee8bf63e3891acf3df7402b097453f7ee1d93d13c6",
       "symbols": [
         {
           "line": 22,
@@ -2795,182 +2800,187 @@
           "name": "Fault"
         },
         {
-          "line": 24,
+          "line": 27,
+          "kind": "function",
+          "name": "startup"
+        },
+        {
+          "line": 36,
           "kind": "typedef",
           "name": "RelayPost"
         },
         {
-          "line": 27,
+          "line": 39,
           "kind": "class",
           "name": "CrashRelay"
         },
         {
-          "line": 40,
+          "line": 52,
           "kind": "get",
           "name": "enabled"
         },
         {
-          "line": 41,
+          "line": 53,
           "kind": "function",
           "name": "enabled"
         },
         {
-          "line": 46,
+          "line": 58,
           "kind": "function",
           "name": "parse"
         },
         {
-          "line": 59,
+          "line": 71,
           "kind": "function",
           "name": "_hex"
         },
         {
-          "line": 62,
+          "line": 74,
           "kind": "function",
           "name": "_uuid"
         },
         {
-          "line": 69,
+          "line": 81,
           "kind": "function",
           "name": "report"
         },
         {
-          "line": 112,
+          "line": 124,
           "kind": "function",
           "name": "_send"
         },
         {
-          "line": 140,
+          "line": 152,
           "kind": "class",
           "name": "Maintenance"
         },
         {
-          "line": 142,
+          "line": 154,
           "kind": "function",
           "name": "Function"
         },
         {
-          "line": 145,
+          "line": 157,
           "kind": "get",
           "name": "configured"
         },
         {
-          "line": 146,
+          "line": 158,
           "kind": "get",
           "name": "consent"
         },
         {
-          "line": 148,
+          "line": 160,
           "kind": "function",
           "name": "initialize"
         },
         {
-          "line": 167,
+          "line": 179,
           "kind": "function",
           "name": "_restore"
         },
         {
-          "line": 175,
+          "line": 187,
           "kind": "function",
           "name": "setConsent"
         },
         {
-          "line": 185,
+          "line": 197,
           "kind": "function",
           "name": "report"
         },
         {
-          "line": 188,
+          "line": 200,
           "kind": "typedef",
           "name": "ChangePassword"
         },
         {
-          "line": 192,
+          "line": 204,
           "kind": "function",
           "name": "showMaintenance"
         },
         {
-          "line": 201,
+          "line": 213,
           "kind": "class",
           "name": "_MaintenanceDialog"
         },
         {
-          "line": 206,
+          "line": 218,
           "kind": "function",
           "name": "createState"
         },
         {
-          "line": 209,
+          "line": 221,
           "kind": "class",
           "name": "_MaintenanceDialogState"
         },
         {
-          "line": 218,
+          "line": 230,
           "kind": "function",
           "name": "_clear"
         },
         {
-          "line": 226,
+          "line": 238,
           "kind": "function",
           "name": "dispose"
         },
         {
-          "line": 233,
+          "line": 245,
           "kind": "function",
           "name": "Function"
         },
         {
-          "line": 248,
+          "line": 260,
           "kind": "function",
           "name": "_change"
         },
         {
-          "line": 260,
+          "line": 272,
           "kind": "function",
           "name": "_releases"
         },
         {
-          "line": 269,
+          "line": 281,
           "kind": "function",
           "name": "_verify"
         },
         {
-          "line": 272,
+          "line": 284,
           "kind": "function",
           "name": "_outcome"
         },
         {
-          "line": 282,
+          "line": 294,
           "kind": "function",
           "name": "_update"
         },
         {
-          "line": 309,
+          "line": 321,
           "kind": "get",
           "name": "_status"
         },
         {
-          "line": 323,
+          "line": 335,
           "kind": "function",
           "name": "_secret"
         },
         {
-          "line": 363,
+          "line": 375,
           "kind": "function",
           "name": "_passwordForm"
         },
         {
-          "line": 378,
+          "line": 390,
           "kind": "function",
           "name": "_row"
         },
         {
-          "line": 393,
+          "line": 405,
           "kind": "function",
           "name": "_overview"
         },
         {
-          "line": 458,
+          "line": 470,
           "kind": "function",
           "name": "build"
         }
@@ -4605,7 +4615,7 @@
     },
     {
       "path": "pubspec.yaml",
-      "sha256": "9f78a8554f211589afc2e81b0b00eeaa39ba95ce3410ffcf62c08fc64152e4e6",
+      "sha256": "645962fef49aa57939fb76b4dcb46fef4f6e30ff333d0571033a25699db82029",
       "symbols": []
     },
     {
@@ -4794,7 +4804,7 @@
     },
     {
       "path": "test/maintenance_test.dart",
-      "sha256": "c74634f9bcad26cdbaee6f31a8393ab76d84e7b4fcffd0433baa3a671fb25fc1",
+      "sha256": "7d1cde39947995ab1e78115d86abf096f4da70782410cb6571e9dbae142b62c8",
       "symbols": [
         {
           "line": 12,
@@ -5353,49 +5363,49 @@
     },
     {
       "from": "ci/build.sh",
-      "line": 43,
+      "line": 65,
       "kind": "build",
       "to": "lib/main.dart"
     },
     {
       "from": "ci/build.sh",
-      "line": 43,
+      "line": 65,
       "kind": "build",
       "to": "pubspec.yaml"
     },
     {
       "from": "ci/build.sh",
-      "line": 49,
+      "line": 71,
       "kind": "build",
       "to": "ci/inspect.sh"
     },
     {
       "from": "ci/build.sh",
-      "line": 50,
+      "line": 72,
       "kind": "executable",
       "to": "core/proxy.m"
     },
     {
       "from": "ci/build.sh",
-      "line": 52,
+      "line": 74,
       "kind": "build",
       "to": "core/build.sh"
     },
     {
       "from": "ci/build.sh",
-      "line": 53,
+      "line": 75,
       "kind": "build",
       "to": "native/install-helper.sh"
     },
     {
       "from": "ci/build.sh",
-      "line": 56,
+      "line": 78,
       "kind": "build",
       "to": "ci/inspect.sh"
     },
     {
       "from": "ci/build.sh",
-      "line": 58,
+      "line": 80,
       "kind": "executable",
       "to": "core/main.go"
     },

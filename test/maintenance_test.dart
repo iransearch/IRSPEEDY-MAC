@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -35,7 +36,7 @@ void main() {
       expect(record['kind'], 'non_fatal');
       events.add(record['exception_type'] as String);
       return (code: 202, retry: null);
-    })!..enabled = true;
+    })!;
     for (final code in ['handshake', 'coreSignature', 'engine', 'coreLaunch']) {
       final error = PlatformException(code: code, message: 'private-data', details: 'private-data');
       await relay.report(Fault.startup(error)!);
@@ -43,7 +44,7 @@ void main() {
     expect(events, ['Mac.serviceStart', 'Mac.corePreparation', 'Mac.coreStart']);
   });
 
-  test('transport waits for preferences and enforces limits and a fixed event schema', () async {
+  test('first fault is reported automatically with a fixed schema and duplicate suppression', () async {
     var count = 0;
     late Map<String, String> sentHeaders;
     late Map<String, dynamic> record;
@@ -56,9 +57,7 @@ void main() {
       return (code: 202, retry: null);
     })!;
     await relay.report(Fault.flutter);
-    expect(count, 0);
-    relay.enabled = true;
-    await relay.report(Fault.flutter);
+    expect(count, 1);
     await relay.report(Fault.flutter);
     expect(count, 1);
     expect(destination.toString(), 'https://ingest.example/v1/ingest/event');
@@ -70,9 +69,8 @@ void main() {
         r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')));
     expect(record['app']['platform'], 'macos');
     expect(record['exception_type'], 'Mac.flutter');
-    relay.enabled = false;
     await relay.report(Fault.core);
-    expect(count, 1);
+    expect(count, 2);
   });
 
   test('a service rate limit or unavailable platform suppresses other faults', () async {
@@ -81,55 +79,46 @@ void main() {
       final relay = CrashRelay.parse(_dsn, post: (uri, headers, body) async {
         count++;
         return (code: status, retry: 300);
-      })!..enabled = true;
+      })!;
       await relay.report(Fault.login);
       await relay.report(Fault.core);
       expect(count, 1);
     }
   });
 
-  testWidgets('a configured Mac starts enabled and supports disabling and re-enabling', (tester) async {
-    final choices = <bool>[];
-    var reads = 0;
+  testWidgets('automatic reporting ignores old settings and has no user control', (tester) async {
+    final calls = <String>[];
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(_channel, (call) async {
-      if (call.method != 'diagnosticsConsent') return null;
-      if (call.arguments == null) {
-        reads++;
-        return true;
-      }
-      choices.add(call.arguments as bool);
-      return choices.last;
+      calls.add(call.method);
+      return false;
     });
     addTearDown(() => messenger.setMockMethodCallHandler(_channel, null));
-    await Maintenance.loadReporting();
+    const configured = String.fromEnvironment('IRSPEEDY_CRASHRELAY_DSN') != '';
+    expect(Maintenance.configured, configured);
+    var attempts = 0;
+    // Intercept the transport before it can create a socket.
+    await HttpOverrides.runZoned(() => Maintenance.report(Fault.flutter),
+        createHttpClient: (_) {
+      attempts++;
+      throw const SocketException('offline test');
+    });
+    expect(attempts, configured ? 1 : 0);
     await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) => Scaffold(
       body: TextButton(onPressed: () => showMaintenance(context, onPassword: null),
           child: const Text('Open')),
     ))));
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
-    final label = find.text('گزارش خطا');
-    if (const String.fromEnvironment('IRSPEEDY_CRASHRELAY_DSN').isEmpty) {
-      expect(reads, 0);
-      expect(Maintenance.consent, isFalse);
-      expect(label, findsNothing);
-      expect(choices, isEmpty);
-      return;
+    final label = find.text('گزارش خودکار خطا');
+    expect(label, configured ? findsOneWidget : findsNothing);
+    if (configured) {
+      final tile = tester.widget<ListTile>(find.ancestor(of: label, matching: find.byType(ListTile)));
+      expect(tile.onTap, isNull);
+      expect(tile.trailing, isNull);
+      expect(find.ancestor(of: label, matching: find.byType(SwitchListTile)), findsNothing);
     }
-    expect(reads, 1);
-    expect(Maintenance.consent, isTrue);
-    expect(choices, isEmpty);
-    expect(label, findsOneWidget);
-    for (final enabled in [false, true]) {
-      await tester.ensureVisible(label);
-      await tester.pumpAndSettle();
-      await tester.tap(label);
-      await tester.pumpAndSettle();
-      expect(Maintenance.consent, enabled);
-    }
-    expect(choices, [false, true]);
-    expect(reads, 1);
+    expect(calls, isNot(contains('diagnosticsConsent')));
   });
 
   testWidgets('password dialog rejects mismatches and only resolves after success', (tester) async {

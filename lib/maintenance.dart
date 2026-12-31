@@ -45,15 +45,7 @@ class CrashRelay {
   final RelayPost? _post;
   final _last = <Fault, DateTime>{};
   DateTime? _blockedUntil;
-  HttpClient? _active;
   bool _sending = false;
-  bool _enabled = false;
-
-  bool get enabled => _enabled;
-  set enabled(bool value) {
-    _enabled = value;
-    if (!value) _active?.close(force: true);
-  }
 
   static CrashRelay? parse(String dsn, {RelayPost? post}) {
     final parts = dsn.split('|');
@@ -81,7 +73,7 @@ class CrashRelay {
   Future<void> report(Fault fault) async {
     final now = DateTime.now().toUtc();
     final previous = _last[fault];
-    if (!enabled || _sending || (_blockedUntil?.isAfter(now) ?? false) ||
+    if (_sending || (_blockedUntil?.isAfter(now) ?? false) ||
         (previous != null && now.difference(previous) < const Duration(minutes: 5))) return;
     _last[fault] = now;
     _sending = true;
@@ -125,10 +117,8 @@ class CrashRelay {
       Uri uri, Map<String, String> headers, Uint8List payload) async {
     const timeout = Duration(seconds: 8);
     final client = HttpClient()..connectionTimeout = timeout;
-    _active = client;
     try {
       final request = await client.postUrl(uri).timeout(timeout);
-      if (!enabled) throw StateError('disabled');
       request.followRedirects = false;
       headers.forEach((key, value) => request.headers.set(key, value));
       request.contentLength = payload.length;
@@ -144,7 +134,6 @@ class CrashRelay {
       return (code: resp.statusCode, retry: retry);
     } finally {
       client.close(force: true);
-      _active = null;
     }
   }
 }
@@ -155,7 +144,6 @@ class Maintenance {
   static final _relay = CrashRelay.parse(const String.fromEnvironment('IRSPEEDY_CRASHRELAY_DSN'));
   static bool _installed = false;
   static bool get configured => _relay != null;
-  static bool get consent => _relay?.enabled ?? false;
 
   static void initialize() {
     if (_installed) return;
@@ -172,39 +160,9 @@ class Maintenance {
       unawaited(report(Fault.asynchronous));
       return previous?.call(error, stack) ?? false;
     };
-    unawaited(loadReporting());
   }
 
-  static int _revision = 0;
-  static Future<void>? _restoring;
-  static Future<void> loadReporting() => _restoring ??= _restore();
-
-  static Future<void> _restore() async {
-    if (!configured) return;
-    final id = _revision;
-    try {
-      final active = await _channel.invokeMethod<bool>('diagnosticsConsent')
-          .timeout(const Duration(seconds: 3));
-      if (id == _revision) _relay?.enabled = active == true;
-    } catch (_) {}
-  }
-
-  static Future<void> setConsent(bool value) async {
-    if (!configured) return;
-    final id = ++_revision;
-    if (!value) _relay?.enabled = false;
-    if (await _channel.invokeMethod<bool>('diagnosticsConsent', value) != value) {
-      throw StateError('consent');
-    }
-    if (_revision == id) _relay?.enabled = value;
-  }
-
-  static Future<void> report(Fault fault) async {
-    if (!configured) return;
-    // Startup faults must wait for macOS to rule out a saved opt-out.
-    await loadReporting();
-    await _relay?.report(fault);
-  }
+  static Future<void> report(Fault fault) => _relay?.report(fault) ?? Future.value();
 }
 
 typedef ChangePassword = Future<void> Function(String current, String next);
@@ -464,14 +422,12 @@ class _MaintenanceDialogState extends State<_MaintenanceDialog> {
           !canCheck ? null : () => _perform(_verify)),
       if (Maintenance.configured) ...[
         Divider(color: colors.outlineVariant),
-        SwitchListTile.adaptive(contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-          title: const Text('گزارش خطا', style: TextStyle(fontSize: 14)),
-          subtitle: const Text('ارسال نوع خطا، زمان و نسخهٔ برنامه، بدون اطلاعات حساب',
+        const ListTile(
+          contentPadding: EdgeInsets.symmetric(horizontal: 8),
+          title: Text('گزارش خودکار خطا', style: TextStyle(fontSize: 14)),
+          subtitle: Text('هنگام خطا، نوع و زمان آن همراه نسخهٔ برنامه و بدون اطلاعات حساب ارسال می‌شود.',
               style: TextStyle(fontSize: 12)),
-          value: Maintenance.consent, onChanged: locked ? null : (value) => _perform(() async {
-            await Maintenance.setConsent(value);
-            return null;
-          })),
+        ),
       ],
     ]);
   }

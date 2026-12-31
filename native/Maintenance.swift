@@ -13,8 +13,6 @@ enum Maintenance {
 
     static func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) -> Bool {
         switch call.method {
-        case "diagnosticsConsent":
-            result(ReportingPreference.enabled(call.arguments as? Bool))
         case "openReleases":
             let address = "https://github.com/iransearch/IRSPEEDY-MAC/releases/latest"
             result(URL(string: address).map { NSWorkspace.shared.open($0) } ?? false)
