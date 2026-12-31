@@ -3769,7 +3769,7 @@
     },
     {
       "path": "lib/settings.dart",
-      "sha256": "333998ad66ce2a43969f699510866a929f516956c56a322476988a4a3792b971",
+      "sha256": "a3a7835688b32814cbd214252d99a39b7947fdd037b69397f8b59e2cd5190809",
       "symbols": [
         {
           "line": 16,
@@ -3852,17 +3852,17 @@
           "name": "_Option"
         },
         {
-          "line": 172,
+          "line": 173,
           "kind": "function",
           "name": "build"
         },
         {
-          "line": 211,
+          "line": 216,
           "kind": "class",
           "name": "_Pill"
         },
         {
-          "line": 216,
+          "line": 221,
           "kind": "function",
           "name": "build"
         }
@@ -3971,7 +3971,7 @@
     },
     {
       "path": "lib/settings_methods.dart",
-      "sha256": "cd2a8b3ef6ad1e4efa50e4310f8740f66f1b008c6f95adaf3e46daf7dadd4900",
+      "sha256": "3c0171769a2df951a1a3f50347b782bedc0aa345ecb30e5b31984f6a515b512a",
       "symbols": [
         {
           "line": 3,
@@ -4120,6 +4120,21 @@
         },
         {
           "line": 283,
+          "kind": "function",
+          "name": "build"
+        },
+        {
+          "line": 366,
+          "kind": "class",
+          "name": "_ApplicationIcon"
+        },
+        {
+          "line": 377,
+          "kind": "function",
+          "name": "_load"
+        },
+        {
+          "line": 393,
           "kind": "function",
           "name": "build"
         }
@@ -4868,7 +4883,7 @@
     },
     {
       "path": "native/Desktop.swift",
-      "sha256": "3f623c82ad96cfce516cb6113bdfff5a3d5baf523c5af37539f9f9daad71909f",
+      "sha256": "cdb1143608de83953ebe486b4794a586d6c95b6227b53be1cb968aaa9f59d126",
       "symbols": [
         {
           "line": 4,
@@ -4881,42 +4896,52 @@
           "name": "selectedFolder"
         },
         {
-          "line": 30,
-          "kind": "func",
-          "name": "qrImage"
+          "line": 31,
+          "kind": "enum",
+          "name": "ApplicationIcon"
         },
         {
-          "line": 41,
-          "kind": "class",
-          "name": "Desktop"
+          "line": 34,
+          "kind": "func",
+          "name": "png"
         },
         {
           "line": 58,
           "kind": "func",
+          "name": "qrImage"
+        },
+        {
+          "line": 69,
+          "kind": "class",
+          "name": "Desktop"
+        },
+        {
+          "line": 86,
+          "kind": "func",
           "name": "hideUsage"
         },
         {
-          "line": 60,
+          "line": 88,
           "kind": "func",
           "name": "publishEnvironment"
         },
         {
-          "line": 83,
+          "line": 111,
           "kind": "func",
           "name": "start"
         },
         {
-          "line": 116,
+          "line": 144,
           "kind": "func",
           "name": "update"
         },
         {
-          "line": 128,
+          "line": 156,
           "kind": "func",
           "name": "appearance"
         },
         {
-          "line": 133,
+          "line": 161,
           "kind": "func",
           "name": "handle"
         }
@@ -5593,7 +5618,7 @@
     },
     {
       "path": "pubspec.yaml",
-      "sha256": "d07dec72d3c818df586a2c0b8d33d6ceeefdc4debeadfd6c54a047799cda3be4",
+      "sha256": "ec1820edb4447dfa5ebcdb39367f45dc4fbd82a92e7ef28b9aee758d9cc4bb73",
       "symbols": []
     },
     {
@@ -5815,7 +5840,7 @@
     },
     {
       "path": "test/settings_extra_test.dart",
-      "sha256": "66e70bf330cf56544aaf5efdfa8395d9f00f96a421578643e7ca07dd32aa027f",
+      "sha256": "b6d98960eb91389cb7c138a389742e2114a1856257d63df0b43c22f725a4e1b6",
       "symbols": [
         {
           "line": 9,
@@ -8251,13 +8276,13 @@
     },
     {
       "from": "native/Desktop.swift",
-      "line": 51,
+      "line": 79,
       "kind": "call",
       "to": "native/TrafficHistory.swift"
     },
     {
       "from": "native/Desktop.swift",
-      "line": 154,
+      "line": 182,
       "kind": "call",
       "to": "native/TrafficDrawer.swift"
     },

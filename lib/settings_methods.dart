@@ -353,11 +353,58 @@ class _AppPickerState extends State<_AppPicker> {
               separatorBuilder: (_, __) => const Divider(height: 1, indent: 14, endIndent: 14),
               itemBuilder: (_, i) {
                 final path = visible[i];
-                return _Option(height: 54, icon: path.endsWith('.app') ? Icons.apps : Icons.insert_drive_file_outlined,
+                return _Option(height: 54, appPath: path,
+                  icon: path.endsWith('.app') ? Icons.apps : Icons.insert_drive_file_outlined,
                   ltr: true, title: _name(path), hint: path, value: selected.contains(path),
                   onTap: enabled ? () => setState(() => _select([path], !selected.contains(path))) : null);
               })),
       ]),
+    );
+  }
+}
+
+class _ApplicationIcon extends StatelessWidget {
+  const _ApplicationIcon({required this.path, required this.fallback});
+
+  final String path;
+  final Widget fallback;
+  static const _size = 36.0;
+
+  // Share in-flight requests and PNG bytes across scrolling, searches and
+  // reopening the picker. Never persist local paths or icons to disk.
+  static final _cache = <(String, int), ({DateTime until, Future<Uint8List?> data})>{};
+
+  Future<Uint8List?> _load((String, int) key) {
+    final now = DateTime.now();
+    final hit = _cache.remove(key);
+    if (hit != null && hit.until.isAfter(now)) {
+      _cache[key] = hit;
+      return hit.data;
+    }
+    if (_cache.length >= 96) _cache.remove(_cache.keys.first);
+    final data = control.invokeMethod<Uint8List>('applicationIcon', {
+      'path': key.$1, 'pixels': key.$2,
+    });
+    _cache[key] = (until: now.add(const Duration(minutes: 5)), data: data);
+    return data;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pixels = (_size * MediaQuery.devicePixelRatioOf(context)).ceil().clamp(36, 144).toInt();
+    final key = (path, pixels);
+    // A row can be reused for a different app or moved to another display.
+    // Key the future by both inputs so it cannot show a previous app's image.
+    return FutureBuilder<Uint8List?>(
+      key: ValueKey(key), future: _load(key),
+      builder: (context, snapshot) {
+        final bytes = snapshot.data;
+        if (bytes == null || bytes.isEmpty) return fallback;
+        return Image.memory(bytes, width: _size, height: _size, scale: pixels / _size,
+          filterQuality: FilterQuality.high, excludeFromSemantics: true,
+          frameBuilder: (_, child, frame, __) => frame == null ? fallback : child,
+          errorBuilder: (_, __, ___) => fallback);
+      },
     );
   }
 }
