@@ -317,6 +317,9 @@ class _AppPickerState extends State<_AppPicker> {
                   icon: const Icon(Icons.add_circle, size: 22), label: const Text('افزودن برنامه'),
                   onPressed: loading ? null : () => _load('pickApps'))),
                 PopupMenuButton<String>(key: const ValueKey('split-more'), enabled: !loading, tooltip: 'گزینه‌های بیشتر',
+                  color: colors.surface, elevation: 0,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14),
+                    side: BorderSide(color: colors.outlineVariant)),
                   onSelected: _load, itemBuilder: (_) => [
                     for (final (method, label) in const [
                       ('pickFiles', 'افزودن فایل اجرایی'), ('pickFolder', 'افزودن پوشه'),
@@ -332,7 +335,7 @@ class _AppPickerState extends State<_AppPicker> {
               for (final (select, text) in const [(true, 'انتخاب همه'), (false, 'لغو انتخاب همه')])
                 TextButton(
                   style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6),
-                    textStyle: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
+                    textStyle: const TextStyle(fontFamily: 'Vazirmatn', fontSize: 11.5, fontWeight: FontWeight.bold)),
                   onPressed: loading || (select ? checked == visible.length : checked == 0)
                     ? null : () => setState(() => _select(visible, select)),
                   child: Text(text)),

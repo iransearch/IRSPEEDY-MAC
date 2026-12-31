@@ -139,6 +139,10 @@ void main() {
     await tapKey(tester, 'split-enable');
     expect(find.text('۱۲۹ مورد'), findsOneWidget);
     expect(find.text('Item0'), findsOneWidget);
+    for (final label in ['انتخاب همه', 'لغو انتخاب همه']) {
+      final text = tester.element(find.text(label));
+      expect(DefaultTextStyle.of(text).style.fontFamily, 'Vazirmatn');
+    }
     await tester.tap(find.text('انتخاب همه'));
     await tester.pumpAndSettle();
     expect(find.textContaining('حداکثر ۱۲۸'), findsOneWidget);

@@ -355,7 +355,7 @@ class _MaintenanceDialogState extends State<_MaintenanceDialog> {
       minLeadingWidth: 18, horizontalTitleGap: 10,
       leading: Icon(symbol, color: colors.primary, size: 20),
       title: Text(label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-      trailing: const Icon(Icons.chevron_left, size: 17),
+      trailing: const Icon(Icons.chevron_left, size: 17, textDirection: TextDirection.ltr),
       onTap: tap,
     );
   }

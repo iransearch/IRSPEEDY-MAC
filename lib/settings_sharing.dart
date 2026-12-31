@@ -143,8 +143,9 @@ class _SharingPageState extends State<_SharingPage> {
       child: Row(children: [
         for (final (direct, label) in const [(false, 'اشتراک با پراکسی'), (true, 'اشتراک مستقیم')])
           Expanded(child: Material(
-            borderRadius: BorderRadius.circular(9), color: direct == hotspot ? colors.surface : Colors.transparent,
-            elevation: direct == hotspot ? 1 : 0,
+            color: direct == hotspot ? colors.surface : Colors.transparent,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9),
+              side: direct == hotspot ? BorderSide(color: colors.outlineVariant) : BorderSide.none),
             child: InkWell(key: ValueKey(direct ? 'share-hotspot' : 'share-lan'),
               borderRadius: BorderRadius.circular(9), onTap: () => setState(() { hotspot = direct; notice = null; }),
               child: Center(child: Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700,
