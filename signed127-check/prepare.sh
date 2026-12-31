@@ -40,7 +40,13 @@ lookup="""    let file = URL(fileURLWithPath: %s)
     guard SecStaticCodeCreateWithPath(file as CFURL, [], &snapshot) == errSecSuccess, let binary = snapshot,
 """ % json.dumps(helper)
 daemon=Path('native/Daemon.swift').read_text()
-files=daemon[daemon.index('private func bundledCore('):daemon.index('// Release-only entry point')]
+files=daemon[:daemon.index("@main\n")]
 Path(work,'main.swift').write_text(peer[:a]+lookup+peer[b:]+'\n'+files+'\n'+Path('signed127-check/drive.swift').read_text())
 PY
-xcrun swiftc -swift-version 5 "$work/main.swift" -o "$work/check"
+xcrun clang -target x86_64-apple-macosx13.0 -O2 -fobjc-arc -DIRSPEEDY_DAEMON \
+    -c core/proxy.m -o "$work/preferences.o"
+xcrun clang -target x86_64-apple-macosx13.0 -O2 -fobjc-arc \
+    -c native/ProxyOwner.m -o "$work/owner.o"
+xcrun swiftc -O -swift-version 5 -target x86_64-apple-macosx13.0 \
+    -import-objc-header native/ProxyLease.h -framework Foundation -framework SystemConfiguration -framework Security \
+    "$work/preferences.o" "$work/owner.o" "$work/main.swift" -o "$work/check"

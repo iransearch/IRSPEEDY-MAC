@@ -27,7 +27,7 @@ def recv(s,n):
         if not read: raise EOFError
         b+=read
     return b
-def health(listener,tokens,sockets,events,stop):
+def health(listener,tokens,sockets,events,stop,nonce):
     # Only the two fixed HTTPS health hosts. Separate preconnected TLS sockets
     # keep the selector's parallel probes independent. Never log any payload.
     lock=threading.Lock()
@@ -36,10 +36,22 @@ def health(listener,tokens,sockets,events,stop):
             with s:
                 if addr[0]!=ipv4: return
                 s.settimeout(1.5)
-                if recv(s,17) not in [b'\x00'+token.bytes for token in tokens]: return
+                header=recv(s,17)
+                ids=[b'\x00'+token.bytes for token in tokens]
+                if header not in ids: return
+                events.add(ids.index(header))
                 events.add('authenticated')
                 recv(s,recv(s,1)[0])
-                if recv(s,4)!=b'\x01\x01\xbb\x02': return
+                destination=recv(s,4)
+                # Terminate an exact TEST-NET flow locally. No forwarding.
+                if destination==b'\x01\xb2\x6e\x01':
+                    if recv(s,4)!=socket.inet_aton('198.51.100.87'): return
+                    s.sendall(b'\x00\x00')
+                    if recv(s,len(nonce))!=nonce: return
+                    s.sendall(nonce[::-1])
+                    events.add('echo')
+                    return
+                if destination!=b'\x01\x01\xbb\x02': return
                 name=recv(s,recv(s,1)[0])
                 with lock:
                     if not sockets.get(name): return
@@ -85,12 +97,13 @@ def trial(mode,count):
         links=[f"vless://{token}@{ipv4}:{port}?security=none&type=tcp&encryption=none" for token in tokens]
         body=json.dumps(dict(links=links,policy=dict(apps=[],direct=[],vpn=[],shield=[],smart=False,gaming=False)))
         events=set()
+        nonce=os.urandom(32)
         stop=threading.Event()
-        th=threading.Thread(target=health,args=(listener,tokens,fixed,events,stop),daemon=True)
+        th=threading.Thread(target=health,args=(listener,tokens,fixed,events,stop,nonce),daemon=True)
         th.start()
         p=sp.Popen(['/usr/bin/sudo','-n','/usr/bin/env','-i','PATH=/usr/bin:/bin:/usr/sbin:/sbin','HOME=/var/empty','IRSPEEDY_PROBE=hosted-intel',str(driver),mode],
                    cwd='/',stdin=sp.PIPE,stdout=sp.PIPE,stderr=sp.DEVNULL,text=True)
-        full=False; tunnel=False
+        full=False; tunnel=False; echoed=False
         try:
             p.stdin.write(body+'\n'); p.stdin.close()
             until=time.monotonic()+14
@@ -102,6 +115,12 @@ def trial(mode,count):
                         v4=route('198.51.100.87')[0]
                         v6=route('-inet6','2001:db8::87')[0]
                         full=v4 in new and v4==v6
+                if full and not echoed and 'response' in events:
+                    try:
+                        with socket.create_connection(('198.51.100.87',45678),timeout=.65) as tx:
+                            tx.sendall(nonce)
+                            echoed=recv(tx,len(nonce))==nonce[::-1]
+                    except (OSError, EOFError): pass
                 time.sleep(.025)
             p.wait(timeout=3)
             result=p.stdout.read().strip()
@@ -110,18 +129,17 @@ def trial(mode,count):
             th.join(2)
             for group in fixed.values():
                 for s in group: s.close()
-        if not re.fullmatch(r'signed child write=(?:true|false) ready=(?:true|false) unexpected=(?:true|false) (?:exit|signal)=[0-9]+ poll_ms=-?[0-9]+ marker=(?:true|false) frame_ms=-?[0-9]+ ms=[0-9]+|staging=[a-zA-Z]+|trial failed during file or process operation',result):
+        if not re.fullmatch(r'ready_ms=[0-9]+ retained=\w+ stats=\w+ payload=\w+ stopped=\w+ cleaned=\w+|failure=[a-zA-Z]+|driver precondition failed',result):
             result='no driver status'
-        print(f'{mode}: {result} utun={tunnel} dual_routes={full} peer_auth={"authenticated" in events} tls_target={"health-host" in events} response={"response" in events} members={count}',flush=True)
+        members=sum(i in events for i in range(count))
+        print(f'{mode}: {result} utun={tunnel} dual_routes={full} peer_auth={members}/{count} tls_target={"health-host" in events} response={"response" in events} echo={echoed}',flush=True)
         for _ in range(60):
             if snapshots()==base and not devices()-before: break
             time.sleep(.1)
         else: raise SystemExit('network restoration not confirmed')
         print('Baseline routes, tunnel interfaces and system proxy restored',flush=True)
-        assert p.returncode==0
-        return full and 'ready=true' in result and 'exit=0' in result and 'health-host' in events
-controls=[trial(mode,1) for mode in ('unlink-buffered','keep-buffered','unlink-direct')]
-checks=[trial('keep-direct',n) for n in (1,2)]
-print('control success counts:',sum(controls),'of 3')
-print('retained streaming success counts:',sum(checks),'of 2')
-if not all(checks): raise SystemExit('retained streaming startup did not pass')
+        return (p.returncode==0 and full and members==count and echoed and 'echo' in events and
+                'response' in events and 'health-host' in events and result.startswith('ready_ms=') and 'false' not in result)
+checks=[trial('single' if n==1 else 'pool',n) for n in (1,2)]
+if not all(checks): raise SystemExit('service regression did not pass')
+print('Single and Pool VPN service tests passed')
