@@ -42,7 +42,13 @@ class SpeedyApp extends StatelessWidget {
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       themeMode: mode, theme: desktopTheme(Brightness.light), darkTheme: desktopTheme(Brightness.dark),
       builder: (_, child) => SettingsWindow(child: child!),
-      home: home,
+      // Navigator still lays out the covered dashboard on very short settings
+      // pages. Preserve its normal minimum until the window is restored.
+      home: LayoutBuilder(builder: (_, bounds) {
+        final height = bounds.maxHeight < 610 ? 610.0 : bounds.maxHeight;
+        return OverflowBox(alignment: Alignment.topCenter,
+          minHeight: height, maxHeight: height, child: home);
+      }),
     ),
     child: const Home(),
   );
