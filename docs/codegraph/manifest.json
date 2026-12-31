@@ -2603,7 +2603,7 @@
     },
     {
       "path": "lib/connected.dart",
-      "sha256": "1bf41486e1daa2abb539a351d88728db83eb4d0f365c9a679e5be96f26344658",
+      "sha256": "044001e8a00e33b60b58590c05515d67e561ab444db231236ee505106979d223",
       "symbols": [
         {
           "line": 11,
@@ -2636,52 +2636,52 @@
           "name": "_account"
         },
         {
-          "line": 171,
+          "line": 172,
           "kind": "function",
           "name": "_address"
         },
         {
-          "line": 185,
+          "line": 186,
           "kind": "function",
           "name": "_disconnect"
         },
         {
-          "line": 203,
+          "line": 204,
           "kind": "function",
           "name": "build"
         },
         {
-          "line": 242,
+          "line": 243,
           "kind": "class",
           "name": "_Orbit"
         },
         {
-          "line": 246,
+          "line": 247,
           "kind": "function",
           "name": "createState"
         },
         {
-          "line": 249,
+          "line": 250,
           "kind": "class",
           "name": "_OrbitState"
         },
         {
-          "line": 253,
+          "line": 254,
           "kind": "function",
           "name": "didChangeDependencies"
         },
         {
-          "line": 263,
+          "line": 264,
           "kind": "function",
           "name": "dispose"
         },
         {
-          "line": 268,
+          "line": 269,
           "kind": "function",
           "name": "_rocket"
         },
         {
-          "line": 293,
+          "line": 294,
           "kind": "function",
           "name": "build"
         }
@@ -5618,7 +5618,7 @@
     },
     {
       "path": "pubspec.yaml",
-      "sha256": "ec1820edb4447dfa5ebcdb39367f45dc4fbd82a92e7ef28b9aee758d9cc4bb73",
+      "sha256": "0f26794e7d3a54d78f8783232f5a8926cf9452971fd530a461b32cdf1f090595",
       "symbols": []
     },
     {
@@ -5676,7 +5676,7 @@
     },
     {
       "path": "test/connected_test.dart",
-      "sha256": "cf0aff2bf40c8a210f872d3e6909f7544e13f0c90a1449f39976d28942346cfe",
+      "sha256": "260dd4d562dea004d34b82b138c8954eee9db996bf1c818065a0f137c8c98107",
       "symbols": [
         {
           "line": 8,

@@ -149,7 +149,8 @@ class ConnectedView extends StatelessWidget {
         const SizedBox(width: 8),
         Expanded(child: Text(title, style: TextStyle(fontSize: 12,
           fontWeight: FontWeight.bold, color: colors.onSurfaceVariant))),
-        Flexible(child: Text(value, textDirection: color == null ? TextDirection.ltr : TextDirection.rtl,
+        Expanded(child: Text(value, textAlign: TextAlign.left,
+          textDirection: color == null ? TextDirection.ltr : TextDirection.rtl,
           maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(
             fontSize: 12.5, fontWeight: FontWeight.bold, color: color))),
       ]));
