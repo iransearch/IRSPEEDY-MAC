@@ -159,7 +159,10 @@ private final class Desktop: NSObject {
             drawer.toggle()
             result(nil)
         case "usageSnapshot":
-            drawer?.publish(call.arguments)
+            if var payload = call.arguments as? [String: Any] {
+                payload["since"] = history.since
+                drawer?.publish(payload)
+            }
             result(nil)
         case "appCounters", "saveCounters", "resetCounters":
             history.handle(call.method, value: call.arguments as? String, completion: result)

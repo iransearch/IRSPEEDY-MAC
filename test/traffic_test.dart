@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show MethodChannel, MethodCall;
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:irspeedy_mac/account.dart';
@@ -42,6 +43,56 @@ void main() {
     expect(find.text('حساب کاربری'), findsNothing);
     expect(find.byTooltip('حساب کاربری'), findsNothing);
     expect(find.byTooltip('خروج از حساب'), findsOneWidget);
+  });
+
+  testWidgets('drawer accepts latest counts after motion, reverses and handles Escape', (tester) async {
+    const channel = MethodChannel('com.irspeedy.client.mac/usage');
+    final events = <String>[];
+    messenger.setMockMethodCallHandler(channel, (call) async { events.add(call.method); return null; });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    tester.view.physicalSize = const Size(880, 1096);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(const TrafficWindow());
+    await tester.pumpAndSettle();
+    void send(String method, [Object? data]) {
+      unawaited(messenger.handlePlatformMessage(channel.name,
+          channel.codec.encodeMethodCall(MethodCall(method, data)), (_) {}));
+    }
+    void frame(String app) => send('update', {
+      'rows': '{"$app":[1,2]}', 'status': 'ثبت مصرف فعال است', 'theme': 'dark', 'since': 1800000000000,
+    });
+    frame('First');
+    send('show');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    frame('Middle');
+    frame('Last');
+    await tester.pump();
+    expect(find.text('First'), findsOneWidget);
+    expect(find.text('Middle'), findsNothing);
+    await tester.pumpAndSettle();
+    expect(find.text('Last'), findsOneWidget);
+    await tester.tap(find.byTooltip('ریست آمار مصرف'));
+    await tester.pumpAndSettle();
+    send('escape');
+    await tester.pumpAndSettle();
+    expect(find.text('ریست آمار'), findsNothing);
+    expect(events, ['ready']);
+    send('escape');
+    await tester.pump();
+    expect(events.last, 'close');
+    send('hide', false);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 55));
+    send('show');
+    await tester.pumpAndSettle();
+    expect(events, isNot(contains('hidden')));
+    send('hide', true);
+    await tester.pumpAndSettle();
+    expect(events.last, 'hidden');
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('sort numeric columns by bytes, keep sorting across updates and confirm reset inline', (tester) async {

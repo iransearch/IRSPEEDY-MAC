@@ -14,7 +14,7 @@ private func checkTrafficHistory() throws {
     let second = #"{"Mail":[9223372036851,1001]}"#
     prefs.set(first, forKey: "localUsage.v1")
     let migrated = try history.load()
-    precondition(migrated == first)
+    precondition(migrated == first && history.since == nil)
     try history.write(first, reset: false)
     precondition(prefs.object(forKey: "localUsage.v1") == nil)
     try history.write(second, reset: false)
@@ -26,6 +26,8 @@ private func checkTrafficHistory() throws {
     try history.write("{}", reset: true)
     let zero = try history.load()
     precondition(zero == "{}" && !FileManager.default.fileExists(atPath: backup.path))
+    let afterReset = TrafficHistory(directory: dir, defaults: prefs)
+    precondition(afterReset.since != nil && afterReset.since == history.since)
     for value in [#"{"a/b":[1,2]}"#, #"{"a.b":[1,-2]}"#, #"{"a":[1]}"#, #"{"a\u202eb":[1,2]}"#] {
         do { try history.write(value, reset: false); fatalError("invalid row saved") } catch {}
     }

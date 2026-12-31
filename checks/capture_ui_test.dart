@@ -81,8 +81,9 @@ void main() {
     // Exact APPS frame from the local macOS transfer test in workflow run 52996202591.
     const counters = r'{"Python":[87,9627],"curl":[106,895342],"perl":[63,944],"ruby":[150,181680]}';
     await send('update',{'rows':counters,'theme':'dark','status':link.usageStatus});
-    await send('show');
+    final showing = send('show');
     await tester.pumpAndSettle();
+    await showing;
     expect(find.text('curl'), findsOneWidget);
     await record('IRSPEEDY-App-Usage');
     await tester.tap(find.byTooltip('ریست آمار مصرف'));

@@ -298,11 +298,11 @@ class _AppPickerState extends State<_AppPicker> {
       },
       child: Padding(padding: const EdgeInsets.fromLTRB(18, 14, 18, 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            _Option(key: const ValueKey('split-enable'), soft: true, height: 53,
-              title: 'فعال‌سازی تقسیم تونل',
-              hint: enabled ? 'برنامه‌های انتخابی و ناشناس از تونل عبور می‌کنند' : 'غیرفعال',
-              hintColor: enabled ? const Color(0xff17a366) : null,
-              value: enabled, onTap: () => setState(() { enabled = !enabled; error = null; })),
+          _Option(key: const ValueKey('split-enable'), soft: true, height: 53,
+            title: 'فعال‌سازی تقسیم تونل',
+            hint: enabled ? 'برنامه‌های انتخابی و ناشناس از تونل عبور می‌کنند' : 'غیرفعال',
+            hintColor: enabled ? const Color(0xff17a366) : null,
+            value: enabled, onTap: () => setState(() { enabled = !enabled; error = null; })),
           const SizedBox(height: 10),
           Expanded(child: ExcludeFocus(excluding: !enabled, child:
             IgnorePointer(ignoring: !enabled, child:

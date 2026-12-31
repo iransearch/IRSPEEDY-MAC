@@ -10,6 +10,14 @@ import 'insights.dart';
 
 const _channel = MethodChannel('com.irspeedy.client.mac/usage');
 
+// The Windows drawer uses cubic ease-out on the remaining distance in
+// either direction. A second click can reverse it without a position jump.
+class _SlideEase extends Curve {
+  const _SlideEase();
+  @override
+  double transformInternal(double t) => 1 - (1 - t) * (1 - t) * (1 - t);
+}
+
 /// This engine receives only the local usage snapshot. It never creates a
 /// session, loads credentials, starts the core or opens a network connection.
 class TrafficWindow extends StatefulWidget {
@@ -20,9 +28,10 @@ class TrafficWindow extends StatefulWidget {
 
 class _TrafficWindowState extends State<TrafficWindow> with SingleTickerProviderStateMixin {
   final panel = GlobalKey<_TrafficPanelState>();
-  late final motion = AnimationController(vsync: this, duration: const Duration(milliseconds: 680),
-      reverseDuration: const Duration(milliseconds: 520));
-  static const curve = Cubic(.22, 1, .36, 1);
+  late final motion = AnimationController(vsync: this, duration: const Duration(milliseconds: 280),
+      reverseDuration: const Duration(milliseconds: 240));
+  MethodCall? pending;
+  int? since;
   ThemeMode theme = ThemeMode.system;
   Map<String, Bytes> rows = const {};
   String status = 'در انتظار آمار';
@@ -40,32 +49,44 @@ class _TrafficWindowState extends State<TrafficWindow> with SingleTickerProvider
     if (!mounted) return;
     switch (call.method) {
       case 'update':
+        if (motion.isAnimating) {
+          pending = call;
+          return;
+        }
         final data = call.arguments as Map;
+        final started = data['since'] as int?;
         final mode = ThemeMode.values.where((e) => e.name == data['theme']).firstOrNull ?? ThemeMode.system;
         final snapshot = data['rows'] as String;
-        if (previous == snapshot && status == data['status'] && theme == mode) return;
+        if (previous == snapshot && since == started && status == data['status'] && theme == mode) return;
         final usage = AppUsage();
         if (!usage.read(snapshot, restoring: true)) return;
         setState(() {
           rows = usage.totals;
+          since = started;
           previous = snapshot;
           status = data['status'] as String;
           theme = mode;
         });
       case 'show':
         shown = true;
-        motion.forward();
+        try {
+          await motion.animateTo(1, curve: const _SlideEase()).orCancel;
+        } on TickerCanceled { return; }
+        final latest = pending;
+        pending = null;
+        if (mounted && shown && latest != null) await _handle(latest);
       case 'escape':
         if (panel.currentState?.dismissConfirmation() == true) return;
         await _channel.invokeMethod<void>('close');
       case 'hide':
         shown = false;
+        pending = null;
         panel.currentState?.dismissConfirmation();
         if (call.arguments == true) {
           motion.value = 0;
         } else {
           try {
-            await motion.reverse().orCancel;
+            await motion.animateBack(0, curve: const _SlideEase()).orCancel;
           } on TickerCanceled { return; }
         }
         if (mounted && !shown) await _channel.invokeMethod<void>('hidden');
@@ -90,12 +111,14 @@ class _TrafficWindowState extends State<TrafficWindow> with SingleTickerProvider
       final height = (bounds.maxHeight * 440 / bounds.maxWidth).clamp(280.0, 900.0).toDouble();
       return ClipRect(child: SlideTransition(
         position: Tween(begin: const Offset(1, 0), end: Offset.zero)
-            .chain(CurveTween(curve: curve)).animate(motion),
-        child: FittedBox(child: SizedBox(width: 440, height: height,
+            .animate(motion),
+        child: AnimatedBuilder(animation: motion, builder: (_, child) =>
+          IgnorePointer(ignoring: !motion.isCompleted, child: child),
+          child: FittedBox(child: SizedBox(width: 440, height: height,
           child: Padding(padding: const EdgeInsets.all(8), child: TrafficPanel(
-            key: panel, totals: rows, status: status,
+            key: panel, totals: rows, status: status, since: since,
             onReset: () async => await _channel.invokeMethod<bool>('reset') == true,
-          )))),
+          ))))),
       ));
     }),
   );
@@ -128,7 +151,8 @@ String _name(String id) => switch (id) {
 };
 
 class TrafficPanel extends StatefulWidget {
-  const TrafficPanel({super.key, required this.totals, required this.status, required this.onReset});
+  const TrafficPanel({super.key, required this.totals, required this.status, required this.onReset, this.since});
+  final int? since;
   final Map<String, Bytes> totals;
   final String status;
   final Future<bool> Function() onReset;
@@ -188,10 +212,10 @@ class _TrafficPanelState extends State<TrafficPanel> {
     return ascending ? order : -order;
   }
 
-  Widget _button({required Widget child, required VoidCallback? tap, String? tooltip}) {
+  Widget _button({required Widget child, required VoidCallback? tap, String? tooltip, bool autofocus = false}) {
     final colors = Theme.of(context).colorScheme;
     final button = OutlinedButton(
-      onPressed: tap,
+      onPressed: tap, autofocus: autofocus,
       style: OutlinedButton.styleFrom(
         backgroundColor: colors.primaryContainer, foregroundColor: colors.primary,
         side: BorderSide(color: colors.primary.withValues(alpha: .28)),
@@ -277,7 +301,7 @@ class _TrafficPanelState extends State<TrafficPanel> {
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             _button(child: Text(resetting ? 'در حال ریست…' : 'ریست آمار'), tap: resetting ? null : _reset),
             const SizedBox(width: 10),
-            _button(child: const Text('انصراف'), tap: resetting ? null : dismissConfirmation),
+            _button(child: const Text('انصراف'), autofocus: true, tap: resetting ? null : dismissConfirmation),
           ]),
           if (failed) Padding(padding: const EdgeInsets.only(top: 12),
             child: Text('ریست انجام نشد. آمار قبلی حفظ شده است. دوباره تلاش کنید.',
@@ -288,6 +312,8 @@ class _TrafficPanelState extends State<TrafficPanel> {
 
   @override
   Widget build(BuildContext context) {
+    final started = widget.since == null ? null : DateTime.fromMillisecondsSinceEpoch(widget.since!);
+    final locale = MaterialLocalizations.of(context);
     final rows = widget.totals.entries.toList()..sort(_compare);
     int down = 0, up = 0;
     for (final row in rows) {
@@ -306,12 +332,16 @@ class _TrafficPanelState extends State<TrafficPanel> {
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('مصرف برنامه‌ها', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
               const SizedBox(height: 2),
-              Text('مصرف ثبت‌شده از آخرین ریست', style: muted),
+              Tooltip(
+                message: started == null ? '' : 'شروع ثبت  ${locale.formatShortDate(started)}  '
+                    '${locale.formatTimeOfDay(TimeOfDay.fromDateTime(started))}',
+                child: Text('مصرف ثبت‌شده از آخرین ریست', style: muted)),
             ])),
             _button(tooltip: 'ریست آمار مصرف', child: const Icon(Icons.refresh_rounded, size: 17),
                 tap: rows.isEmpty ? null : () => setState(() { confirming = true; failed = false; })),
           ])),
-          _summary((up: up, down: down)),
+          Tooltip(message: 'مجموع مصرف برنامه‌هایی که از IRSPEEDY عبور کرده‌اند',
+            child: _summary((up: up, down: down))),
           Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12),
             child: Column(children: [
               _row(),
@@ -331,8 +361,8 @@ class _TrafficPanelState extends State<TrafficPanel> {
             child: Row(children: [
               Text('${faDigits(rows.length)} برنامه', style: muted),
               const SizedBox(width: 10),
-              Expanded(child: Text(widget.status, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: muted.copyWith(fontSize: 10), textAlign: TextAlign.end)),
+              Expanded(child: Tooltip(message: widget.status, child: Text(widget.status, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: muted.copyWith(fontSize: 10), textAlign: TextAlign.end))),
               const SizedBox(width: 5),
               Container(width: 5, height: 5, decoration: BoxDecoration(shape: BoxShape.circle,
                 color: widget.status == 'ثبت مصرف فعال است' ? const Color(0xff17a366) : colors.outline)),

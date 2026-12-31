@@ -84,8 +84,8 @@ private final class TrafficDrawer: NSObject {
         if rect.minX - work.minX < width {
             owner.setFrameOrigin(NSPoint(x: work.minX + width, y: rect.minY))
         }
-        let middle = owner.frame.midY - 28
-        let y = max(work.minY, min(work.maxY - height, floor(middle - height / 2)))
+        let top = owner.frame.maxY - 56 - 12 * scale
+        let y = max(work.minY, min(work.maxY - height, floor(top - height)))
         panel.setFrame(NSRect(x: owner.frame.minX - width, y: y, width: width, height: height), display: true)
     }
 

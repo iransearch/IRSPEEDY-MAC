@@ -12,9 +12,9 @@ jobs:
       github.actor == 'iransearch' &&
       github.actor_id == '123422113' &&
       github.triggering_actor == 'iransearch' &&
-      github.event.before == '0b5fed36aa5580d936836ebcba59e4440c8d3f3b' &&
+      github.event.before == '6f05481f67b3c93d1ee39d25aae542a02a234915' &&
       github.run_attempt == '1'
-    runs-on: macos-15-intel
+    runs-on: macos-15
     timeout-minutes: 18
     env:
       FLUTTER_SUPPRESS_ANALYTICS: 'true'
@@ -59,7 +59,10 @@ jobs:
             echo
           done > "$RUNNER_TEMP/CheckedWindow.swift"
           echo 'func RegisterGeneratedPlugins(registry: FlutterPluginRegistry) {}' >> "$RUNNER_TEMP/CheckedWindow.swift"
-          xcrun swiftc -swift-version 5 -typecheck -target x86_64-apple-macos13.0 -F "$(dirname "$framework")" "$RUNNER_TEMP/CheckedWindow.swift"
+          for arch in arm64 x86_64; do
+            xcrun swiftc -swift-version 5 -typecheck -target "$arch-apple-macos13.0" -F "$(dirname "$framework")" "$RUNNER_TEMP/CheckedWindow.swift"
+            echo "Checked controls on $arch"
+          done
       - name: Flutter checks
         if: always()
         run: |

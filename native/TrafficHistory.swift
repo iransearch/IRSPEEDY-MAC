@@ -10,6 +10,13 @@ private final class TrafficHistory {
     private var backup: URL { directory.appendingPathComponent("usage-v1.backup") }
     private var blocked = false
     private let legacy = "localUsage.v1"
+    private let periodKey = "usage.v1.started"
+    // This is display metadata only. An imported nonempty history has
+    // no known start date, so don't invent one before its first reset.
+    var since: Int64? {
+        guard let date = defaults.object(forKey: periodKey) as? Date else { return nil }
+        return Int64(date.timeIntervalSince1970 * 1000)
+    }
 
     init(directory: URL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
          .appendingPathComponent("com.irspeedy.client.mac"), defaults: UserDefaults = .standard) {
@@ -48,6 +55,7 @@ private final class TrafficHistory {
             blocked = true
             throw CocoaError(.fileReadCorruptFile)
         }
+        if old == nil || old == "{}" { defaults.set(Date(), forKey: periodKey) }
         return old
     }
 
@@ -68,6 +76,7 @@ private final class TrafficHistory {
             try last.write(to: backup, options: .atomic)
         }
         try data.write(to: primary, options: .atomic)
+        if reset { defaults.set(Date(), forKey: periodKey) }
         defaults.removeObject(forKey: legacy)
     }
 
