@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
@@ -140,7 +139,7 @@ void main() {
     await tap(find.text('ظاهر برنامه'));
     expect(find.text('هماهنگ با مک'), findsOneWidget);
     await record('IRSPEEDY-15-Appearance');
-    await tester.tapAt(const Offset(20,380));
+    await tester.tapAt(const Offset(210,30));
     await settle();
     await click('settings-share');
     for (final hot in [true, false]) {
@@ -150,8 +149,23 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 300));
       });
       await settle();
-      if (find.textContaining(RegExp(r'\b\d{1,3}(\.\d{1,3}){3}\b')).evaluate().isEmpty) {
-        await record(hot ? 'IRSPEEDY-16-HotspotOptions' : 'IRSPEEDY-17-ProxyOptions');
+      final name = hot ? 'IRSPEEDY-16-HotspotOptions' : 'IRSPEEDY-17-ProxyOptions';
+      final addresses = find.textContaining(RegExp(r'\b\d{1,3}(\.\d{1,3}){3}\b'));
+      if (addresses.evaluate().isEmpty) {
+        await record(name);
+      } else {
+        // Limit capture to the controls above private network details.
+        final firstNetwork = find.ancestor(of: addresses.first, matching: find.byType(ListTile));
+        final bottom = tester.getTopLeft(firstNetwork).dy.floorToDouble();
+        expect(bottom, greaterThan(250));
+        final boundary = root.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+        await tester.runAsync(() async {
+          final layer = boundary.debugLayer! as OffsetLayer;
+          final image = await layer.toImage(Rect.fromLTWH(0,0,420,bottom), pixelRatio: 2);
+          final data = (await image.toByteData(format: ui.ImageByteFormat.png))!;
+          await File('captures/$name.png').writeAsBytes(data.buffer.asUint8List());
+          image.dispose();
+        });
       }
       await click('share-enable');
     }
