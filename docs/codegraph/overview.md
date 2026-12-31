@@ -166,17 +166,17 @@ flowchart TD
 | [ci/bootstrap.sh#11](../../ci/bootstrap.sh#L11) | build | [native/Peer.swift](../../native/Peer.swift) |
 | [ci/bootstrap.sh#11](../../ci/bootstrap.sh#L11) | build | [native/TunnelService.swift](../../native/TunnelService.swift) |
 | [ci/bootstrap.sh#13](../../ci/bootstrap.sh#L13) | build | [native/Peer.swift](../../native/Peer.swift) |
-| [ci/bootstrap.sh#14](../../ci/bootstrap.sh#L14) | build | [native/Daemon.swift](../../native/Daemon.swift) |
-| [ci/bootstrap.sh#15](../../ci/bootstrap.sh#L15) | build | [ci/test_proxy_daemon.swift](../../ci/test_proxy_daemon.swift) |
-| [ci/bootstrap.sh#18](../../ci/bootstrap.sh#L18) | build | [native/ProxyOwner.m](../../native/ProxyOwner.m) |
-| [ci/bootstrap.sh#40](../../ci/bootstrap.sh#L40) | build | [native/AppDelegate.swift](../../native/AppDelegate.swift) |
-| [ci/bootstrap.sh#40](../../ci/bootstrap.sh#L40) | build | [native/MainFlutterWindow.swift](../../native/MainFlutterWindow.swift) |
-| [ci/bootstrap.sh#42](../../ci/bootstrap.sh#L42) | build | [native/Peer.swift](../../native/Peer.swift) |
-| [ci/bootstrap.sh#44](../../ci/bootstrap.sh#L44) | build | [native/Maintenance.swift](../../native/Maintenance.swift) |
-| [ci/bootstrap.sh#45](../../ci/bootstrap.sh#L45) | build | [native/Desktop.swift](../../native/Desktop.swift) |
-| [ci/bootstrap.sh#45](../../ci/bootstrap.sh#L45) | build | [native/TunnelService.swift](../../native/TunnelService.swift) |
-| [ci/bootstrap.sh#45](../../ci/bootstrap.sh#L45) | build | [native/UpdateKit.swift](../../native/UpdateKit.swift) |
-| [ci/bootstrap.sh#49](../../ci/bootstrap.sh#L49) | build | [ci/icon.swift](../../ci/icon.swift) |
+| [ci/bootstrap.sh#15](../../ci/bootstrap.sh#L15) | build | [native/Daemon.swift](../../native/Daemon.swift) |
+| [ci/bootstrap.sh#16](../../ci/bootstrap.sh#L16) | build | [ci/test_proxy_daemon.swift](../../ci/test_proxy_daemon.swift) |
+| [ci/bootstrap.sh#19](../../ci/bootstrap.sh#L19) | build | [native/ProxyOwner.m](../../native/ProxyOwner.m) |
+| [ci/bootstrap.sh#41](../../ci/bootstrap.sh#L41) | build | [native/AppDelegate.swift](../../native/AppDelegate.swift) |
+| [ci/bootstrap.sh#41](../../ci/bootstrap.sh#L41) | build | [native/MainFlutterWindow.swift](../../native/MainFlutterWindow.swift) |
+| [ci/bootstrap.sh#43](../../ci/bootstrap.sh#L43) | build | [native/Peer.swift](../../native/Peer.swift) |
+| [ci/bootstrap.sh#45](../../ci/bootstrap.sh#L45) | build | [native/Maintenance.swift](../../native/Maintenance.swift) |
+| [ci/bootstrap.sh#46](../../ci/bootstrap.sh#L46) | build | [native/Desktop.swift](../../native/Desktop.swift) |
+| [ci/bootstrap.sh#46](../../ci/bootstrap.sh#L46) | build | [native/TunnelService.swift](../../native/TunnelService.swift) |
+| [ci/bootstrap.sh#46](../../ci/bootstrap.sh#L46) | build | [native/UpdateKit.swift](../../native/UpdateKit.swift) |
+| [ci/bootstrap.sh#50](../../ci/bootstrap.sh#L50) | build | [ci/icon.swift](../../ci/icon.swift) |
 | [ci/build.sh#7](../../ci/build.sh#L7) | build | [ci/version.py](../../ci/version.py) |
 | [ci/build.sh#43](../../ci/build.sh#L43) | build | [lib/main.dart](../../lib/main.dart) |
 | [ci/build.sh#43](../../ci/build.sh#L43) | build | [pubspec.yaml](../../pubspec.yaml) |
@@ -192,11 +192,12 @@ flowchart TD
 | [ci/release.sh#94](../../ci/release.sh#L94) | executable | [core/main.go](../../core/main.go) |
 | [ci/release.sh#95](../../ci/release.sh#L95) | executable | [core/proxy.m](../../core/proxy.m) |
 | [ci/release.sh#135](../../ci/release.sh#L135) | build | [ci/inspect.sh](../../ci/inspect.sh) |
-| [ci/test_proxy_daemon.swift#153](../../ci/test_proxy_daemon.swift#L153) | peer | [native/Peer.swift](../../native/Peer.swift) |
-| [ci/test_proxy_daemon.swift#154](../../ci/test_proxy_daemon.swift#L154) | executable | [core/main.go](../../core/main.go) |
-| [ci/test_proxy_daemon.swift#159](../../ci/test_proxy_daemon.swift#L159) | executable | [core/main.go](../../core/main.go) |
-| [ci/test_proxy_daemon.swift#160](../../ci/test_proxy_daemon.swift#L160) | peer | [native/Peer.swift](../../native/Peer.swift) |
-| [ci/test_proxy_daemon.swift#162](../../ci/test_proxy_daemon.swift#L162) | peer | [native/Peer.swift](../../native/Peer.swift) |
+| [ci/test_proxy_daemon.swift#154](../../ci/test_proxy_daemon.swift#L154) | peer | [native/Peer.swift](../../native/Peer.swift) |
+| [ci/test_proxy_daemon.swift#155](../../ci/test_proxy_daemon.swift#L155) | executable | [core/main.go](../../core/main.go) |
+| [ci/test_proxy_daemon.swift#160](../../ci/test_proxy_daemon.swift#L160) | executable | [core/main.go](../../core/main.go) |
+| [ci/test_proxy_daemon.swift#161](../../ci/test_proxy_daemon.swift#L161) | peer | [native/Peer.swift](../../native/Peer.swift) |
+| [ci/test_proxy_daemon.swift#163](../../ci/test_proxy_daemon.swift#L163) | peer | [native/Peer.swift](../../native/Peer.swift) |
+| [ci/test_proxy_daemon.swift#197](../../ci/test_proxy_daemon.swift#L197) | executable | [core/main.go](../../core/main.go) |
 | [ci/test_release.py#9](../../ci/test_release.py#L9) | import | [ci/version.py](../../ci/version.py) |
 | [ci/test_tunnel_service.swift#13](../../ci/test_tunnel_service.swift#L13) | call | [native/TunnelService.swift](../../native/TunnelService.swift) |
 | [ci/test_tunnel_service.swift#14](../../ci/test_tunnel_service.swift#L14) | call | [native/TunnelService.swift](../../native/TunnelService.swift) |
@@ -416,14 +417,14 @@ flowchart TD
 | [native/Daemon.swift#176](../../native/Daemon.swift#L176) | executable | [core/main.go](../../core/main.go) |
 | [native/Daemon.swift#181](../../native/Daemon.swift#L181) | peer | [native/Peer.swift](../../native/Peer.swift) |
 | [native/Daemon.swift#217](../../native/Daemon.swift#L217) | peer | [native/Peer.swift](../../native/Peer.swift) |
-| [native/Daemon.swift#308](../../native/Daemon.swift#L308) | call | [core/proxy.m](../../core/proxy.m) |
-| [native/Daemon.swift#325](../../native/Daemon.swift#L325) | call | [core/proxy.m](../../core/proxy.m) |
-| [native/Daemon.swift#341](../../native/Daemon.swift#L341) | call | [core/proxy.m](../../core/proxy.m) |
-| [native/Daemon.swift#364](../../native/Daemon.swift#L364) | call | [core/proxy.m](../../core/proxy.m) |
-| [native/Daemon.swift#566](../../native/Daemon.swift#L566) | peer | [native/Peer.swift](../../native/Peer.swift) |
-| [native/Daemon.swift#582](../../native/Daemon.swift#L582) | peer | [native/Peer.swift](../../native/Peer.swift) |
-| [native/Daemon.swift#592](../../native/Daemon.swift#L592) | peer | [native/Peer.swift](../../native/Peer.swift) |
-| [native/Daemon.swift#608](../../native/Daemon.swift#L608) | peer | [native/Peer.swift](../../native/Peer.swift) |
+| [native/Daemon.swift#309](../../native/Daemon.swift#L309) | call | [core/proxy.m](../../core/proxy.m) |
+| [native/Daemon.swift#326](../../native/Daemon.swift#L326) | call | [core/proxy.m](../../core/proxy.m) |
+| [native/Daemon.swift#342](../../native/Daemon.swift#L342) | call | [core/proxy.m](../../core/proxy.m) |
+| [native/Daemon.swift#365](../../native/Daemon.swift#L365) | call | [core/proxy.m](../../core/proxy.m) |
+| [native/Daemon.swift#588](../../native/Daemon.swift#L588) | peer | [native/Peer.swift](../../native/Peer.swift) |
+| [native/Daemon.swift#604](../../native/Daemon.swift#L604) | peer | [native/Peer.swift](../../native/Peer.swift) |
+| [native/Daemon.swift#614](../../native/Daemon.swift#L614) | peer | [native/Peer.swift](../../native/Peer.swift) |
+| [native/Daemon.swift#630](../../native/Daemon.swift#L630) | peer | [native/Peer.swift](../../native/Peer.swift) |
 | [native/MainFlutterWindow.swift#37](../../native/MainFlutterWindow.swift#L37) | peer | [native/Peer.swift](../../native/Peer.swift) |
 | [native/MainFlutterWindow.swift#37](../../native/MainFlutterWindow.swift#L37) | service | [native/com.irspeedy.client.mac.tunnel.plist](../../native/com.irspeedy.client.mac.tunnel.plist) |
 | [native/MainFlutterWindow.swift#38](../../native/MainFlutterWindow.swift#L38) | call | [native/TunnelService.swift](../../native/TunnelService.swift) |
@@ -558,7 +559,7 @@ flowchart TD
 | [ci/inspect.sh](../../ci/inspect.sh) | 3 |
 | [ci/release.sh](../../ci/release.sh) | 3 |
 | [ci/test_install.py](../../ci/test_install.py) | 3 |
-| [ci/test_proxy_daemon.swift](../../ci/test_proxy_daemon.swift) | 13 |
+| [ci/test_proxy_daemon.swift](../../ci/test_proxy_daemon.swift) | 17 |
 | [ci/test_release.py](../../ci/test_release.py) | 8 |
 | [ci/test_tunnel_service.swift](../../ci/test_tunnel_service.swift) | 3 |
 | [ci/verify_install.sh](../../ci/verify_install.sh) | 1 |

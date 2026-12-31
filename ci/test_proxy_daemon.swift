@@ -1,5 +1,6 @@
 // Appended to Peer.swift and the daemon lifecycle, without its real console
-// lookup or entry point. No Mach listener, child or network writes are used.
+// lookup, core lookup or entry point. Only a local pipe fixture is launched.
+// No Mach listener, privileged operations or network writes are used.
 private final class FakePreferences {
     var console = true
     var journal = true
@@ -181,3 +182,71 @@ private func testCoreFiles() throws {
     }
 }
 try testCoreFiles()
+
+// Only the test translation unit substitutes the private copy. Exercise the
+// actual start, stdout, exit and stop paths without a signed bundle or TUN.
+private enum Fixture { case missing, earlyExit, running }
+private var fixture = Fixture.missing
+private var lastCopy: URL?
+
+private func privateCore() throws -> URL {
+    dispatchPrecondition(condition: .onQueue(queue))
+    let fs = FileManager.default
+    let base = fs.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    try fs.createDirectory(at: base, withIntermediateDirectories: false)
+    let path = base.appendingPathComponent("ThroneCore")
+    lastCopy = path
+    if fixture == .missing { return path }
+    let script = """
+    #!/bin/sh
+    read -r request || exit 1
+    \(fixture == .earlyExit ? "exit 21" : "")
+    printf 'REA'
+    /bin/sleep 0.1
+    printf 'DY 0 42\\nSTATS 7 11 0 0\\nAPPS []\\n'
+    while read -r command; do :; done
+    """
+    try Data(script.utf8).write(to: path)
+    try fs.setAttributes([.posixPermissions: 0o700], ofItemAtPath: path.path)
+    return path
+}
+
+private func testTunnelLifecycle() {
+    signal(SIGPIPE, SIG_IGN)
+    let client = Tunnel(uid: 501, clientPID: 78)
+    let request = Data(#"{"links":["fixture"],"policy":{}}"#.utf8)
+    let fs = FileManager.default
+    func snapshot() -> String {
+        let reply = Reply()
+        var value = ""
+        client.traffic { value = $0; reply.finish(true) }
+        reply.expect(true)
+        return value
+    }
+    for mode in [Fixture.missing, .earlyExit, .running, .running] {
+        queue.sync { fixture = mode; lastCopy = nil }
+        let started = Reply()
+        client.start(request, reply: started.finish)
+        started.expect(mode == .running)
+        let path = queue.sync { lastCopy! }
+        if mode == .running {
+            precondition(fs.isExecutableFile(atPath: path.path))
+            // Both frames must arrive before EOF, even with an open, idle pipe.
+            let expected = "STATS 7 11 0 0\nAPPS []"
+            var received = false
+            for _ in 0..<100 {
+                if snapshot() == expected { received = true; break }
+                usleep(10000)
+            }
+            precondition(received)
+            disconnect(client).expect(true)
+            precondition(snapshot().isEmpty)
+        } else {
+            let failure: TunnelStartFailure = mode == .missing ? .coreLaunch : .health
+            precondition(snapshot() == failure.marker)
+        }
+        queue.sync { precondition(owner == nil) }
+        precondition(!fs.fileExists(atPath: path.deletingLastPathComponent().path))
+    }
+}
+testTunnelLifecycle()

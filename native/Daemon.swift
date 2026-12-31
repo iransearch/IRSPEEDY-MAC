@@ -218,6 +218,7 @@ private final class Tunnel: NSObject, TunnelPeer {
     private let uid: uid_t
     private let clientPID: pid_t
     private var child: Process?
+    private var coreDirectory: URL?
     private var input: Pipe?
     private var ready = false
     private var closed = false
@@ -422,7 +423,13 @@ private final class Tunnel: NSObject, TunnelPeer {
                 self.startFailure = (error as? TunnelStartFailure) ?? .coreStaging
                 return reply(false)
             }
-            defer { try? FileManager.default.removeItem(at: path.deletingLastPathComponent()) }
+            // The running core needs its executable path even after exec.
+            // Before launch we own the directory, afterwards didExit owns it.
+            let directory = path.deletingLastPathComponent()
+            var launched = false
+            defer {
+                if !launched { try? FileManager.default.removeItem(at: directory) }
+            }
             guard consoleUser(self.uid) else { return reply(false) }
             let proc = Process(), stdin = Pipe(), stdout = Pipe()
             proc.executableURL = path
@@ -440,6 +447,8 @@ private final class Tunnel: NSObject, TunnelPeer {
             }
             owner = self
             self.child = proc
+            self.coreDirectory = directory
+            launched = true
             self.input = stdin
             self.stats = "STATS 0 0 0 0"
             self.updates.removeAll()
@@ -451,8 +460,17 @@ private final class Tunnel: NSObject, TunnelPeer {
                     try stdin.fileHandleForWriting.write(contentsOf: data)
                     var buffer = Data()
                     let stream = stdout.fileHandleForReading
-                    while let chunk = try stream.read(upToCount: 4096), !chunk.isEmpty {
-                        buffer.append(chunk)
+                    defer { try? stream.close() }
+                    // A long-lived pipe must deliver short frames immediately.
+                    // Foundation can wait for a full read or EOF on macOS.
+                    var chunk = [UInt8](repeating: 0, count: 4096)
+                    while true {
+                        let count = chunk.withUnsafeMutableBytes { raw in
+                            Darwin.read(stream.fileDescriptor, raw.baseAddress!, raw.count)
+                        }
+                        if count < 0 && errno == EINTR { continue }
+                        guard count > 0 else { break }
+                        buffer.append(contentsOf: chunk.prefix(count))
                         while let end = buffer.firstIndex(of: 10) {
                             let line = String(decoding: buffer[..<end], as: UTF8.self)
                             buffer.removeSubrange(...end)
@@ -500,6 +518,10 @@ private final class Tunnel: NSObject, TunnelPeer {
 
     private func didExit(_ task: Process) {
         guard child === task else { return }
+        if let directory = coreDirectory {
+            try? FileManager.default.removeItem(at: directory)
+            coreDirectory = nil
+        }
         if pending != nil {
             startFailure = .exited(task.terminationStatus, normally: task.terminationReason == .exit)
         }

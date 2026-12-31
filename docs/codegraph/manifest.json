@@ -8,7 +8,7 @@
     },
     {
       "path": "ci/bootstrap.sh",
-      "sha256": "6897d00f579eb64f1b052de25adf478e1ddd63e3c77c33d778515c312a911350",
+      "sha256": "774c74bc933f9c6c33d82742719f05cfc976df1e6e7719d9d0d2001487683268",
       "symbols": []
     },
     {
@@ -127,72 +127,92 @@
     },
     {
       "path": "ci/test_proxy_daemon.swift",
-      "sha256": "dac0d2a99bdc032ee756e32568520c4cc23b716dd57d383f274e0eab0cee7612",
+      "sha256": "481fc3ec1e01d15dc3755e805ee98fbd1216618a0e88b4b3729528c81d052d03",
       "symbols": [
         {
-          "line": 3,
+          "line": 4,
           "kind": "class",
           "name": "FakePreferences"
         },
         {
-          "line": 15,
+          "line": 16,
           "kind": "func",
           "name": "consoleUser"
         },
         {
-          "line": 17,
+          "line": 18,
           "kind": "func",
           "name": "IRSProxyAcquire"
         },
         {
-          "line": 25,
+          "line": 26,
           "kind": "func",
           "name": "IRSProxyActive"
         },
         {
-          "line": 32,
+          "line": 33,
           "kind": "func",
           "name": "IRSProxyRestore"
         },
         {
-          "line": 42,
+          "line": 43,
           "kind": "class",
           "name": "Reply"
         },
         {
-          "line": 45,
+          "line": 46,
           "kind": "func",
           "name": "finish"
         },
         {
-          "line": 50,
+          "line": 51,
           "kind": "func",
           "name": "expect"
         },
         {
-          "line": 56,
+          "line": 57,
           "kind": "func",
           "name": "sendCommand"
         },
         {
-          "line": 62,
+          "line": 63,
           "kind": "func",
           "name": "disconnect"
         },
         {
-          "line": 68,
+          "line": 69,
           "kind": "func",
           "name": "testNetworkLease"
         },
         {
-          "line": 140,
+          "line": 141,
           "kind": "func",
           "name": "expectCoreFailure"
         },
         {
-          "line": 147,
+          "line": 148,
           "kind": "func",
           "name": "testCoreFiles"
+        },
+        {
+          "line": 188,
+          "kind": "enum",
+          "name": "Fixture"
+        },
+        {
+          "line": 192,
+          "kind": "func",
+          "name": "privateCore"
+        },
+        {
+          "line": 214,
+          "kind": "func",
+          "name": "testTunnelLifecycle"
+        },
+        {
+          "line": 219,
+          "kind": "func",
+          "name": "snapshot"
         }
       ]
     },
@@ -3751,7 +3771,7 @@
     },
     {
       "path": "native/Daemon.swift",
-      "sha256": "b0a8be5846cf43273ad21d617516b7e666fca3baa8d0cf2640d69e44e9eb79cf",
+      "sha256": "3546e7258ebc3e4fead43a58a594f81448b2449d90f093090363ed1f6b1aaa9b",
       "symbols": [
         {
           "line": 14,
@@ -3834,122 +3854,122 @@
           "name": "Tunnel"
         },
         {
-          "line": 243,
+          "line": 244,
           "kind": "func",
           "name": "restoreZone"
         },
         {
-          "line": 257,
+          "line": 258,
           "kind": "func",
           "name": "monitorClock"
         },
         {
-          "line": 278,
+          "line": 279,
           "kind": "func",
           "name": "timeZone"
         },
         {
-          "line": 311,
+          "line": 312,
           "kind": "func",
           "name": "proxyCommand"
         },
         {
-          "line": 338,
+          "line": 339,
           "kind": "func",
           "name": "verifyProxy"
         },
         {
-          "line": 355,
+          "line": 356,
           "kind": "func",
           "name": "monitorProxy"
         },
         {
-          "line": 363,
+          "line": 364,
           "kind": "func",
           "name": "restoreProxy"
         },
         {
-          "line": 383,
+          "line": 384,
           "kind": "func",
           "name": "command"
         },
         {
-          "line": 398,
+          "line": 399,
           "kind": "func",
           "name": "traffic"
         },
         {
-          "line": 413,
+          "line": 414,
           "kind": "func",
           "name": "start"
         },
         {
-          "line": 494,
+          "line": 512,
           "kind": "func",
           "name": "checkConsole"
         },
         {
-          "line": 501,
+          "line": 519,
           "kind": "func",
           "name": "didExit"
         },
         {
-          "line": 518,
+          "line": 540,
           "kind": "func",
           "name": "shutdown"
         },
         {
-          "line": 553,
+          "line": 575,
           "kind": "func",
           "name": "stop"
         },
         {
-          "line": 556,
+          "line": 578,
           "kind": "func",
           "name": "invalidate"
         },
         {
-          "line": 563,
+          "line": 585,
           "kind": "class",
           "name": "Daemon"
         },
         {
-          "line": 566,
+          "line": 588,
           "kind": "class",
           "name": "ReadOnlyPeer"
         },
         {
-          "line": 569,
+          "line": 591,
           "kind": "func",
           "name": "start"
         },
         {
-          "line": 570,
+          "line": 592,
           "kind": "func",
           "name": "stop"
         },
         {
-          "line": 571,
+          "line": 593,
           "kind": "func",
           "name": "timeZone"
         },
         {
-          "line": 572,
+          "line": 594,
           "kind": "func",
           "name": "traffic"
         },
         {
-          "line": 573,
+          "line": 595,
           "kind": "func",
           "name": "command"
         },
         {
-          "line": 579,
+          "line": 601,
           "kind": "func",
           "name": "listener"
         },
         {
-          "line": 591,
+          "line": 613,
           "kind": "func",
           "name": "main"
         }
@@ -4585,7 +4605,7 @@
     },
     {
       "path": "pubspec.yaml",
-      "sha256": "8d733a663c9e2105fce5d782397da0b7ba23b22b2d9eed76c9198b6f74efb0a7",
+      "sha256": "9f78a8554f211589afc2e81b0b00eeaa39ba95ce3410ffcf62c08fc64152e4e6",
       "symbols": []
     },
     {
@@ -5261,67 +5281,67 @@
     },
     {
       "from": "ci/bootstrap.sh",
-      "line": 14,
+      "line": 15,
       "kind": "build",
       "to": "native/Daemon.swift"
     },
     {
       "from": "ci/bootstrap.sh",
-      "line": 15,
+      "line": 16,
       "kind": "build",
       "to": "ci/test_proxy_daemon.swift"
     },
     {
       "from": "ci/bootstrap.sh",
-      "line": 18,
+      "line": 19,
       "kind": "build",
       "to": "native/ProxyOwner.m"
     },
     {
       "from": "ci/bootstrap.sh",
-      "line": 40,
+      "line": 41,
       "kind": "build",
       "to": "native/AppDelegate.swift"
     },
     {
       "from": "ci/bootstrap.sh",
-      "line": 40,
+      "line": 41,
       "kind": "build",
       "to": "native/MainFlutterWindow.swift"
     },
     {
       "from": "ci/bootstrap.sh",
-      "line": 42,
+      "line": 43,
       "kind": "build",
       "to": "native/Peer.swift"
     },
     {
       "from": "ci/bootstrap.sh",
-      "line": 44,
+      "line": 45,
       "kind": "build",
       "to": "native/Maintenance.swift"
     },
     {
       "from": "ci/bootstrap.sh",
-      "line": 45,
+      "line": 46,
       "kind": "build",
       "to": "native/Desktop.swift"
     },
     {
       "from": "ci/bootstrap.sh",
-      "line": 45,
+      "line": 46,
       "kind": "build",
       "to": "native/TunnelService.swift"
     },
     {
       "from": "ci/bootstrap.sh",
-      "line": 45,
+      "line": 46,
       "kind": "build",
       "to": "native/UpdateKit.swift"
     },
     {
       "from": "ci/bootstrap.sh",
-      "line": 49,
+      "line": 50,
       "kind": "build",
       "to": "ci/icon.swift"
     },
@@ -5417,33 +5437,39 @@
     },
     {
       "from": "ci/test_proxy_daemon.swift",
-      "line": 153,
+      "line": 154,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
     {
       "from": "ci/test_proxy_daemon.swift",
-      "line": 154,
-      "kind": "executable",
-      "to": "core/main.go"
-    },
-    {
-      "from": "ci/test_proxy_daemon.swift",
-      "line": 159,
+      "line": 155,
       "kind": "executable",
       "to": "core/main.go"
     },
     {
       "from": "ci/test_proxy_daemon.swift",
       "line": 160,
+      "kind": "executable",
+      "to": "core/main.go"
+    },
+    {
+      "from": "ci/test_proxy_daemon.swift",
+      "line": 161,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
     {
       "from": "ci/test_proxy_daemon.swift",
-      "line": 162,
+      "line": 163,
       "kind": "peer",
       "to": "native/Peer.swift"
+    },
+    {
+      "from": "ci/test_proxy_daemon.swift",
+      "line": 197,
+      "kind": "executable",
+      "to": "core/main.go"
     },
     {
       "from": "ci/test_release.py",
@@ -6761,49 +6787,49 @@
     },
     {
       "from": "native/Daemon.swift",
-      "line": 308,
+      "line": 309,
       "kind": "call",
       "to": "core/proxy.m"
     },
     {
       "from": "native/Daemon.swift",
-      "line": 325,
+      "line": 326,
       "kind": "call",
       "to": "core/proxy.m"
     },
     {
       "from": "native/Daemon.swift",
-      "line": 341,
+      "line": 342,
       "kind": "call",
       "to": "core/proxy.m"
     },
     {
       "from": "native/Daemon.swift",
-      "line": 364,
+      "line": 365,
       "kind": "call",
       "to": "core/proxy.m"
     },
     {
       "from": "native/Daemon.swift",
-      "line": 566,
+      "line": 588,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
     {
       "from": "native/Daemon.swift",
-      "line": 582,
+      "line": 604,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
     {
       "from": "native/Daemon.swift",
-      "line": 592,
+      "line": 614,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
     {
       "from": "native/Daemon.swift",
-      "line": 608,
+      "line": 630,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
