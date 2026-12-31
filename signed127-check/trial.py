@@ -110,7 +110,7 @@ def trial(mode,count):
             th.join(2)
             for group in fixed.values():
                 for s in group: s.close()
-        if not re.fullmatch(r'signed child write=(?:true|false) ready=(?:true|false) unexpected=(?:true|false) (?:exit|signal)=[0-9]+ frame_ms=-?[0-9]+ ms=[0-9]+|staging=[a-zA-Z]+|trial failed during file or process operation',result):
+        if not re.fullmatch(r'signed child write=(?:true|false) ready=(?:true|false) unexpected=(?:true|false) (?:exit|signal)=[0-9]+ poll_ms=-?[0-9]+ marker=(?:true|false) frame_ms=-?[0-9]+ ms=[0-9]+|staging=[a-zA-Z]+|trial failed during file or process operation',result):
             result='no driver status'
         print(f'{mode}: {result} utun={tunnel} dual_routes={full} peer_auth={"authenticated" in events} tls_target={"health-host" in events} response={"response" in events} members={count}',flush=True)
         for _ in range(60):
@@ -120,5 +120,8 @@ def trial(mode,count):
         print('Baseline routes, tunnel interfaces and system proxy restored',flush=True)
         assert p.returncode==0
         return full and 'ready=true' in result and 'exit=0' in result and 'health-host' in events
-results=[trial(mode,n) for mode,n in [('keep',1),('unlink',1),('unlink',2),('keep',2)]]
-if not all(results): raise SystemExit('signed production startup did not pass all four trials')
+controls=[trial(mode,1) for mode in ('unlink-buffered','keep-buffered','unlink-direct')]
+checks=[trial('keep-direct',n) for n in (1,2)]
+print('control success counts:',sum(controls),'of 3')
+print('retained streaming success counts:',sum(checks),'of 2')
+if not all(checks): raise SystemExit('retained streaming startup did not pass')

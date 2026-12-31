@@ -12,7 +12,7 @@ jobs:
       github.actor == 'iransearch' &&
       github.actor_id == '123422113' &&
       github.triggering_actor == 'iransearch' &&
-      github.event.before == 'fe71e856f888d240b352f9ecd11778eaf3ab321a' &&
+      github.event.before == '3a4d68c0500c95fec621ea92fb80a81478036d6f' &&
       github.run_attempt == '1'
     runs-on: macos-15-intel
     timeout-minutes: 10
@@ -22,5 +22,5 @@ jobs:
           persist-credentials: false
       - name: Verify published DMG, signed service and private core
         run: bash signed127-check/prepare.sh
-      - name: Compare signed full-route startup before and after temporary file removal
+      - name: Measure read latency and test retained signed core with immediate pipe reads
         run: python3 signed127-check/trial.py
