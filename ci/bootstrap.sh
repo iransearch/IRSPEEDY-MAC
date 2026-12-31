@@ -8,6 +8,8 @@ if [[ -e macos ]]; then
 fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+cat native/TrafficHistory.swift ci/test_traffic_history.swift > "$work/usage-check.swift"
+MACOSX_DEPLOYMENT_TARGET=13.0 xcrun swift "$work/usage-check.swift"
 cat native/Peer.swift native/TunnelService.swift ci/test_tunnel_service.swift > "$work/service-check.swift"
 MACOSX_DEPLOYMENT_TARGET=13.0 xcrun swift "$work/service-check.swift"
 cat native/Peer.swift > "$work/proxy-check.swift"

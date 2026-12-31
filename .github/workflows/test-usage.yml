@@ -12,9 +12,9 @@ jobs:
       github.actor == 'iransearch' &&
       github.actor_id == '123422113' &&
       github.triggering_actor == 'iransearch' &&
-      github.event.before == 'b91c753751fa3d74d68d269a948e46858804a29d' &&
+      github.event.before == '25f4972dae4bb639e121cd3376bd77429ab728c1' &&
       github.run_attempt == '1'
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 18
     env:
       FLUTTER_SUPPRESS_ANALYTICS: 'true'
@@ -22,7 +22,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Check backup, restore and reset
+        run: |
+          cat native/TrafficHistory.swift ci/test_traffic_history.swift > "$RUNNER_TEMP/usage-check.swift"
+          xcrun swift "$RUNNER_TEMP/usage-check.swift"
       - name: Fetch pinned test runtime
+        if: always()
         run: |
           git clone --quiet --depth 1 --branch 3.50.4 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
           test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = fd84ba6db81a704a5cc59ea539c3ecc244c930b3
@@ -32,6 +37,7 @@ jobs:
           flutter precache --macos
           echo "ICON_FONT=$RUNNER_TEMP/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf" >> "$GITHUB_ENV"
       - name: Capture the Flutter widget surfaces on macOS
+        if: always()
         run: |
           mkdir -p captures
           flutter test --dart-define=APP_VERSION=1.2.11 --reporter expanded checks/capture_ui_test.dart
@@ -53,7 +59,7 @@ jobs:
             echo
           done > "$RUNNER_TEMP/CheckedWindow.swift"
           echo 'func RegisterGeneratedPlugins(registry: FlutterPluginRegistry) {}' >> "$RUNNER_TEMP/CheckedWindow.swift"
-          xcrun swiftc -swift-version 5 -typecheck -target arm64-apple-macos13.0 -F "$(dirname "$framework")" "$RUNNER_TEMP/CheckedWindow.swift"
+          xcrun swiftc -swift-version 5 -typecheck -target x86_64-apple-macos13.0 -F "$(dirname "$framework")" "$RUNNER_TEMP/CheckedWindow.swift"
       - name: Flutter checks
         if: always()
         run: |
