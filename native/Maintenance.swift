@@ -91,10 +91,9 @@ enum Maintenance {
 private enum ReleaseDownload {
     enum Outcome { case ready(URL), staged(UpdateStage, MacVersion), older, rejected, failed }
 
-    // Only the user's pre-existing GitHub CLI session is used. No calls to
-    // "gh auth token", login flows, ambient GH_TOKEN or private-repo PATs.
+    // Keep an existing authenticated CLI available when GitHub limits public
+    // requests. Never ask for a login or expose tokens to the app.
     private static let api = "repos/iransearch/IRSPEEDY-MAC/releases"
-    private static let request = ["api", "--hostname", "github.com", "--method", "GET"]
 
     private static func cli() -> String? {
         for prefix in ["/opt/homebrew", "/usr/local"] {
@@ -110,9 +109,32 @@ private enum ReleaseDownload {
         return nil
     }
 
+    // Metadata and assets share the same bounded transport. Only the numeric
+    // asset ID comes from the response, never a caller-provided download URL.
+    private static func fetch(_ asset: MacRelease? = nil, to file: FileHandle? = nil) -> Data? {
+        let path = api + (asset.map { "/assets/\($0.asset)" } ?? "/latest")
+        let accept = asset == nil ? "Accept: application/vnd.github+json" : "Accept: application/octet-stream"
+        let timeout: TimeInterval = asset == nil ? 20 : 180
+        let bound = asset?.size ?? 1024 * 1024
+        let args = ["--disable", "--silent", "--fail", "--location", "--max-redirs", "4",
+                    "--proto", "=https", "--proto-redir", "=https", "--connect-timeout", "8",
+                    "--max-time", String(Int(timeout)), "--header", accept, "https://api.github.com/" + path]
+        if let data = MacUpdate.invoke("/usr/bin/curl", args, timeout: timeout, bound: bound, saveTo: file) {
+            return data
+        }
+        guard let tool = cli() else { return nil }
+        if let file {
+            do {
+                try file.truncate(atOffset: 0)
+                try file.seek(toOffset: 0)
+            } catch { return nil }
+        }
+        let request = ["api", "--hostname", "github.com", "--method", "GET", "--header", accept, path]
+        return MacUpdate.invoke(tool, request, timeout: timeout, bound: bound, saveTo: file)
+    }
+
     static func check() -> (String, MacRelease?) {
-        guard let tool = cli() else { return ("manual", nil) }
-        guard let data = MacUpdate.invoke(tool, request + [api + "/latest"], timeout: 20),
+        guard let data = fetch(),
               let latest = MacRelease.parse(data),
               let current = MacVersion.read(Bundle.main.bundleURL) else { return ("unavailable", nil) }
         guard MacVersion.newer(latest.version, than: current.name) else { return ("current", nil) }
@@ -120,15 +142,12 @@ private enum ReleaseDownload {
     }
 
     static func prepare(_ release: MacRelease) -> Outcome {
-        guard let tool = cli() else { return .failed }
         return withImage { image in
             guard FileManager.default.createFile(atPath: image.path, contents: nil,
                                                  attributes: [.posixPermissions: 0o600]) else { return .failed }
             let handle = try FileHandle(forWritingTo: image)
             defer { try? handle.close() }
-            let args = request + ["--header", "Accept: application/octet-stream", api + "/assets/\(release.asset)"]
-            guard MacUpdate.invoke(tool, args, timeout: 180, bound: release.size, saveTo: handle) != nil
-            else { return .failed }
+            guard fetch(release, to: handle) != nil else { return .failed }
             try handle.synchronize()
             try handle.close()
             let data = try Data(contentsOf: image, options: .mappedIfSafe)

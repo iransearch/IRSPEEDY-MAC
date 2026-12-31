@@ -36,18 +36,26 @@ void main() {
   List<String> operations() => sent.map((call) => call.method).toList();
 
   testWidgets('automatic checks run at launch and every 30 minutes, never install', (tester) async {
-    await updates.start();
-    await updates.start();
-    expect(updates.available, '1.10.1');
-    expect(operations(), ['updateStarted', 'checkUpdate']);
-    await tester.pump(const Duration(minutes: 29));
-    expect(sent.length, 2);
-    await tester.pump(const Duration(minutes: 1));
-    expect(operations(), ['updateStarted', 'checkUpdate', 'checkUpdate']);
-    latest = 'current';
-    await updates.check();
-    expect(updates.available, isNull);
-    expect(updates.status, 'current');
+    final scheduled = MacUpdates(channel: channel);
+    try {
+      await scheduled.start();
+      await scheduled.start();
+      expect(scheduled.available, '1.10.1');
+      expect(operations(), ['updateStarted', 'checkUpdate']);
+      await tester.pump(const Duration(minutes: 29));
+      expect(sent.length, 2);
+      await tester.pump(const Duration(minutes: 1));
+      expect(operations(), ['updateStarted', 'checkUpdate', 'checkUpdate']);
+      latest = 'current';
+      await scheduled.check();
+      expect(scheduled.available, isNull);
+      expect(scheduled.status, 'current');
+    } finally {
+      scheduled.dispose();
+    }
+    final stopped = sent.length;
+    await tester.pump(const Duration(hours: 2));
+    expect(sent.length, stopped);
   });
 
   test('malformed release notifications never start downloads', () async {
