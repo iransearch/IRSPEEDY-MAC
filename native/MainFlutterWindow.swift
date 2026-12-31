@@ -249,9 +249,9 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
                   let port = args["port"] as? Int32, let pid = args["pid"] as? Int32,
                   (1024...65535).contains(port), pid > 1, pid != getpid() else { return result(false) }
             guard let rule = peerRequirement(tunnelLabel)
-            else { return result(FlutterError(code: "incomplete", message: nil, details: nil)) }
-            withService(result) { [self] in
-                await startNetwork(.proxy(port, pid), rule, result)
+            else { return result(FlutterError(code: "coreSignature", message: nil, details: nil)) }
+            withService(result) { [self] revision, preparation in
+                await startNetwork(.proxy(port, pid), rule, result, revision: revision, preparation: preparation)
             }
         case "proxyActive":
             guard let link = client, proxyLease, !stopping else { return result(false) }
@@ -261,12 +261,12 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
             guard let json = call.arguments as? String, let data = SessionRequest.canonical(Data(json.utf8))
             else { return result(FlutterError(code: "engine", message: nil, details: nil)) }
             guard let requirement = peerRequirement(tunnelLabel)
-            else { return result(FlutterError(code: "incomplete", message: nil, details: nil)) }
+            else { return result(FlutterError(code: "coreSignature", message: nil, details: nil)) }
             guard let request = try? JSONDecoder().decode(SessionRequest.self, from: data),
                   (request.policy.apps ?? []).allSatisfy({ selectedPath(URL(fileURLWithPath: $0)) == $0 })
             else { return result(FlutterError(code: "apps", message: nil, details: nil)) }
-            withService(result) { [self] in
-                await startNetwork(.tunnel(data), requirement, result)
+            withService(result) { [self] revision, preparation in
+                await startNetwork(.tunnel(data), requirement, result, revision: revision, preparation: preparation)
             }
         case "stop":
             preparing?.cancel()
@@ -295,7 +295,7 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
                 return result(clean)
             }
             guard let rule = peerRequirement(tunnelLabel) else { return result(false) }
-            withService(result) { [self] in
+            withService(result) { [self] _, _ in
                 let link = NSXPCConnection(machServiceName: tunnelLabel, options: .privileged)
                 link.remoteObjectInterface = NSXPCInterface(with: TunnelPeer.self)
                 link.setCodeSigningRequirement(rule)
@@ -343,7 +343,8 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
         peer.timeZone(zone, reply: reply.receive)
     }
 
-    private func withService(_ result: @escaping FlutterResult, run: @escaping @MainActor () async -> Void) {
+    private func withService(_ result: @escaping FlutterResult,
+                             run: @escaping @MainActor (Data, TunnelService.Preparation) async -> Void) {
         guard !installing, preparing == nil else { return result(false) }
         let bundle = Bundle.main.bundleURL
         guard MacInstallation.installed(bundle) else {
@@ -361,15 +362,15 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
             guard let revision = serviceRevision else {
                 return result(FlutterError(code: "incomplete", message: nil, details: nil))
             }
-            let issue = await TunnelService.prepare(revision: revision, status: { self.service.status },
+            let preparation = await TunnelService.prepare(revision: revision, status: { self.service.status },
                 register: { try self.service.register() },
                 unregister: { try await self.service.unregister() })
             guard !Task.isCancelled else { return result(false) }
-            if let issue {
+            if case let .failed(issue) = preparation {
                 if issue == .approval { SMAppService.openSystemSettingsLoginItems() }
                 return result(FlutterError(code: issue.rawValue, message: nil, details: nil))
             }
-            await run()
+            await run(revision, preparation)
         }
     }
 
@@ -440,22 +441,25 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
         }
     }
 
-    private func startNetwork(_ request: NetworkRequest, _ requirement: String, _ result: @escaping FlutterResult) async {
+    private func startNetwork(_ request: NetworkRequest, _ requirement: String, _ result: @escaping FlutterResult,
+                              revision: Data, preparation: TunnelService.Preparation) async {
         var candidate: NSXPCConnection?
-        var issue = await TunnelService.handshake(status: { self.service.status }) {
+        var issue = await TunnelService.handshake(revision: revision, status: { self.service.status }) {
             candidate = await self.probeTunnel(requirement)
             return candidate != nil
         }
         // Ventura can retain an enabled registration even when the job is
         // missing from launchd. Re-register only before a session is claimed.
-        if issue == .service, candidate == nil, let revision = serviceRevision,
-           TunnelService.claimRepair(revision: revision, status: service.status,
+        if issue == .handshake, candidate == nil,
+           TunnelService.claimRepair(revision: revision, preparation: preparation, status: service.status,
                                      idle: client == nil && clock == nil && !proxyInterrupted) {
-            issue = await TunnelService.prepare(revision: revision, repair: true,
+            let repair = await TunnelService.prepare(revision: revision, repair: true,
                 status: { self.service.status }, register: { try self.service.register() },
                 unregister: { try await self.service.unregister() })
-            if issue == nil && !Task.isCancelled {
-                issue = await TunnelService.handshake(status: { self.service.status }) {
+            if case let .failed(failure) = repair {
+                issue = failure
+            } else if !Task.isCancelled {
+                issue = await TunnelService.handshake(revision: revision, status: { self.service.status }) {
                     candidate = await self.probeTunnel(requirement)
                     return candidate != nil
                 }
@@ -468,18 +472,19 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
         guard issue == nil, let link = candidate else {
             candidate?.invalidate()
             if issue == .approval { SMAppService.openSystemSettingsLoginItems() }
-            let code = issue == .approval ? "approval" : "handshake"
+            let code = (issue ?? .handshake).rawValue
             return result(FlutterError(code: code, message: nil, details: nil))
         }
         let data: Data
         switch request {
         case .proxy(let port, let pid):
             let supported = await supportsProxy(link)
-            guard !Task.isCancelled, supported == true, service.status == .enabled else {
+            let permission = TunnelService.permissionIssue(service.status)
+            guard !Task.isCancelled, supported == true, permission == nil else {
                 link.invalidate()
                 if Task.isCancelled { return result(false) }
-                let code = service.status == .requiresApproval ? "approval" :
-                    (supported == false ? "oldService" : "handshake")
+                if permission == .approval { SMAppService.openSystemSettingsLoginItems() }
+                let code = permission?.rawValue ?? (supported == false ? "oldService" : "handshake")
                 return result(FlutterError(code: code, message: nil, details: nil))
             }
             client = link

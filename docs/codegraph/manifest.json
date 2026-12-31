@@ -127,7 +127,7 @@
     },
     {
       "path": "ci/test_proxy_daemon.swift",
-      "sha256": "cfaab36362bddcbd954291abb5835fdc50ad0778a2c1a6d465019385924fe3dd",
+      "sha256": "dac0d2a99bdc032ee756e32568520c4cc23b716dd57d383f274e0eab0cee7612",
       "symbols": [
         {
           "line": 3,
@@ -183,6 +183,16 @@
           "line": 68,
           "kind": "func",
           "name": "testNetworkLease"
+        },
+        {
+          "line": 140,
+          "kind": "func",
+          "name": "expectCoreFailure"
+        },
+        {
+          "line": 147,
+          "kind": "func",
+          "name": "testCoreFiles"
         }
       ]
     },
@@ -234,7 +244,7 @@
     },
     {
       "path": "ci/test_tunnel_service.swift",
-      "sha256": "c31c96b50a4c42aa2bf25661b60e60b10541855d606c91258a743e699070fba9",
+      "sha256": "e95eb6d4d2747e7a7670f08da79633e9af1fc0f88393bf16fd61549553df9616",
       "symbols": [
         {
           "line": 4,
@@ -245,6 +255,11 @@
           "line": 13,
           "kind": "func",
           "name": "attempt"
+        },
+        {
+          "line": 66,
+          "kind": "func",
+          "name": "claim"
         }
       ]
     },
@@ -261,7 +276,7 @@
     },
     {
       "path": "ci/verify_service.sh",
-      "sha256": "89a622f66006249db75e8a09c987a9ae81a517117ce9a7d24efb28148d903386",
+      "sha256": "dafd3b070d6b68e2a1fc69ecaa8eb13c1f4db7daf7eba436c30a6a5f0ffc4167",
       "symbols": [
         {
           "line": 12,
@@ -611,7 +626,7 @@
     },
     {
       "path": "core/main.go",
-      "sha256": "c0966c9af8bf4526a3dbb83832d1c8692696819f1dcee14cbca5cf42a087f76c",
+      "sha256": "c3df2eba6316f8aeb73e307f82c7239d1b69443f58b620c351a723779a690db7",
       "symbols": [
         {
           "line": 30,
@@ -634,42 +649,62 @@
           "name": "errNoInterface"
         },
         {
-          "line": 39,
+          "line": 40,
+          "kind": "var",
+          "name": "protocolOutput"
+        },
+        {
+          "line": 42,
+          "kind": "func",
+          "name": "isolateProtocol"
+        },
+        {
+          "line": 64,
           "kind": "func",
           "name": "routePool"
         },
         {
-          "line": 55,
+          "line": 80,
           "kind": "func",
           "name": "waitForNetwork"
         },
         {
-          "line": 75,
+          "line": 100,
           "kind": "type",
           "name": "reservations"
         },
         {
-          "line": 77,
+          "line": 102,
           "kind": "func",
           "name": "allocate"
         },
         {
-          "line": 86,
+          "line": 111,
           "kind": "func",
           "name": "release"
         },
         {
-          "line": 95,
+          "line": 120,
+          "kind": "func",
+          "name": "configureTUN"
+        },
+        {
+          "line": 135,
+          "kind": "func",
+          "name": "addProbe"
+        },
+        {
+          "line": 144,
           "kind": "func",
           "name": "serve"
         },
         {
-          "line": 310,
+          "line": 345,
           "kind": "func",
           "name": "run"
         },
         {
-          "line": 355,
+          "line": 390,
           "kind": "func",
           "name": "main"
         }
@@ -835,7 +870,7 @@
     },
     {
       "path": "core/policy_stats.go",
-      "sha256": "5ab72d981512441a812a905eb943ab90d6a7d8006e8a71e21d6edc312c859b49",
+      "sha256": "e180cdd4e6f2c007b2f3b16bc9f09fe33b768717b3c697b4f6a1d82d1c7a994c",
       "symbols": [
         {
           "line": 23,
@@ -1283,15 +1318,25 @@
     },
     {
       "path": "core/route_pool_test.go",
-      "sha256": "f6d0c2da29eb57a23bbc552852e2a864ca865888eeff5acbacc7afbddcd6972f",
+      "sha256": "e192ae2e860e2046b606eb097b7ce8a699b576aa4d95b6e33b5e2d716367e5bb",
       "symbols": [
         {
-          "line": 13,
+          "line": 16,
+          "kind": "func",
+          "name": "TestProtocolExcludesMonitorDiagnostics"
+        },
+        {
+          "line": 44,
+          "kind": "func",
+          "name": "TestFullTunnelConfiguration"
+        },
+        {
+          "line": 72,
           "kind": "func",
           "name": "TestStablePoolAndIsolatedMeasurements"
         },
         {
-          "line": 40,
+          "line": 99,
           "kind": "func",
           "name": "TestWaitForNetworkCanHandleLatePublicationOrCancel"
         }
@@ -1934,7 +1979,7 @@
     },
     {
       "path": "lib/connection.dart",
-      "sha256": "51ab4ee02157cfd5bd4aa3e80d01d49dbb2aa988e4175058737bbcf2344baa51",
+      "sha256": "e59281fe385f6696049b1cecb424606460b9394889bb02ba514922899a91a3ed",
       "symbols": [
         {
           "line": 14,
@@ -2102,42 +2147,42 @@
           "name": "_attempt"
         },
         {
-          "line": 548,
+          "line": 558,
           "kind": "function",
           "name": "_idle"
         },
         {
-          "line": 559,
+          "line": 569,
           "kind": "function",
           "name": "_release"
         },
         {
-          "line": 590,
+          "line": 600,
           "kind": "function",
           "name": "_cancelTimers"
         },
         {
-          "line": 597,
+          "line": 607,
           "kind": "function",
           "name": "stop"
         },
         {
-          "line": 607,
+          "line": 617,
           "kind": "function",
           "name": "_stop"
         },
         {
-          "line": 615,
+          "line": 625,
           "kind": "function",
           "name": "dispose"
         },
         {
-          "line": 624,
+          "line": 634,
           "kind": "class",
           "name": "SocketChanged"
         },
         {
-          "line": 628,
+          "line": 638,
           "kind": "class",
           "name": "QuotaExhausted"
         }
@@ -3706,7 +3751,7 @@
     },
     {
       "path": "native/Daemon.swift",
-      "sha256": "2c503153fc3ea4082abd08991f214cdcd613e79ba7b45c61a2fca519ec47d4aa",
+      "sha256": "b0a8be5846cf43273ad21d617516b7e666fca3baa8d0cf2640d69e44e9eb79cf",
       "symbols": [
         {
           "line": 14,
@@ -3761,135 +3806,150 @@
         {
           "line": 120,
           "kind": "func",
+          "name": "bundledCore"
+        },
+        {
+          "line": 134,
+          "kind": "func",
+          "name": "copyCore"
+        },
+        {
+          "line": 167,
+          "kind": "func",
           "name": "privateCore"
         },
         {
-          "line": 168,
+          "line": 195,
+          "kind": "func",
+          "name": "verifyPrivateCore"
+        },
+        {
+          "line": 212,
           "kind": "func",
           "name": "consoleUser"
         },
         {
-          "line": 173,
+          "line": 217,
           "kind": "class",
           "name": "Tunnel"
         },
         {
-          "line": 199,
+          "line": 243,
           "kind": "func",
           "name": "restoreZone"
         },
         {
-          "line": 213,
+          "line": 257,
           "kind": "func",
           "name": "monitorClock"
         },
         {
-          "line": 234,
+          "line": 278,
           "kind": "func",
           "name": "timeZone"
-        },
-        {
-          "line": 267,
-          "kind": "func",
-          "name": "proxyCommand"
-        },
-        {
-          "line": 294,
-          "kind": "func",
-          "name": "verifyProxy"
         },
         {
           "line": 311,
           "kind": "func",
+          "name": "proxyCommand"
+        },
+        {
+          "line": 338,
+          "kind": "func",
+          "name": "verifyProxy"
+        },
+        {
+          "line": 355,
+          "kind": "func",
           "name": "monitorProxy"
         },
         {
-          "line": 319,
+          "line": 363,
           "kind": "func",
           "name": "restoreProxy"
         },
         {
-          "line": 339,
+          "line": 383,
           "kind": "func",
           "name": "command"
         },
         {
-          "line": 354,
+          "line": 398,
           "kind": "func",
           "name": "traffic"
         },
         {
-          "line": 369,
+          "line": 413,
           "kind": "func",
           "name": "start"
         },
         {
-          "line": 445,
+          "line": 494,
           "kind": "func",
           "name": "checkConsole"
         },
         {
-          "line": 452,
+          "line": 501,
           "kind": "func",
           "name": "didExit"
         },
         {
-          "line": 469,
+          "line": 518,
           "kind": "func",
           "name": "shutdown"
         },
         {
-          "line": 504,
+          "line": 553,
           "kind": "func",
           "name": "stop"
         },
         {
-          "line": 507,
+          "line": 556,
           "kind": "func",
           "name": "invalidate"
         },
         {
-          "line": 514,
+          "line": 563,
           "kind": "class",
           "name": "Daemon"
         },
         {
-          "line": 517,
+          "line": 566,
           "kind": "class",
           "name": "ReadOnlyPeer"
         },
         {
-          "line": 520,
+          "line": 569,
           "kind": "func",
           "name": "start"
         },
         {
-          "line": 521,
+          "line": 570,
           "kind": "func",
           "name": "stop"
         },
         {
-          "line": 522,
+          "line": 571,
           "kind": "func",
           "name": "timeZone"
         },
         {
-          "line": 523,
+          "line": 572,
           "kind": "func",
           "name": "traffic"
         },
         {
-          "line": 524,
+          "line": 573,
           "kind": "func",
           "name": "command"
         },
         {
-          "line": 530,
+          "line": 579,
           "kind": "func",
           "name": "listener"
         },
         {
-          "line": 542,
+          "line": 591,
           "kind": "func",
           "name": "main"
         }
@@ -3943,7 +4003,7 @@
     },
     {
       "path": "native/MainFlutterWindow.swift",
-      "sha256": "f14d28b1f3b0da34799c1888594dd2acbee275100eee5560b6e744f25192436a",
+      "sha256": "6b19f9a774f95c180a2fde67b6324e4c0c67354e56046a65be022eb2c6d4aa5e",
       "symbols": [
         {
           "line": 10,
@@ -4006,42 +4066,42 @@
           "name": "withService"
         },
         {
-          "line": 378,
+          "line": 379,
           "kind": "func",
           "name": "probeTunnel"
         },
         {
-          "line": 416,
+          "line": 417,
           "kind": "enum",
           "name": "NetworkRequest"
         },
         {
-          "line": 421,
+          "line": 422,
           "kind": "func",
           "name": "sendProxy"
         },
         {
-          "line": 433,
+          "line": 434,
           "kind": "func",
           "name": "supportsProxy"
         },
         {
-          "line": 443,
+          "line": 444,
           "kind": "func",
           "name": "startNetwork"
         },
         {
-          "line": 515,
+          "line": 520,
           "kind": "func",
           "name": "stopTunnel"
         },
         {
-          "line": 531,
+          "line": 536,
           "kind": "func",
           "name": "applicationPath"
         },
         {
-          "line": 539,
+          "line": 544,
           "kind": "func",
           "name": "applicationPaths"
         }
@@ -4125,7 +4185,7 @@
     },
     {
       "path": "native/Peer.swift",
-      "sha256": "6a963a03ee757695547635e34372054b6688f5337d880b7aa382ae5c84a84df7",
+      "sha256": "0efc1e39e9e6f85153776fac9fdb8efd627315a126304eaab485aa4586787dcf",
       "symbols": [
         {
           "line": 4,
@@ -4173,52 +4233,57 @@
           "name": "TunnelStartFailure"
         },
         {
-          "line": 24,
+          "line": 25,
           "kind": "func",
           "name": "exited"
         },
         {
-          "line": 35,
+          "line": 36,
           "kind": "func",
           "name": "reported"
         },
         {
-          "line": 46,
+          "line": 52,
+          "kind": "func",
+          "name": "ownSigningInformation"
+        },
+        {
+          "line": 64,
           "kind": "func",
           "name": "peerRequirement"
         },
         {
-          "line": 61,
+          "line": 73,
           "kind": "struct",
           "name": "SessionRequest"
         },
         {
-          "line": 62,
+          "line": 74,
           "kind": "struct",
           "name": "Share"
         },
         {
-          "line": 67,
+          "line": 79,
           "kind": "struct",
           "name": "Policy"
         },
         {
-          "line": 76,
+          "line": 88,
           "kind": "func",
           "name": "command"
         },
         {
-          "line": 87,
+          "line": 99,
           "kind": "func",
           "name": "canonical"
         },
         {
-          "line": 118,
+          "line": 130,
           "kind": "enum",
           "name": "ProxyCommand"
         },
         {
-          "line": 129,
+          "line": 141,
           "kind": "func",
           "name": "parse"
         }
@@ -4287,7 +4352,7 @@
     },
     {
       "path": "native/TunnelService.swift",
-      "sha256": "1290c837714868e9a97ebc0bf42ff6a59d61318d6409534a638480b6cabb7187",
+      "sha256": "1dc19f062d3a923ae0c23bdf21fbc4c0191294d70e2a9dc2003df9658e358b9a",
       "symbols": [
         {
           "line": 9,
@@ -4300,34 +4365,39 @@
           "name": "Issue"
         },
         {
-          "line": 20,
+          "line": 11,
+          "kind": "enum",
+          "name": "Preparation"
+        },
+        {
+          "line": 24,
           "kind": "func",
           "name": "revision"
         },
         {
-          "line": 33,
+          "line": 37,
           "kind": "func",
           "name": "claimRepair"
         },
         {
-          "line": 41,
+          "line": 46,
           "kind": "func",
           "name": "prepare"
         },
         {
-          "line": 52,
+          "line": 57,
           "kind": "func",
           "name": "remember"
         },
         {
-          "line": 111,
-          "kind": "func",
-          "name": "handshake"
-        },
-        {
-          "line": 113,
+          "line": 115,
           "kind": "func",
           "name": "permissionIssue"
+        },
+        {
+          "line": 122,
+          "kind": "func",
+          "name": "handshake"
         }
       ]
     },
@@ -4515,7 +4585,7 @@
     },
     {
       "path": "pubspec.yaml",
-      "sha256": "4f7f2280a828353ddb45dbc9c3172b09dea694323287ed19479fcfee467d89d7",
+      "sha256": "8d733a663c9e2105fce5d782397da0b7ba23b22b2d9eed76c9198b6f74efb0a7",
       "symbols": []
     },
     {
@@ -4599,7 +4669,7 @@
     },
     {
       "path": "test/connection_test.dart",
-      "sha256": "bc7dbaa8ae686154fddc83fe1d0f33e6c71a4e97b9aeb11a213f663594c1be3d",
+      "sha256": "9fc467a32d05f3cb4448c46a64669c6cbca780b97a91c7ae6fb5bd377c7082fe",
       "symbols": [
         {
           "line": 8,
@@ -5346,6 +5416,36 @@
       "to": "ci/inspect.sh"
     },
     {
+      "from": "ci/test_proxy_daemon.swift",
+      "line": 153,
+      "kind": "peer",
+      "to": "native/Peer.swift"
+    },
+    {
+      "from": "ci/test_proxy_daemon.swift",
+      "line": 154,
+      "kind": "executable",
+      "to": "core/main.go"
+    },
+    {
+      "from": "ci/test_proxy_daemon.swift",
+      "line": 159,
+      "kind": "executable",
+      "to": "core/main.go"
+    },
+    {
+      "from": "ci/test_proxy_daemon.swift",
+      "line": 160,
+      "kind": "peer",
+      "to": "native/Peer.swift"
+    },
+    {
+      "from": "ci/test_proxy_daemon.swift",
+      "line": 162,
+      "kind": "peer",
+      "to": "native/Peer.swift"
+    },
+    {
       "from": "ci/test_release.py",
       "line": 9,
       "kind": "import",
@@ -5383,12 +5483,6 @@
     },
     {
       "from": "ci/test_tunnel_service.swift",
-      "line": 65,
-      "kind": "call",
-      "to": "native/TunnelService.swift"
-    },
-    {
-      "from": "ci/test_tunnel_service.swift",
       "line": 66,
       "kind": "call",
       "to": "native/TunnelService.swift"
@@ -5401,43 +5495,49 @@
     },
     {
       "from": "ci/test_tunnel_service.swift",
-      "line": 68,
+      "line": 80,
       "kind": "call",
       "to": "native/TunnelService.swift"
     },
     {
       "from": "ci/test_tunnel_service.swift",
-      "line": 70,
+      "line": 88,
       "kind": "call",
       "to": "native/TunnelService.swift"
     },
     {
       "from": "ci/test_tunnel_service.swift",
-      "line": 77,
+      "line": 94,
       "kind": "call",
       "to": "native/TunnelService.swift"
     },
     {
       "from": "ci/test_tunnel_service.swift",
-      "line": 82,
+      "line": 99,
       "kind": "call",
       "to": "native/TunnelService.swift"
     },
     {
       "from": "ci/test_tunnel_service.swift",
-      "line": 87,
+      "line": 103,
       "kind": "call",
       "to": "native/TunnelService.swift"
     },
     {
       "from": "ci/test_tunnel_service.swift",
-      "line": 91,
+      "line": 107,
       "kind": "call",
       "to": "native/TunnelService.swift"
     },
     {
       "from": "ci/test_tunnel_service.swift",
-      "line": 95,
+      "line": 114,
+      "kind": "call",
+      "to": "native/TunnelService.swift"
+    },
+    {
+      "from": "ci/test_tunnel_service.swift",
+      "line": 121,
       "kind": "call",
       "to": "native/TunnelService.swift"
     },
@@ -5857,37 +5957,37 @@
     },
     {
       "from": "core/main.go",
-      "line": 108,
+      "line": 157,
       "kind": "call",
       "to": "core/profiles_runtime.go"
     },
     {
       "from": "core/main.go",
-      "line": 278,
+      "line": 313,
       "kind": "call",
       "to": "core/latency.go"
     },
     {
       "from": "core/main.go",
-      "line": 327,
+      "line": 362,
       "kind": "call",
       "to": "core/diagnostics.go"
     },
     {
       "from": "core/main.go",
-      "line": 331,
+      "line": 366,
       "kind": "call",
       "to": "core/policy.go"
     },
     {
       "from": "core/main.go",
-      "line": 342,
+      "line": 377,
       "kind": "call",
       "to": "core/diagnostics.go"
     },
     {
       "from": "core/main.go",
-      "line": 352,
+      "line": 387,
       "kind": "call",
       "to": "core/profiles_runtime.go"
     },
@@ -6253,25 +6353,49 @@
     },
     {
       "from": "core/route_pool_test.go",
-      "line": 15,
+      "line": 22,
+      "kind": "call",
+      "to": "core/main.go"
+    },
+    {
+      "from": "core/route_pool_test.go",
+      "line": 48,
+      "kind": "call",
+      "to": "core/main.go"
+    },
+    {
+      "from": "core/route_pool_test.go",
+      "line": 52,
+      "kind": "call",
+      "to": "core/main.go"
+    },
+    {
+      "from": "core/route_pool_test.go",
+      "line": 53,
+      "kind": "call",
+      "to": "core/main.go"
+    },
+    {
+      "from": "core/route_pool_test.go",
+      "line": 74,
       "kind": "call",
       "to": "core/policy_test.go"
     },
     {
       "from": "core/route_pool_test.go",
-      "line": 16,
+      "line": 75,
       "kind": "call",
       "to": "core/main.go"
     },
     {
       "from": "core/route_pool_test.go",
-      "line": 43,
+      "line": 102,
       "kind": "call",
       "to": "core/main.go"
     },
     {
       "from": "core/route_pool_test.go",
-      "line": 50,
+      "line": 109,
       "kind": "call",
       "to": "core/main.go"
     },
@@ -6607,79 +6731,79 @@
     },
     {
       "from": "native/Daemon.swift",
-      "line": 126,
+      "line": 127,
+      "kind": "peer",
+      "to": "native/Peer.swift"
+    },
+    {
+      "from": "native/Daemon.swift",
+      "line": 129,
       "kind": "executable",
       "to": "core/main.go"
     },
     {
       "from": "native/Daemon.swift",
-      "line": 131,
-      "kind": "peer",
-      "to": "native/Peer.swift"
-    },
-    {
-      "from": "native/Daemon.swift",
-      "line": 134,
+      "line": 176,
       "kind": "executable",
       "to": "core/main.go"
     },
     {
       "from": "native/Daemon.swift",
-      "line": 156,
+      "line": 181,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
     {
       "from": "native/Daemon.swift",
-      "line": 173,
+      "line": 217,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
     {
       "from": "native/Daemon.swift",
-      "line": 264,
+      "line": 308,
       "kind": "call",
       "to": "core/proxy.m"
     },
     {
       "from": "native/Daemon.swift",
-      "line": 281,
+      "line": 325,
       "kind": "call",
       "to": "core/proxy.m"
     },
     {
       "from": "native/Daemon.swift",
-      "line": 297,
+      "line": 341,
       "kind": "call",
       "to": "core/proxy.m"
     },
     {
       "from": "native/Daemon.swift",
-      "line": 320,
+      "line": 364,
       "kind": "call",
       "to": "core/proxy.m"
     },
     {
       "from": "native/Daemon.swift",
-      "line": 517,
+      "line": 566,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
     {
       "from": "native/Daemon.swift",
-      "line": 533,
+      "line": 582,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
     {
       "from": "native/Daemon.swift",
-      "line": 543,
+      "line": 592,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
     {
       "from": "native/Daemon.swift",
-      "line": 554,
+      "line": 608,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
@@ -6811,15 +6935,15 @@
     },
     {
       "from": "native/MainFlutterWindow.swift",
-      "line": 349,
+      "line": 347,
       "kind": "call",
-      "to": "native/UpdateKit.swift"
+      "to": "native/TunnelService.swift"
     },
     {
       "from": "native/MainFlutterWindow.swift",
-      "line": 354,
-      "kind": "peer",
-      "to": "native/Peer.swift"
+      "line": 350,
+      "kind": "call",
+      "to": "native/UpdateKit.swift"
     },
     {
       "from": "native/MainFlutterWindow.swift",
@@ -6829,21 +6953,15 @@
     },
     {
       "from": "native/MainFlutterWindow.swift",
-      "line": 364,
-      "kind": "call",
-      "to": "native/TunnelService.swift"
-    },
-    {
-      "from": "native/MainFlutterWindow.swift",
-      "line": 379,
+      "line": 356,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
     {
       "from": "native/MainFlutterWindow.swift",
-      "line": 379,
-      "kind": "xpc",
-      "to": "native/Daemon.swift"
+      "line": 365,
+      "kind": "call",
+      "to": "native/TunnelService.swift"
     },
     {
       "from": "native/MainFlutterWindow.swift",
@@ -6853,19 +6971,31 @@
     },
     {
       "from": "native/MainFlutterWindow.swift",
-      "line": 405,
+      "line": 380,
+      "kind": "xpc",
+      "to": "native/Daemon.swift"
+    },
+    {
+      "from": "native/MainFlutterWindow.swift",
+      "line": 381,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
     {
       "from": "native/MainFlutterWindow.swift",
-      "line": 428,
+      "line": 406,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
     {
       "from": "native/MainFlutterWindow.swift",
-      "line": 437,
+      "line": 429,
+      "kind": "peer",
+      "to": "native/Peer.swift"
+    },
+    {
+      "from": "native/MainFlutterWindow.swift",
+      "line": 438,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
@@ -6877,7 +7007,7 @@
     },
     {
       "from": "native/MainFlutterWindow.swift",
-      "line": 452,
+      "line": 447,
       "kind": "call",
       "to": "native/TunnelService.swift"
     },
@@ -6889,19 +7019,31 @@
     },
     {
       "from": "native/MainFlutterWindow.swift",
-      "line": 458,
+      "line": 456,
       "kind": "call",
       "to": "native/TunnelService.swift"
     },
     {
       "from": "native/MainFlutterWindow.swift",
-      "line": 506,
+      "line": 462,
+      "kind": "call",
+      "to": "native/TunnelService.swift"
+    },
+    {
+      "from": "native/MainFlutterWindow.swift",
+      "line": 482,
+      "kind": "call",
+      "to": "native/TunnelService.swift"
+    },
+    {
+      "from": "native/MainFlutterWindow.swift",
+      "line": 511,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
     {
       "from": "native/MainFlutterWindow.swift",
-      "line": 525,
+      "line": 530,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
@@ -6913,7 +7055,7 @@
     },
     {
       "from": "native/TunnelService.swift",
-      "line": 23,
+      "line": 27,
       "kind": "peer",
       "to": "native/Peer.swift"
     },
@@ -8735,11 +8877,29 @@
       "from": "core/route_pool_test.go",
       "line": 8,
       "kind": "import",
-      "to": "testing"
+      "to": "fmt"
+    },
+    {
+      "from": "core/route_pool_test.go",
+      "line": 9,
+      "kind": "import",
+      "to": "io"
     },
     {
       "from": "core/route_pool_test.go",
       "line": 10,
+      "kind": "import",
+      "to": "os"
+    },
+    {
+      "from": "core/route_pool_test.go",
+      "line": 11,
+      "kind": "import",
+      "to": "testing"
+    },
+    {
+      "from": "core/route_pool_test.go",
+      "line": 13,
       "kind": "import",
       "to": "ThroneCore/internal/boxmain"
     },

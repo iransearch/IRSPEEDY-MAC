@@ -517,7 +517,7 @@ class Connection extends ChangeNotifier {
         PlatformException(code: 'handshake') =>
           'ارتباط با سرویس مک برقرار نشد. مک را یک بار راه‌اندازی مجدد کنید.',
         PlatformException(code: 'service') =>
-          'سرویس اتصال پاسخ نداد. اجازهٔ فعالیت IRSPEEDY در پس‌زمینه را بررسی کنید.',
+          'پاسخ سرویس مک قطع شد. کمی صبر کنید و دوباره وصل شوید.',
         PlatformException(code: 'engine') =>
           'اتصال کامل راه‌اندازی نشد. برنامه را ببندید و دوباره باز کنید.',
         PlatformException(code: 'network') =>
@@ -526,6 +526,16 @@ class Connection extends ChangeNotifier {
           'پاسخی دریافت نشد. کمی بعد دوباره تلاش کنید یا موقعیت دیگری را انتخاب کنید.',
         PlatformException(code: 'incomplete') =>
           'فایل‌های برنامه کامل نیستند. نسخهٔ رسمی را دوباره نصب کنید.',
+        PlatformException(code: 'coreLocation') =>
+          'محل برنامه پیدا نشد. IRSPEEDY را کامل ببندید و از پوشهٔ Applications باز کنید.',
+        PlatformException(code: 'coreAccess') =>
+          'مک نتوانست فایل اتصال را بخواند. دسترسی به برنامه را بررسی کنید.',
+        PlatformException(code: 'coreStaging') =>
+          'آماده‌سازی اتصال انجام نشد. فضای خالی مک را بررسی کنید و دوباره تلاش کنید.',
+        PlatformException(code: 'coreSignature') =>
+          'اصالت فایل‌های برنامه تأیید نشد. نسخهٔ رسمی را دوباره نصب کنید.',
+        PlatformException(code: 'coreLaunch') =>
+          'مک نتوانست اتصال کامل را اجرا کند. برنامه را کامل ببندید و دوباره باز کنید.',
         QuotaExhausted() => 'حجم آی‌پی خانگی تمام شده است.',
         SocketChanged() => 'شبکهٔ انتخاب‌شده در دسترس نیست. اشتراک را دوباره تنظیم کنید.',
         ProxyUnavailable() => 'مجوز شبکه و تنظیمات پروکسی قبلی را بررسی کنید.',

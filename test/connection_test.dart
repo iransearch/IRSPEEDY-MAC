@@ -81,6 +81,24 @@ void main() {
     expect(seen, hasLength(4));
   });
 
+  test('VPN preparation errors preserve their stage without exposing internal details', () async {
+    final seen = <String>{};
+    for (final code in ['coreLocation', 'coreAccess', 'coreStaging', 'coreSignature', 'coreLaunch', 'incomplete']) {
+      messenger.setMockMethodCallHandler(control, (call) async {
+        if (call.method == 'start') throw PlatformException(code: code, message: 'raw');
+        return true;
+      });
+      await link.start([pool], pool, Mode.tunnel);
+      expect(link.phase, Phase.idle);
+      expect(link.needsInstallation, isFalse);
+      final message = link.message!;
+      expect(message, isNot(contains('raw')));
+      expect(message, isNot(contains(code)));
+      expect(message.contains('کامل نیستند'), code == 'incomplete');
+      expect(seen.add(message), isTrue);
+    }
+  });
+
   test('a temporary launch cannot register either privileged mode', () async {
     link.needsInstallation = true;
     for (final mode in [Mode.tunnel, Mode.perApp]) {

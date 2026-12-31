@@ -114,55 +114,99 @@ private struct ZoneLease: Codable {
     }
 }
 
-// Only accept one tunnel, owned by a live, signed, foreground client.
-// Run a verified private copy so a path change between validation and exec
-// cannot substitute an untrusted program in the root process.
+// launchd can launch a BundleProgram with a relative argv[0]. Resolve the
+// signed helper itself and require the complete installed layout. Never
+// accept a core path from argv, the working directory or the XPC client.
+private func bundledCore(for executable: URL) throws -> URL {
+    guard executable.isFileURL, executable.baseURL == nil, executable.path.hasPrefix("/")
+    else { throw TunnelStartFailure.coreLocation }
+    let helper = executable.resolvingSymlinksInPath().standardizedFileURL
+    let contents = helper.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    guard contents.lastPathComponent == "Contents",
+          contents.deletingLastPathComponent().pathExtension == "app",
+          helper.path == contents.appendingPathComponent("Library/LaunchServices/\(tunnelLabel)").path
+    else { throw TunnelStartFailure.coreLocation }
+    return contents.appendingPathComponent("Helpers/ThroneCore")
+}
+
+// Copy only data from a bounded regular file, using exclusive creation inside
+// the private directory. Close the writer before checking both signed slices.
+private func copyCore(from path: URL, to output: URL) throws {
+    let fd = open(path.path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)
+    guard fd >= 0 else {
+        if errno == ENOENT { throw TunnelStartFailure.incomplete }
+        throw TunnelStartFailure.coreAccess
+    }
+    let source = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+    defer { try? source.close() }
+    var meta = stat()
+    let limit = 512 * 1024 * 1024
+    guard fstat(fd, &meta) == 0, (meta.st_mode & mode_t(S_IFMT)) == mode_t(S_IFREG),
+          meta.st_size > 0, meta.st_size <= off_t(limit)
+    else { throw TunnelStartFailure.coreAccess }
+    let writer = open(output.path, O_WRONLY | O_CLOEXEC | O_CREAT | O_EXCL | O_NOFOLLOW, 0o600)
+    guard writer >= 0 else { throw TunnelStartFailure.coreStaging }
+    let dest = FileHandle(fileDescriptor: writer, closeOnDealloc: true)
+    var copied = 0
+    while true {
+        let data: Data?
+        do { data = try source.read(upToCount: 1024 * 1024) }
+        catch { throw TunnelStartFailure.coreAccess }
+        guard let chunk = data, !chunk.isEmpty else { break }
+        copied += chunk.count
+        guard off_t(copied) <= meta.st_size else { throw TunnelStartFailure.coreAccess }
+        try dest.write(contentsOf: chunk)
+    }
+    guard off_t(copied) == meta.st_size else { throw TunnelStartFailure.coreAccess }
+    guard fchmod(writer, 0o500) == 0 else { throw TunnelStartFailure.coreStaging }
+    try dest.close()
+}
+
+// A verified private copy prevents a path swap between validation and exec.
+// The privileged process never uses caller-controlled temporary directories.
 private func privateCore() throws -> URL {
+    guard let image = ownSigningInformation()?[kSecCodeInfoMainExecutable as String] as? URL
+    else { throw TunnelStartFailure.coreLocation }
+    let path = try bundledCore(for: image)
     let fs = FileManager.default
-    let base = URL(fileURLWithPath: "/private/var/run", isDirectory: true)
-        .appendingPathComponent("irspeedy-" + UUID().uuidString, isDirectory: true)
-    try fs.createDirectory(at: base, withIntermediateDirectories: false,
-                           attributes: [.posixPermissions: 0o700])
+    let parent = geteuid() == 0 ? URL(fileURLWithPath: "/private/var/run", isDirectory: true)
+                                : fs.temporaryDirectory
+    let base = parent.appendingPathComponent("irspeedy-" + UUID().uuidString, isDirectory: true)
+    guard mkdir(base.path, 0o700) == 0 else { throw TunnelStartFailure.coreStaging }
     let output = base.appendingPathComponent("ThroneCore")
     do {
-        let binaryPath = CommandLine.arguments.first.map { URL(fileURLWithPath: $0) }
-        guard let this = [binaryPath, Bundle.main.executableURL]
-            .compactMap({ $0?.resolvingSymlinksInPath() })
-            .first(where: { $0.path.hasSuffix("/Contents/Library/LaunchServices/\(tunnelLabel)") })
-        else { throw CocoaError(.fileReadNoSuchFile) }
-        let path = this.deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().appendingPathComponent("Helpers/ThroneCore")
-        let fd = open(path.path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)
-        guard fd >= 0 else { throw CocoaError(.fileReadNoPermission) }
-        let source = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
-        defer { try? source.close() }
-        var meta = stat()
-        let limit = 512 * 1024 * 1024
-        guard fstat(fd, &meta) == 0, (meta.st_mode & mode_t(S_IFMT)) == mode_t(S_IFREG),
-              meta.st_size > 0, meta.st_size <= off_t(limit),
-              fs.createFile(atPath: output.path, contents: nil, attributes: [.posixPermissions: 0o700])
-        else { throw CocoaError(.fileReadCorruptFile) }
-        let dest = try FileHandle(forWritingTo: output)
-        var copied = 0
-        while let chunk = try source.read(upToCount: 1024 * 1024), !chunk.isEmpty {
-            copied += chunk.count
-            guard copied <= limit else { throw CocoaError(.fileReadTooLarge) }
-            try dest.write(contentsOf: chunk)
-        }
-        try dest.close()
-        guard off_t(copied) == meta.st_size else { throw CocoaError(.fileReadCorruptFile) }
+        try copyCore(from: path, to: output)
         var code: SecStaticCode?
         var req: SecRequirement?
         guard let rule = peerRequirement("com.irspeedy.client.mac.core"),
               SecRequirementCreateWithString(rule as CFString, [], &req) == errSecSuccess, let requirement = req,
               SecStaticCodeCreateWithPath(output as CFURL, [], &code) == errSecSuccess, let binary = code,
               SecStaticCodeCheckValidity(binary, SecCSFlags(rawValue: kSecCSCheckAllArchitectures), requirement) == errSecSuccess
-        else { throw CocoaError(.fileReadNoPermission) }
+        else { throw TunnelStartFailure.coreSignature }
         return output
     } catch {
         try? fs.removeItem(at: base)
-        throw error
+        throw (error as? TunnelStartFailure) ?? .coreStaging
     }
+}
+
+// Release-only entry point for an unprivileged user. No session data, TUN
+// devices, system settings or registration are used by this loopback test.
+private func verifyPrivateCore() throws {
+    guard geteuid() != 0 else { throw TunnelStartFailure.coreAccess }
+    let path = try privateCore()
+    defer { try? FileManager.default.removeItem(at: path.deletingLastPathComponent()) }
+    let task = Process()
+    task.executableURL = path
+    task.arguments = ["--self-test"]
+    task.environment = ["PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": "/var/empty"]
+    task.standardInput = FileHandle.nullDevice
+    task.standardError = FileHandle.nullDevice
+    task.standardOutput = FileHandle.nullDevice
+    try task.run()
+    task.waitUntilExit()
+    guard task.terminationReason == .exit, task.terminationStatus == 0
+    else { throw TunnelStartFailure.coreLaunch }
 }
 
 private func consoleUser(_ uid: uid_t) -> Bool {
@@ -372,8 +416,10 @@ private final class Tunnel: NSObject, TunnelPeer {
             guard !self.closed, owner == nil, consoleUser(self.uid),
                   var payload = SessionRequest.canonical(request), recoverProxyIfNeeded()
             else { return reply(false) }
-            guard let path = try? privateCore() else {
-                self.startFailure = .incomplete
+            let path: URL
+            do { path = try privateCore() }
+            catch {
+                self.startFailure = (error as? TunnelStartFailure) ?? .coreStaging
                 return reply(false)
             }
             defer { try? FileManager.default.removeItem(at: path.deletingLastPathComponent()) }
@@ -388,7 +434,10 @@ private final class Tunnel: NSObject, TunnelPeer {
             proc.terminationHandler = { [weak self] task in
                 queue.async { [weak self] in self?.didExit(task) }
             }
-            do { try proc.run() } catch { return reply(false) }
+            do { try proc.run() } catch {
+                self.startFailure = .coreLaunch
+                return reply(false)
+            }
             owner = self
             self.child = proc
             self.input = stdin
@@ -548,7 +597,12 @@ private final class Daemon: NSObject, NSXPCListenerDelegate {
             queue.async { recoverProxyAtLaunch() }
             clockQueue.async { _ = ZoneLease.recover() }
         } else {
-            guard Array(CommandLine.arguments.dropFirst()) == ["--verify-service"] else { exit(EXIT_FAILURE) }
+            let arguments = Array(CommandLine.arguments.dropFirst())
+            if arguments == ["--verify-core"] {
+                do { try verifyPrivateCore() } catch { exit(EXIT_FAILURE) }
+                exit(EXIT_SUCCESS)
+            }
+            guard arguments == ["--verify-service"] else { exit(EXIT_FAILURE) }
         }
         let daemon = Daemon()
         let listener = NSXPCListener(machServiceName: privileged ? tunnelLabel : signedCheckLabel)

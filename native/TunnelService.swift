@@ -7,7 +7,11 @@ import CryptoKit
 // The daemon can already be awaiting approval even when register() throws.
 @MainActor
 enum TunnelService {
-    enum Issue: String { case approval, registration, service }
+    enum Issue: String { case approval, registration, handshake }
+    enum Preparation: Equatable {
+        case reused, registered
+        case failed(Issue)
+    }
     static let key = "irspeedyServiceProtocol"
     // Reload a known older registration once. An enabled v4 registration is
     // shared by both modes and survives every subsequent connect/disconnect.
@@ -28,11 +32,12 @@ enum TunnelService {
         return Data(hash.finalize())
     }
 
-    // Only authorize a single registration refresh for a nonresponding,
-    // already enabled service. Never repeat an actual start or bypass denial.
+    // At most one refresh per outage. Never undo a new registration or an
+    // upgrade during the same attempt, even if launchd is slow to answer.
     static func claimRepair(defaults: UserDefaults = .standard, revision: Data,
+                            preparation: Preparation,
                             status: SMAppService.Status, idle: Bool) -> Bool {
-        guard idle, status == .enabled, !Task.isCancelled,
+        guard preparation == .reused, idle, status == .enabled, !Task.isCancelled,
               defaults.data(forKey: repairKey) != revision else { return false }
         defaults.set(revision, forKey: repairKey)
         return true
@@ -42,7 +47,7 @@ enum TunnelService {
                         revision: Data? = nil, repair: Bool = false,
                         status: () -> SMAppService.Status,
                         register: () throws -> Void,
-                        unregister: () async throws -> Void) async -> Issue? {
+                        unregister: () async throws -> Void) async -> Preparation {
         let previous = defaults.integer(forKey: key)
         var state = status()
         // A missing user preference is not evidence that the enabled daemon
@@ -62,20 +67,21 @@ enum TunnelService {
                 try await Task.sleep(nanoseconds: 2_000_000_000)
             } catch {
                 // A stale registration may already have disappeared.
-                if status() == .requiresApproval { return .approval }
-                guard status() == .notRegistered || status() == .notFound else { return .registration }
+                let current = status()
+                if current == .requiresApproval { return .failed(.approval) }
+                guard current == .notRegistered || current == .notFound else { return .failed(.registration) }
             }
             state = status()
-            guard state != .enabled else { return .registration }
+            guard state != .enabled else { return .failed(.registration) }
         }
 
-        guard !Task.isCancelled else { return .registration }
-        if state == .requiresApproval { return .approval }
+        guard !Task.isCancelled else { return .failed(.registration) }
+        if state == .requiresApproval { return .failed(.approval) }
         if state == .enabled {
             if previous == 0 || stored != revision { remember() }
-            return nil
+            return .reused
         }
-        guard state == .notRegistered || state == .notFound else { return .registration }
+        guard state == .notRegistered || state == .notFound else { return .failed(.registration) }
         // A new registration supersedes any saved version, even if the
         // framework reports approval before its status has caught up.
         defaults.removeObject(forKey: key)
@@ -96,34 +102,42 @@ enum TunnelService {
         for delay: UInt64 in [100, 250, 500] {
             guard state == .notRegistered || state == .notFound else { break }
             do { try await Task.sleep(nanoseconds: delay * 1_000_000) }
-            catch { return .registration }
+            catch { return .failed(.registration) }
             state = status()
         }
         if state == .enabled || state == .requiresApproval {
             remember()
-            return state == .enabled ? nil : .approval
+            return state == .enabled ? .registered : .failed(.approval)
         }
-        return pendingApproval ? .approval : .registration
+        return .failed(pendingApproval ? .approval : .registration)
+    }
+
+    static func permissionIssue(_ state: SMAppService.Status) -> Issue? {
+        if state == .requiresApproval { return .approval }
+        return state == .enabled ? nil : .registration
     }
 
     // A Mach service can lag behind its enabled status on first approval.
     // Retry only a read-only handshake, never a request to start a session.
-    static func handshake(status: () -> SMAppService.Status,
+    static func handshake(defaults: UserDefaults = .standard, revision: Data,
+                          status: () -> SMAppService.Status,
                           probe: @MainActor () async -> Bool) async -> Issue? {
-        func permissionIssue() -> Issue? {
-            let state = status()
-            if state == .requiresApproval { return .approval }
-            return state == .enabled ? nil : .registration
-        }
         for delay: UInt64 in [0, 400, 1000, 1800] {
             if delay > 0 {
                 do { try await Task.sleep(nanoseconds: delay * 1_000_000) }
-                catch { return .service }
+                catch { return .handshake }
             }
-            guard !Task.isCancelled else { return .service }
-            if let issue = permissionIssue() { return issue }
-            if await probe() { return permissionIssue() }
+            guard !Task.isCancelled else { return .handshake }
+            if let issue = permissionIssue(status()) { return issue }
+            guard await probe() else { continue }
+            guard !Task.isCancelled else { return .handshake }
+            if let issue = permissionIssue(status()) { return issue }
+            // Only a signed reply while still authorized ends this outage.
+            if defaults.data(forKey: repairKey) == revision {
+                defaults.removeObject(forKey: repairKey)
+            }
+            return nil
         }
-        return permissionIssue() ?? .service
+        return permissionIssue(status()) ?? .handshake
     }
 }
