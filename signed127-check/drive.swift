@@ -30,6 +30,7 @@ func trial(_ retain: Bool) throws {
     }
     if !retain { try fs.removeItem(at: base) }
     payload.append(10)
+    var frameMS = -1
     var ready = false, writeOK = false, unexpected = false
     do {
         try stdin.fileHandleForWriting.write(contentsOf: payload)
@@ -39,6 +40,7 @@ func trial(_ retain: Bool) throws {
         while let chunk = try stream.read(upToCount: 4096), !chunk.isEmpty {
             buffer.append(chunk)
             if let end = buffer.firstIndex(of: 10) {
+                frameMS = Int(1000 * (ProcessInfo.processInfo.systemUptime - start))
                 let frame = String(decoding: buffer[..<end], as: UTF8.self)
                 ready = frame.hasPrefix("READY 0 ") && proc.isRunning
                 unexpected = !ready
@@ -53,7 +55,7 @@ func trial(_ retain: Bool) throws {
     timed.cancel()
     let elapsed = Int(1000 * (ProcessInfo.processInfo.systemUptime - start))
     let state = proc.terminationReason == .exit ? "exit" : "signal"
-    print("signed child write=\(writeOK) ready=\(ready) unexpected=\(unexpected) \(state)=\(proc.terminationStatus) ms=\(elapsed)")
+    print("signed child write=\(writeOK) ready=\(ready) unexpected=\(unexpected) \(state)=\(proc.terminationStatus) frame_ms=\(frameMS) ms=\(elapsed)")
 }
 signal(SIGPIPE, SIG_IGN)
 guard CommandLine.arguments.count == 2, ["keep","unlink"].contains(CommandLine.arguments[1]) else { exit(2) }
