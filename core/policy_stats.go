@@ -109,7 +109,7 @@ func (m *meter) monitor(client *http.Client, targets []string, state activePolic
 			return nil
 		case line := <-commands:
 			if line == "UNSHARE" || strings.HasPrefix(line, "SHARE ") {
-				fmt.Println(share.control(line))
+				fmt.Fprintln(protocolOutput, share.control(line))
 			} else if (line == "CHECK" || line == "LOCATION") && !active[line] {
 				active[line] = true
 				go runProbe(ctx, probe, line, responses)
@@ -117,7 +117,7 @@ func (m *meter) monitor(client *http.Client, targets []string, state activePolic
 		case response := <-responses:
 			delete(active, response.command)
 			encoded, _ := json.Marshal(response.payload)
-			fmt.Printf("%s %s\n", response.command, encoded)
+			fmt.Fprintf(protocolOutput, "%s %s\n", response.command, encoded)
 		case ok := <-replies:
 			checking = false
 			if ok {
@@ -126,19 +126,19 @@ func (m *meter) monitor(client *http.Client, targets []string, state activePolic
 				failures++
 			}
 			if failures >= 3 {
-				fmt.Println(m.report(failures))
+				fmt.Fprintln(protocolOutput, m.report(failures))
 				return failed
 			}
 		case now := <-ticker.C:
 			if !share.live() {
 				share.stop()
-				fmt.Println(share.response(false))
+				fmt.Fprintln(protocolOutput, share.response(false))
 			}
 			if !state.hotspot.live(true) {
 				return failed
 			}
-			fmt.Println(m.report(failures))
-			fmt.Println(m.usage.frame())
+			fmt.Fprintln(protocolOutput, m.report(failures))
+			fmt.Fprintln(protocolOutput, m.usage.frame())
 			if !checking && !now.Before(next) {
 				checking = true
 				next = now.Add(20 * time.Second)

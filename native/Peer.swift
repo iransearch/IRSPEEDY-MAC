@@ -18,8 +18,9 @@ protocol TunnelPeer {
 // Keep the v3 selectors and reply types. Only a client that received false
 // from start reads a failure marker with traffic(). Older helpers return "".
 // Never relay arbitrary core output, OS errors or service replies to Flutter.
-enum TunnelStartFailure: String, Sendable {
+enum TunnelStartFailure: String, Error, Sendable {
     case engine, network, health, incomplete, service
+    case coreLocation, coreAccess, coreStaging, coreSignature, coreLaunch
 
     static func exited(_ status: Int32, normally: Bool) -> Self {
         guard normally else { return .engine }
@@ -37,20 +38,31 @@ enum TunnelStartFailure: String, Sendable {
         case Self.network.marker: return .network
         case Self.health.marker: return .health
         case Self.incomplete.marker: return .incomplete
+        case Self.coreLocation.marker: return .coreLocation
+        case Self.coreAccess.marker: return .coreAccess
+        case Self.coreStaging.marker: return .coreStaging
+        case Self.coreSignature.marker: return .coreSignature
+        case Self.coreLaunch.marker: return .coreLaunch
         default: return .engine
         }
     }
 }
 
-// Bind every endpoint to a Developer ID binary issued to the current signer.
-func peerRequirement(_ identifier: String) -> String? {
+// Read the identity and executable of the running image, independent of argv.
+func ownSigningInformation() -> [String: Any]? {
     var code: SecCode?
     var info: CFDictionary?
     var snapshot: SecStaticCode?
     guard SecCodeCopySelf([], &code) == errSecSuccess, let own = code,
           SecCodeCopyStaticCode(own, [], &snapshot) == errSecSuccess, let binary = snapshot,
-          SecCodeCopySigningInformation(binary, SecCSFlags(rawValue: kSecCSSigningInformation), &info) == errSecSuccess,
-          let team = (info as? [String: Any])?[kSecCodeInfoTeamIdentifier as String] as? String,
+          SecCodeCopySigningInformation(binary, SecCSFlags(rawValue: kSecCSSigningInformation), &info) == errSecSuccess
+    else { return nil }
+    return info as? [String: Any]
+}
+
+// Bind every endpoint to a Developer ID binary issued to the current signer.
+func peerRequirement(_ identifier: String) -> String? {
+    guard let team = ownSigningInformation()?[kSecCodeInfoTeamIdentifier as String] as? String,
           team.range(of: "^[A-Z0-9]{10}$", options: .regularExpression) != nil else { return nil }
     return "anchor apple generic and identifier \"\(identifier)\" and certificate leaf[subject.OU] = \"\(team)\" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists"
 }

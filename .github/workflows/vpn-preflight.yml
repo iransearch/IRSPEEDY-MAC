@@ -1,0 +1,45 @@
+name: Intel Mac VPN connectivity check
+on:
+  push:
+    branches: ['checks/vpn-intel']
+permissions:
+  contents: read
+jobs:
+  tunnel:
+    if: >-
+      github.repository_id == '1517933987' &&
+      github.repository_owner_id == '123422113' &&
+      github.actor == 'iransearch' &&
+      github.actor_id == '123422113' &&
+      github.triggering_actor == 'iransearch' &&
+      github.event.before == '1f4589ca411f695a148d7f4f3bc08093d10ec32c' &&
+      github.run_attempt == '1'
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Validate signed helper path logic and service recovery
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$(uname -m)" = x86_64
+          sw_vers -productVersion
+          export MACOSX_DEPLOYMENT_TARGET=13.0
+          xcrun swiftc -typecheck -swift-version 5 -import-objc-header native/ProxyLease.h native/Peer.swift native/Daemon.swift
+          sed '/^flutter create/,$d' ci/bootstrap.sh > ci/check-native.sh
+          bash ci/check-native.sh
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Verify the pinned offline source archive and compile the Go tests
+        run: bash vpn-preflight/compile.sh
+      - name: Verify encrypted traffic through a temporary utun and restoration
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$(id -u)" != 0
+          sudo -n /usr/bin/env -i PATH=/usr/bin:/bin:/usr/sbin:/sbin HOME=/var/empty IRSPEEDY_PREFLIGHT=github-hosted "$RUNNER_TEMP/tunnel.test" -test.v -test.run '^TestDarwinTunnel$' -test.timeout=90s | tee "$RUNNER_TEMP/tun-result"
+          grep -q '^--- PASS: TestDarwinTunnel ' "$RUNNER_TEMP/tun-result"

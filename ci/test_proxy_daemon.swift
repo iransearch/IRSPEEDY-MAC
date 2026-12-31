@@ -136,3 +136,48 @@ private func testNetworkLease() {
 }
 
 testNetworkLease()
+
+private func expectCoreFailure(_ failure: TunnelStartFailure, _ work: () throws -> Void) {
+    do {
+        try work()
+        preconditionFailure("unexpectedly accepted an invalid core")
+    } catch { precondition((error as? TunnelStartFailure) == failure) }
+}
+
+private func testCoreFiles() throws {
+    let fs = FileManager.default
+    let base = fs.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    try fs.createDirectory(at: base, withIntermediateDirectories: false)
+    defer { try? fs.removeItem(at: base) }
+    let contents = base.appendingPathComponent("Installed App.app/Contents")
+    let helper = contents.appendingPathComponent("Library/LaunchServices/\(tunnelLabel)")
+    let core = contents.appendingPathComponent("Helpers/ThroneCore")
+    try fs.createDirectory(at: helper.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try fs.createDirectory(at: core.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try Data([1]).write(to: helper)
+    let resolved = try bundledCore(for: helper)
+    precondition(resolved.path == core.deletingLastPathComponent().resolvingSymlinksInPath().appendingPathComponent("ThroneCore").path)
+    for wrong in [URL(fileURLWithPath: "/Contents/Library/LaunchServices/\(tunnelLabel)"),
+                  helper.deletingLastPathComponent().appendingPathComponent("other"),
+                  contents.appendingPathComponent("MacOS/\(tunnelLabel)")] {
+        expectCoreFailure(.coreLocation) { _ = try bundledCore(for: wrong) }
+    }
+
+    let copy = base.appendingPathComponent("private-copy")
+    expectCoreFailure(.incomplete) { try copyCore(from: resolved, to: copy) }
+    try fs.createSymbolicLink(at: core, withDestinationURL: helper)
+    expectCoreFailure(.coreAccess) { try copyCore(from: resolved, to: copy) }
+    try fs.removeItem(at: core)
+    let bytes = Data(repeating: 89, count: 1024 * 1024 + 19)
+    try bytes.write(to: core)
+    try copyCore(from: resolved, to: copy)
+    let saved = try Data(contentsOf: copy)
+    let permissions = try fs.attributesOfItem(atPath: copy.path)[.posixPermissions] as? NSNumber
+    precondition(saved == bytes && permissions?.intValue == 0o500)
+    expectCoreFailure(.coreStaging) { try copyCore(from: resolved, to: copy) }
+    for failure in [TunnelStartFailure.coreLocation, .coreAccess, .coreStaging, .coreSignature, .coreLaunch] {
+        precondition(TunnelStartFailure.reported(failure.marker) == failure)
+        precondition(TunnelStartFailure.reported(failure.marker + " extra") == .engine)
+    }
+}
+try testCoreFiles()

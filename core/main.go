@@ -34,6 +34,31 @@ const loopback = "127.0.0.1"
 var failed = errors.New("connection failed")
 var errNoInterface = errors.New("no default interface")
 
+// Only explicit adapter frames may reach the owner. Throne's network
+// monitor can print diagnostics before READY, which would otherwise close
+// the owner's pipe before the core can report its network exit status.
+var protocolOutput = os.Stdout
+
+func isolateProtocol(stdout *os.File) (*os.File, error) {
+	discard, err := os.OpenFile(os.DevNull, os.O_WRONLY, 0)
+	if err != nil {
+		return nil, err
+	}
+	defer discard.Close()
+	original := int(stdout.Fd())
+	fd, err := syscall.Dup(original)
+	if err != nil {
+		return nil, err
+	}
+	syscall.CloseOnExec(fd)
+	// Redirect the descriptor itself, including cached writers and C code.
+	if err := syscall.Dup2(int(discard.Fd()), original); err != nil {
+		syscall.Close(fd)
+		return nil, err
+	}
+	return os.NewFile(uintptr(fd), "protocol"), nil
+}
+
 // Keep one-shot measurements inside a pool, without an auto-selector
 // racing the foreground request with its own background benchmark.
 func routePool(tag string, members []string, target string) object {
@@ -88,6 +113,30 @@ func (r *reservations) release() {
 		_ = l.Close()
 	}
 	*r = nil
+}
+
+// Build the actual device configuration without opening a TUN or changing
+// routes, so release tests can check it against the pinned engine.
+func configureTUN(config object) {
+	config["inbounds"] = []object{
+		{"type": "tun", "tag": "device", "auto_route": true, "strict_route": true,
+			"address":               []string{"172.19.0.1/30", "fdfe:dcba:9876::1/126"},
+			"route_exclude_address": []string{"127.0.0.0/8", "::1/128"}, "mtu": 1400},
+	}
+	config["dns"] = object{"servers": []object{
+		{"type": "https", "tag": "secure", "server": "8.8.8.8",
+			"tls": object{"enabled": true, "server_name": "dns.google"}, "detour": "pool"},
+		{"type": "udp", "tag": "dns-direct", "server": "9.9.9.9"},
+	}, "final": "secure"}
+	config["route"] = object{"final": "pool", "auto_detect_interface": true,
+		"default_domain_resolver": "dns-direct"}
+}
+
+func addProbe(config object, port int, name, pass string) {
+	config["inbounds"] = append(config["inbounds"].([]object), object{
+		"type": "mixed", "tag": "probe", "listen": loopback, "listen_port": port,
+		"users": []object{{"username": name, "password": pass}},
+	})
 }
 
 // Xray profiles each get one authenticated loopback bridge and one exact
@@ -172,28 +221,14 @@ func serve(profiles []object, target string, check, tun bool, stop <-chan struct
 		if err := waitForNetwork(stop, func() bool { return netmon.DefaultInterface() != nil }); err != nil {
 			return err
 		}
-		config["inbounds"] = []object{
-			{"type": "tun", "tag": "device", "auto_route": true, "strict_route": true,
-				"address":               []string{"172.19.0.1/30", "fdfe:dcba:9876::1/126"},
-				"route_exclude_address": []string{"127.0.0.0/8", "::1/128"}, "mtu": 1400},
-		}
-		config["dns"] = object{"servers": []object{
-			{"type": "https", "tag": "secure", "server": "8.8.8.8",
-				"tls": object{"enabled": true, "server_name": "dns.google"}, "detour": "pool"},
-			{"type": "udp", "tag": "dns-direct", "server": "9.9.9.9"},
-		}, "final": "secure"}
-		config["route"] = object{"final": "pool", "auto_detect_interface": true,
-			"default_domain_resolver": "dns-direct"}
+		configureTUN(config)
 	} else {
 		probePort, err = ports.allocate()
 		if err != nil {
 			return err
 		}
 	}
-	config["inbounds"] = append(config["inbounds"].([]object), object{
-		"type": "mixed", "tag": "probe", "listen": loopback, "listen_port": probePort,
-		"users": []object{{"username": name, "password": pass}},
-	})
+	addProbe(config, probePort, name, pass)
 	state, err := policy.compile(config, tun, len(smartMembers) > 0, allWireGuard)
 	if err != nil {
 		return err
@@ -283,7 +318,7 @@ func serve(profiles []object, target string, check, tun bool, stop <-chan struct
 			continue
 		}
 		if check {
-			fmt.Println("ThroneCore loopback check passed")
+			fmt.Fprintln(protocolOutput, "ThroneCore loopback check passed")
 			return nil
 		}
 		if tun {
@@ -292,7 +327,7 @@ func serve(profiles []object, target string, check, tun bool, stop <-chan struct
 		if policy.Share != nil && sharing.start(*policy.Share) != nil {
 			return failed
 		}
-		fmt.Printf("READY %d %d\n", port, max(1, delay.Milliseconds()))
+		fmt.Fprintf(protocolOutput, "READY %d %d\n", port, max(1, delay.Milliseconds()))
 		if !policy.session {
 			// The Flutter owner validates READY while the child is alive,
 			// then immediately closes stdin. Do not start a heartbeat.
@@ -353,6 +388,12 @@ func run() error {
 }
 
 func main() {
+	output, err := isolateProtocol(os.Stdout)
+	if err != nil {
+		os.Exit(1)
+	}
+	protocolOutput = output
+	defer output.Close()
 	if err := run(); err != nil {
 		if len(os.Args) == 2 && os.Args[1] == "--self-test" {
 			fmt.Fprintln(os.Stderr, "Loopback test:", err)
