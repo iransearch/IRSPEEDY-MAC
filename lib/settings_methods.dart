@@ -79,23 +79,23 @@ class _MethodsState extends State<_Methods> {
     title: 'روش‌های اتصال', subtitle: 'فعال‌سازی و غیرفعال‌سازی روش‌های اتصال',
     onSave: _save, busy: busy, notice: notice,
     child: _CardList(children: [
-      _Option(key: const ValueKey('mode-tunnel'), icon: Icons.language,
+      _Option(large: true, height: 80, key: const ValueKey('mode-tunnel'), icon: Icons.language,
         title: 'وی‌پی‌ان سراسری', hint: split ? 'تقسیم تونل روشن است' : gaming ? 'DNS هوشمند روشن است' : 'اتصال کل ترافیک مک به VPN',
         value: mode == Mode.tunnel, onTap: () => _choose(Mode.tunnel)),
-      _Option(key: const ValueKey('mode-proxy'), icon: Icons.dns_outlined, accent: const Color(0xff7c3aed),
+      _Option(large: true, height: 80, key: const ValueKey('mode-proxy'), icon: Icons.dns_outlined, accent: const Color(0xff7c3aed),
         title: 'پروکسی سیستمی', hint: 'اعمال روی تنظیمات شبکه مک',
         value: mode == Mode.proxy, onTap: () => _choose(Mode.proxy)),
-      _Option(key: const ValueKey('settings-dns'), icon: Icons.language, accent: const Color(0xff2563eb),
+      _Option(large: true, height: 80, key: const ValueKey('settings-dns'), icon: Icons.language, accent: const Color(0xff2563eb),
         title: 'DNS هوشمند', hint: 'حالت بازی با اینترنت مستقیم و DNS امن',
         value: gaming, onTap: () => setState(() {
           gaming = !gaming;
           if (gaming) { mode = Mode.tunnel; split = false; }
           notice = null;
         })),
-      _Option(key: const ValueKey('settings-split'), icon: Icons.call_split, accent: const Color(0xff0d9488),
+      _Option(large: true, height: 80, key: const ValueKey('settings-split'), icon: Icons.call_split, accent: const Color(0xff0d9488),
         title: 'تقسیم تونل', hint: 'انتخاب برنامه‌هایی که از تونل امن عبور کنند',
         status: split ? 'فعال' : 'غیرفعال', onTap: () => _pickApps()),
-      _Option(key: const ValueKey('settings-routes'), icon: Icons.route_outlined, accent: const Color(0xff64748b),
+      _Option(large: true, height: 80, key: const ValueKey('settings-routes'), icon: Icons.route_outlined, accent: const Color(0xff64748b),
         title: 'مسیر سایت‌ها و نشانی‌ها', hint: 'انتخاب مقصدهای امن یا مستقیم', onTap: _routes),
     ]),
   );

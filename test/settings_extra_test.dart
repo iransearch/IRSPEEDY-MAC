@@ -28,6 +28,13 @@ void main() {
     theme: ThemeData.dark(), home: child,
   );
 
+  Future<void> tapKey(WidgetTester tester, String key) async {
+    final target = find.byKey(ValueKey(key));
+    await tester.ensureVisible(target);
+    await tester.tap(target);
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('split picker bulk operations preserve hidden choices and reject overflow', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(420, 610);
@@ -91,13 +98,6 @@ void main() {
     expect(link.phase, Phase.connected);
     expect(tester.takeException(), isNull);
   });
-
-  Future<void> tapKey(WidgetTester tester, String key) async {
-    final target = find.byKey(ValueKey(key));
-    await tester.ensureVisible(target);
-    await tester.tap(target);
-    await tester.pumpAndSettle();
-  }
 
   testWidgets('Windows settings pages keep cancelled edits isolated and confirm compatible methods', (tester) async {
     tester.view.devicePixelRatio = 1;
