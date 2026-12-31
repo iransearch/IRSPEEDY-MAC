@@ -2,13 +2,14 @@
 package main
 
 import (
-	"ThroneCore/internal/netmon"
-	"ThroneCore/internal/xray"
 	"crypto/rand"
 	"encoding/json"
 	"fmt"
-	"github.com/sagernet/sing/common/control"
 	"maps"
+
+	"ThroneCore/internal/netmon"
+	"ThroneCore/internal/xray"
+	"github.com/sagernet/sing/common/control"
 )
 
 // Materialize fresh gates and fresh transport objects on every call, even
@@ -24,7 +25,6 @@ func (b *transportBatch) prepare(ports *reservations, profiles []object, prefix 
 	var in, out, rules, endpoints, nodes []object
 	for i, original := range profiles {
 		profile := maps.Clone(original)
-
 		tag := fmt.Sprintf("%s%d", prefix, i)
 		profile["tag"] = tag
 		switch profile["type"] {
@@ -97,7 +97,6 @@ func (b *transportBatch) start(tun bool) error {
 		if err := stack.Start(options); err != nil {
 			return err
 		}
-
 	}
 
 	return nil

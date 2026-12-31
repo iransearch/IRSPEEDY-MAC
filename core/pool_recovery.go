@@ -97,7 +97,7 @@ func (c *recoveryClock) finish(now time.Time, res reviewResult) {
 	if res.attempt {
 		c.wait = min(10*time.Minute, max(time.Minute, 2*c.wait))
 		c.next = now.Add(c.wait)
-	} else if !res.canceled && !res.discovery {
+	} else if !res.canceled {
 		// Avoid repeatedly spending two TLS rounds on an ambiguous path.
 		c.next = now.Add(time.Minute)
 	}
@@ -153,7 +153,7 @@ func (a *review) bothFailed(ctx context.Context, tags []string) bool {
 		return false
 	}
 	// Never route either TLS request via the policy/AI selector.
-	paths := [2]*url.URL{a.paths[tags[0]], a.paths[tags[1%len(tags)]]}
+	paths := [2]*url.URL{a.paths[tags[0]], a.paths[tags[min(1, len(tags)-1)]]}
 	if paths[0] == nil || paths[1] == nil {
 		return false
 	}
@@ -229,7 +229,8 @@ func (a *review) ConfirmPoolExhausted(ctx context.Context) (result reviewResult)
 	if !a.physical(ctx) {
 		return
 	}
-	_, _, all := a.health.MainPoolState()
+	initial, _, all := a.health.MainPoolState()
+	result.stall = initial == "STALLED"
 	tags := slices.Clone(all)
 	if a.discovery {
 		tags = a.health.MainPoolUnmeasured()
@@ -254,7 +255,9 @@ func (a *review) ConfirmPoolExhausted(ctx context.Context) (result reviewResult)
 	}
 	if len(stalls) > 0 {
 		result.stall = true
-		a.health.RecordMainPoolStalls(a.generation, stalls)
+		if !a.health.RecordMainPoolStalls(a.generation, stalls) {
+			return
+		}
 	}
 	if a.discovery || !a.valid(ctx) {
 		return

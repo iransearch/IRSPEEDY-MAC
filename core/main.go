@@ -207,7 +207,6 @@ func serve(profiles []object, target string, check, tun bool, stop <-chan struct
 	name, pass := rand.Text(), rand.Text()
 	auth := url.UserPassword(name, pass)
 	if tun {
-
 		configureTUN(config)
 	} else {
 		probePort, err = ports.allocate()
@@ -336,7 +335,7 @@ func run() error {
 	done := make(chan struct{})
 	var commands chan string
 	if request.Policy.session {
-		commands = make(chan string, 8)
+		commands = make(chan string, 64)
 	}
 	go func() { readControls(input, commands); close(done) }()
 	go func() {

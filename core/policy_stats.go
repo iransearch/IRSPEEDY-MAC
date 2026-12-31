@@ -8,7 +8,6 @@ import (
 	"net"
 	"net/url"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"time"
 
@@ -126,15 +125,29 @@ func (m *meter) monitor(ctx context.Context, state activePolicy, commands <-chan
 	var jobCtx context.Context
 	var cancel context.CancelFunc
 	results := make(chan reviewResult, 1)
-	var retiring sync.WaitGroup
+	// The owner terminates a stuck engine. Never launch another rebuild while
+	// a previous generation is still retiring, even if a transport hangs.
+	var retiredDone <-chan struct{}
+	var retirementDeadline, reviewDeadline time.Time
+	var baseline bool
+	var generation uint64
 	defer func() {
 		if cancel != nil {
 			cancel()
-			if r := <-results; r.candidate != nil {
-				r.candidate.close()
+			select {
+			case r := <-results:
+				if r.candidate != nil {
+					r.candidate.close()
+				}
+			case <-time.After(2 * time.Second):
 			}
 		}
-		retiring.Wait()
+		if retiredDone != nil {
+			select {
+			case <-retiredDone:
+			case <-time.After(2 * time.Second):
+			}
+		}
 	}()
 	failures := 0
 	for {
@@ -144,7 +157,7 @@ func (m *meter) monitor(ctx context.Context, state activePolicy, commands <-chan
 		case line := <-commands:
 			if change, ok := parseEnvironment(line); ok {
 				group.SetScreenOff(change.mode == "OFF" || change.paused())
-				if change.generation != env.generation || change.paused() != env.paused() {
+				if (baseline && change.generation != env.generation) || change.paused() != env.paused() {
 					if cancel != nil {
 						cancel()
 					}
@@ -157,6 +170,7 @@ func (m *meter) monitor(ctx context.Context, state activePolicy, commands <-chan
 						selector.InvalidateMainPool()
 					}
 				}
+				baseline = true
 				env = change
 				next = time.Time{}
 			} else if line == "UNSHARE" || strings.HasPrefix(line, "SHARE ") {
@@ -169,25 +183,33 @@ func (m *meter) monitor(ctx context.Context, state activePolicy, commands <-chan
 			delete(active, response.command)
 			encoded, _ := json.Marshal(response.payload)
 			fmt.Fprintf(protocolOutput, "%s %s\n", response.command, encoded)
+		case <-retiredDone:
+			retiredDone = nil
 		case result := <-results:
 			var err error
 			if result.candidate != nil {
 				retired, problem := p.publish(result.candidate, func() bool {
 					return result.current(time.Now()) && job.valid(jobCtx)
 				})
-				retiring.Go(retired.close)
+				done := make(chan struct{})
+				retiredDone = done
+				retirementDeadline = time.Now().Add(8 * time.Second)
+				go func() { defer close(done); retired.close() }()
 				err = problem
 			}
 			if jobCtx.Err() != nil {
 				result.canceled = true
 			}
 			cancel()
-			cancel = nil
+			job, jobCtx, cancel = nil, nil, nil
 			clock.finish(time.Now(), result)
 			if err != nil {
 				return err
 			}
 		case now := <-ticker.C:
+			if (retiredDone != nil && now.After(retirementDeadline)) || (cancel != nil && now.After(reviewDeadline)) {
+				return failed
+			}
 			if !share.live() {
 				share.stop()
 				fmt.Fprintln(protocolOutput, share.response(false))
@@ -198,20 +220,28 @@ func (m *meter) monitor(ctx context.Context, state activePolicy, commands <-chan
 			if !env.paused() && !now.Before(next) {
 				next = now.Add(env.period())
 				current := p.active
-				status, gen, _ := current.selector.MainPoolState()
+				status, gen, tags := current.selector.MainPoolState()
+				if generation != gen && status != "USABLE" {
+					clock.invalidate()
+				}
+				generation = gen
 				if exhausted(status) {
-					failures = min(2, failures+1)
+					failures = 1
 				} else {
 					failures = 0
 				}
 				if cancel != nil && !job.valid(jobCtx) {
 					cancel()
 				}
-				if clock.due(now, status) {
+				if retiredDone == nil && clock.due(now, status) {
 					job = &review{health: current.selector, paths: current.paths, generation: gen,
 						iface: physicalName(), since: clock.since, discovery: clock.discovery,
 						network: physicalName, online: physicalInternet, pair: confirmPoolTLS, test: recoverMember, stage: p.stage}
-					jobCtx, cancel = context.WithCancel(ctx)
+					// Two physical checks, two paired TLS checks, one 8 s
+					// transfer per wave, queue slack and a bounded staging period.
+					budget := time.Duration((len(tags)+3)/4)*12*time.Second + 40*time.Second
+					jobCtx, cancel = context.WithTimeout(ctx, budget)
+					reviewDeadline = now.Add(budget + 8*time.Second)
 					go func(ctx context.Context, a *review) {
 						if !current.complete() {
 							results <- reviewResult{canceled: true}

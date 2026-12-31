@@ -23,14 +23,14 @@ func TestBoundedIPC(t *testing.T) {
 	// All reads share the same small buffer. A complete initial frame can
 	// be followed immediately by more than one command without truncation.
 	header := strings.Repeat("x", 8<<20-1) + "\n"
-	input := bufio.NewReader(strings.NewReader(header + "CHECK\nLOCATION\nSHARE {}\nUNSHARE\n"))
+	input := bufio.NewReader(strings.NewReader(header + "CHECK\nLOCATION\nENV SLEEP 1\nENV ON 2\nSHARE {}\nUNSHARE\n"))
 	got, err := initialFrame(input)
 	if err != nil || len(got) != len(header) || got[len(got)-1] != '\n' {
 		t.Fatal("valid initial frame refused")
 	}
 	commands := make(chan string, 8)
 	readControls(input, commands)
-	for _, want := range []string{"CHECK", "LOCATION", "SHARE {}", "UNSHARE"} {
+	for _, want := range []string{"CHECK", "LOCATION", "ENV SLEEP 1", "ENV ON 2", "SHARE {}", "UNSHARE"} {
 		if len(commands) == 0 || <-commands != want {
 			t.Fatal("lost control command")
 		}

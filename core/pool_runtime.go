@@ -29,8 +29,11 @@ type poolRuntime struct {
 }
 
 func (r *poolRuntime) close() {
+	if r.selector != nil {
+		r.selector.RetireMainPool()
+	}
 	if r.engine != nil {
-		r.engine.CloseWithTimeout(r.cancel, 2*time.Second, func(...any) {}, true)
+		r.engine.CloseWithTimeout(r.cancel, 2*time.Second, func(...any) {}, false)
 	}
 	r.batch.close()
 }
@@ -45,7 +48,7 @@ type poolSession struct {
 
 func newPoolSession(profiles []object, target string, tun bool) (*poolSession, error) {
 	p := &poolSession{profiles: slices.Clone(profiles), target: target, tun: tun}
-	r, err := startPool(p.profiles, target, tun, false)
+	r, err := startPool(context.Background(), p.profiles, target, tun, false)
 	if err != nil {
 		return nil, err
 	}
@@ -88,7 +91,7 @@ func memberPaths(config object, port int, tags []string) map[string]*url.URL {
 	return paths
 }
 
-func startPool(profiles []object, target string, tun, check bool) (*poolRuntime, error) {
+func startPool(ctx context.Context, profiles []object, target string, tun, check bool) (*poolRuntime, error) {
 	var ports reservations
 	defer ports.release()
 	port, err := ports.allocate()
@@ -124,8 +127,14 @@ func startPool(profiles []object, target string, tun, check bool) (*poolRuntime,
 		return nil, err
 	}
 	ports.release()
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
 	if err := r.batch.start(tun); err != nil {
 		return nil, err
+	}
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
 	}
 	r.engine, r.cancel, err = boxmain.Create(data, r.batch.stack.PublishBoxContext)
 	if err != nil {
@@ -133,7 +142,7 @@ func startPool(profiles []object, target string, tun, check bool) (*poolRuntime,
 	}
 	out, _ := service.FromContext[adapter.OutboundManager](r.engine.Context()).Outbound("pool")
 	r.selector, _ = out.(*group.AutoSelector)
-	if r.selector == nil || !r.complete() {
+	if ctx.Err() != nil || r.selector == nil || !r.complete() {
 		return nil, failed
 	}
 	ready = true
@@ -174,7 +183,7 @@ func (p *poolSession) stage(ctx context.Context) *poolRuntime {
 	if ctx.Err() != nil {
 		return nil
 	}
-	next, err := startPool(shuffled(p.profiles), p.target, p.tun, false)
+	next, err := startPool(ctx, shuffled(p.profiles), p.target, p.tun, false)
 	if err != nil {
 		return nil
 	}

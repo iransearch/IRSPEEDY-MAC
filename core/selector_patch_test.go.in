@@ -3,6 +3,7 @@ package group
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"sync"
 	"testing"
@@ -165,7 +166,9 @@ func TestIRSConcurrentProbeBudget(t *testing.T) {
 	}
 	h := s.members["member-0"]
 	h.put(rttFailed, time.Now())
-	allocs := testing.AllocsPerRun(100, func() { s.MainPoolState() })
+	start := time.Now()
+	allocs := testing.AllocsPerRun(10000, func() { s.MainPoolState() })
+	t.Logf("single-member memory poll, %v per observation, %.0f allocs", time.Since(start)/10000, allocs)
 	if allocs != 0 || roundRequested(s) || h.probes != 1 {
 		t.Fatal("memory poll allocated, scheduled a request or changed the ring")
 	}
@@ -210,4 +213,22 @@ func TestIRSShutdownWhileQueued(t *testing.T) {
 	if s.pauseCallback != nil || len(s.evidence.slots) != 4 {
 		t.Fatal("late callback or probe registered after shutdown")
 	}
+}
+
+func TestIRSFullReservePollCost(t *testing.T) {
+	tags := make([]string, 512)
+	for i := range tags {
+		tags[i] = fmt.Sprintf("member-%d", i)
+	}
+	s := irsSelector(t, tags...)
+	for _, h := range s.members {
+		h.put(rttFailed, time.Now())
+	}
+	start := time.Now()
+	allocations := testing.AllocsPerRun(200, func() { s.MainPoolState() })
+	if allocations != 0 || roundRequested(s) {
+		t.Fatal("expensive memory-only review")
+	}
+	t.Logf("512-member memory poll, %v per observation, %.0f allocs", time.Since(start)/200, allocations)
+	irsState(t, s, "DEAD")
 }

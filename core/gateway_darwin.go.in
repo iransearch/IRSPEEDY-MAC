@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//go:build darwin
+
+package control
+
+import (
+	"net/netip"
+	"syscall"
+
+	"golang.org/x/net/route"
+)
+
+// Darwin aligns some RIB records to four bytes. syscall.ParseRoutingMessage
+// casts their headers to eight-byte aligned structs and aborts under checkptr.
+// x/net/route reads the wire fields instead. Preserve the default-route filter
+// for both address families and the actual interface, including scoped IPv6.
+func GatewayAddresses(index int) []netip.Addr {
+	data, err := syscall.RouteRIB(syscall.NET_RT_FLAGS, syscall.RTF_GATEWAY)
+	if err != nil {
+		return nil
+	}
+	messages, err := route.ParseRIB(route.RIBType(syscall.NET_RT_FLAGS), data)
+	if err != nil {
+		return nil
+	}
+	var result []netip.Addr
+	for _, msg := range messages {
+		m, ok := msg.(*route.RouteMessage)
+		if !ok || m.Index != index || m.Flags&syscall.RTF_GATEWAY == 0 || len(m.Addrs) <= syscall.RTAX_GATEWAY {
+			continue
+		}
+		if !gatewayIP(m.Addrs[syscall.RTAX_DST]).IsUnspecified() {
+			continue
+		}
+		if addr := gatewayIP(m.Addrs[syscall.RTAX_GATEWAY]); addr.IsValid() {
+			result = append(result, addr)
+		}
+	}
+	return result
+}
+
+func gatewayIP(a route.Addr) netip.Addr {
+	switch v := a.(type) {
+	case *route.Inet4Addr:
+		return netip.AddrFrom4(v.IP)
+	case *route.Inet6Addr:
+		ip := v.IP
+		if netip.AddrFrom16(ip).IsLinkLocalUnicast() {
+			ip[2], ip[3] = 0, 0
+		}
+		return netip.AddrFrom16(ip)
+	default:
+		return netip.Addr{}
+	}
+}

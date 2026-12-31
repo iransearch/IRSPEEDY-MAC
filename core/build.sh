@@ -71,15 +71,21 @@ tags=with_clash_api,with_quic,with_wireguard,with_utls,with_gvisor,badlinkname,t
 # Use the same authenticated 204 criteria for background member ranking
 # as for list probes. Keep the module cache and shipped upstream pristine.
 module=github.com/sagernet/sing-box
-go mod download "$module"
+sing=github.com/sagernet/sing
+go mod download "$module" "$sing"
+singDir=$(go list -mod=readonly -m -f '{{.Dir}}' "$sing")
+test -f "$singDir/common/control/gateway_bsd.go"
+cp -R "$singDir" "$work/sing"
+chmod -R u+w "$work/sing"
 boxDir=$(go list -mod=readonly -m -f '{{.Dir}}' "$module")
 test -f "$boxDir/protocol/group/autoselector.go"
 cp -R "$boxDir" "$work/sing-box"
 chmod -R u+w "$work/sing-box"
-python3 "$sourceDir/core/adapt_pool.py" "$work/sing-box"
+python3 "$sourceDir/core/adapt_pool.py" "$work/sing-box" "$work/sing"
 cp go.mod "$work/pool.mod"
 cp go.sum "$work/pool.sum"
-go mod edit -modfile="$work/pool.mod" -replace="$module=$work/sing-box"
+go mod edit -modfile="$work/pool.mod" -replace="$module=$work/sing-box" -replace="$sing=$work/sing"
+go test -modfile="$work/pool.mod" -mod=readonly -tags "$tags" -ldflags "$flags" -run TestIRS "$module/protocol/group"
 go test -modfile="$work/pool.mod" -mod=readonly -tags "$tags" -ldflags "$flags" ./cmd/irspeedy
 for goarch in amd64 arm64; do
     arch=$goarch

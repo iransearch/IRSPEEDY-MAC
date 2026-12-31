@@ -26,9 +26,9 @@ func TestPoolLiveReplacement(t *testing.T) {
 		for i := range profiles {
 			profiles[i] = profile
 		}
-		r, err := startPool(profiles, server.URL, false, true)
+		r, err := startPool(t.Context(), profiles, server.URL, false, true)
 		if err != nil {
-			t.Fatalf("fixture generation %d failed: %v", n, err)
+			t.Fatalf("fixture generation %d failed", n)
 		}
 		return r
 	}
@@ -62,6 +62,9 @@ func TestPoolLiveReplacement(t *testing.T) {
 	}
 	verify()
 	init := runtime.NumGoroutine()
+	var before, after runtime.MemStats
+	runtime.GC()
+	runtime.ReadMemStats(&before)
 	for i := 0; i < 5; i++ {
 		old := p.active
 		next := create(1 + i%2)
@@ -79,19 +82,23 @@ func TestPoolLiveReplacement(t *testing.T) {
 	if profile["type"] != "xray" || profile["tag"] != nil {
 		t.Fatal("subscription modified")
 	}
-	if _, err := startPool([]object{{"type": "invalid"}}, server.URL, false, true); err == nil {
+	if _, err := startPool(t.Context(), []object{{"type": "invalid"}}, server.URL, false, true); err == nil {
 		t.Fatal("broken config accepted")
 	}
 	verify()
 	// A corrupted bridge cannot be considered a successful rollback.
 	other := create(1)
-	defer other.close()
+
 	if !p.bridge.Replace(p.active.selector, other.selector) {
 		t.Fatal("fixture setup")
 	}
 	if _, err := p.publish(other, func() bool { return true }); err == nil {
 		t.Fatal("missing safe owner teardown")
 	}
+	if !p.bridge.Replace(other.selector, p.active.selector) {
+		t.Fatal("restore fixture")
+	}
+	other.close()
 	end := time.Now().Add(2 * time.Second)
 	for runtime.NumGoroutine() > init+20 && time.Now().Before(end) {
 		time.Sleep(20 * time.Millisecond)
@@ -99,16 +106,24 @@ func TestPoolLiveReplacement(t *testing.T) {
 	if n := runtime.NumGoroutine(); n > init+20 {
 		t.Fatalf("unbounded goroutine growth %d to %d", init, n)
 	}
-	t.Logf("live replacement goroutines, baseline %d, after five swaps with extra fixture %d", init, runtime.NumGoroutine())
+	runtime.GC()
+	runtime.ReadMemStats(&after)
+	if after.HeapAlloc > before.HeapAlloc+16<<20 {
+		t.Fatal("unexpected heap growth after retirement")
+	}
+	t.Logf("post-GC heap bytes before %d, after %d", before.HeapAlloc, after.HeapAlloc)
+	t.Logf("live replacement goroutines, baseline %d, after five swaps %d", init, runtime.NumGoroutine())
 }
 
 func TestPoolPreservesTransportSettings(t *testing.T) {
-	profiles := []object{
-		{"type": "xray", "protocol": "vless", "mux": object{"enabled": true}, "streamSettings": object{"network": "xhttp", "xhttpSettings": object{"xmux": object{"maxConcurrency": "8-16"}, "downloadSettings": object{"network": "xhttp", "address": "download.example"}}}},
-		{"type": "xray", "protocol": "vmess", "streamSettings": object{"network": "ws", "security": "tls"}},
+	const base = "vless://" + exampleID + "@edge.example:443?security=tls&type="
+	extra := `{"xmux":{"maxConcurrency":"8-16","hMaxRequestTimes":700,"hKeepAlivePeriod":30,"bad":"ignored"},"downloadSettings":{"address":"download.example","port":443,"security":"tls","network":"xhttp","xhttpSettings":{"path":"/download","xmux":{"maxConnections":2}}}}`
+	profiles := parseProfiles([]string{base + "ws&path=%2Fa&mux=1", base + "xhttp&path=%2Fupload&extra=" + url.QueryEscape(extra)})
+	if len(profiles) != 2 {
+		t.Fatal("pinned Xray rejected MUX or XMUX")
 	}
 	before, _ := json.Marshal(profiles)
-	for range 4 {
+	for range 2 {
 		var ports reservations
 		var b transportBatch
 		if err := b.prepare(&ports, shuffled(profiles), "member-", false); err != nil {
@@ -116,14 +131,28 @@ func TestPoolPreservesTransportSettings(t *testing.T) {
 		}
 		ports.release()
 		copy, _ := json.Marshal(b.out)
-		for _, setting := range []string{"mux", "xmux", "downloadSettings", "download.example", "ws", "tls"} {
+		for _, setting := range []string{"multiplex", "maxInnerConns", "xmux", "8-16", "maxConnections", "downloadSettings", "download.example", "/upload", "/download", "ws", "tls"} {
 			if !strings.Contains(string(copy), setting) {
-				t.Fatal("transport settings dropped")
+				t.Fatalf("transport setting %s dropped", setting)
 			}
+		}
+		if strings.Contains(string(copy), "ignored") {
+			t.Fatal("unsafe setting forwarded")
+		}
+		// Start the actual Xray instances twice, without dialing the fixture hosts.
+		err := b.start(false)
+		b.close()
+		if err != nil {
+			t.Fatal("cannot restore Xray transport")
 		}
 	}
 	after, _ := json.Marshal(profiles)
 	if string(before) != string(after) {
 		t.Fatal("mutated input")
+	}
+	for _, bad := range []string{`{"maxConcurrency":1,"maxConnections":2}`, `{"maxConcurrency":"3-1"}`, `{"hKeepAlivePeriod":"invalid"}`, `{"maxConnections":-1}`} {
+		if xhttpOptions(object{"mode": "auto"}, `{"xmux":`+bad+`}`, "") {
+			t.Fatal("invalid XMUX option accepted")
+		}
 	}
 }

@@ -40,6 +40,9 @@ func (s *AutoSelector) mainEvidence(h *memberHealth, now time.Time) (tested, ali
 	// successful reserve that went quiet must be explored again rather than
 	// masking a sustained outage for that whole period.
 	fresh := max(s.interval+s.watchInterval, mainTrafficWindow)
+	if h.lastOK.After(h.lastProbe) && h.lastOK.After(h.networkAt) && now.Sub(h.lastOK) <= min(fresh, h.validity) {
+		return true, true
+	}
 	var latest pingSample
 	for _, v := range h.samples {
 		if v.value == rttUntested || !v.at.After(h.networkAt) || now.Sub(v.at) > h.validity {
@@ -292,4 +295,13 @@ func (s *AutoSelector) mainProbePassed(h *memberHealth, now time.Time) {
 	if !h.stall.heldOut(now) {
 		s.evidence.generation.Add(1)
 	}
+}
+
+// The host router outlives its replaceable members. Close both kinds of
+// stale flow when retiring a detached generation, without penalizing it.
+func (s *AutoSelector) RetireMainPool() {
+	s.cancel()
+	s.interrupting.Store(true)
+	s.attachedGroup.Interrupt(true)
+	s.interruptGroup.Interrupt(true)
 }

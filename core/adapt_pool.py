@@ -79,6 +79,9 @@ def adapt(root):
 			if err == context.Canceled {
 				return
 			}""")
+    # Use verified origins for the selector's existing stall checks too.
+    # An HTTP-to-HTTPS redirect would otherwise end the load before any data.
+    checks = edit(checks, '"http://', '"https://', 2)
     checks = edit(checks, "\tstalled := s.stallTest(detour)", """
 	release, ok := s.AcquireMainPoolProbe(s.ctx)
 	if !ok {
@@ -117,5 +120,13 @@ def adapt(root):
     stall.write_text(checks)
 
 
+def adapt_gateway(root):
+    # throneproj/sing 2c474626c5c6. Only the disposable macOS source copy.
+    source = root / "common/control/gateway_bsd.go"
+    pinned(source, "97172a866c0287622038ec89c49e19aa6e8e6f19d923107f36ed903f7be4a847")
+    source.write_text(Path(__file__).with_name("gateway_darwin.go.in").read_text())
+
+
 if __name__ == "__main__":
     adapt(Path(sys.argv[1]))
+    adapt_gateway(Path(sys.argv[2]))
