@@ -178,14 +178,14 @@ flowchart TD
 | [ci/bootstrap.sh#46](../../ci/bootstrap.sh#L46) | build | [native/UpdateKit.swift](../../native/UpdateKit.swift) |
 | [ci/bootstrap.sh#50](../../ci/bootstrap.sh#L50) | build | [ci/icon.swift](../../ci/icon.swift) |
 | [ci/build.sh#7](../../ci/build.sh#L7) | build | [ci/version.py](../../ci/version.py) |
-| [ci/build.sh#43](../../ci/build.sh#L43) | build | [lib/main.dart](../../lib/main.dart) |
-| [ci/build.sh#43](../../ci/build.sh#L43) | build | [pubspec.yaml](../../pubspec.yaml) |
-| [ci/build.sh#49](../../ci/build.sh#L49) | build | [ci/inspect.sh](../../ci/inspect.sh) |
-| [ci/build.sh#50](../../ci/build.sh#L50) | executable | [core/proxy.m](../../core/proxy.m) |
-| [ci/build.sh#52](../../ci/build.sh#L52) | build | [core/build.sh](../../core/build.sh) |
-| [ci/build.sh#53](../../ci/build.sh#L53) | build | [native/install-helper.sh](../../native/install-helper.sh) |
-| [ci/build.sh#56](../../ci/build.sh#L56) | build | [ci/inspect.sh](../../ci/inspect.sh) |
-| [ci/build.sh#58](../../ci/build.sh#L58) | executable | [core/main.go](../../core/main.go) |
+| [ci/build.sh#65](../../ci/build.sh#L65) | build | [lib/main.dart](../../lib/main.dart) |
+| [ci/build.sh#65](../../ci/build.sh#L65) | build | [pubspec.yaml](../../pubspec.yaml) |
+| [ci/build.sh#71](../../ci/build.sh#L71) | build | [ci/inspect.sh](../../ci/inspect.sh) |
+| [ci/build.sh#72](../../ci/build.sh#L72) | executable | [core/proxy.m](../../core/proxy.m) |
+| [ci/build.sh#74](../../ci/build.sh#L74) | build | [core/build.sh](../../core/build.sh) |
+| [ci/build.sh#75](../../ci/build.sh#L75) | build | [native/install-helper.sh](../../native/install-helper.sh) |
+| [ci/build.sh#78](../../ci/build.sh#L78) | build | [ci/inspect.sh](../../ci/inspect.sh) |
+| [ci/build.sh#80](../../ci/build.sh#L80) | executable | [core/main.go](../../core/main.go) |
 | [ci/release.sh#34](../../ci/release.sh#L34) | build | [ci/version.py](../../ci/version.py) |
 | [ci/release.sh#42](../../ci/release.sh#L42) | build | [ci/check_origin.sh](../../ci/check_origin.sh) |
 | [ci/release.sh#43](../../ci/release.sh#L43) | build | [ci/inspect.sh](../../ci/inspect.sh) |
@@ -560,7 +560,7 @@ flowchart TD
 | [ci/release.sh](../../ci/release.sh) | 3 |
 | [ci/test_install.py](../../ci/test_install.py) | 3 |
 | [ci/test_proxy_daemon.swift](../../ci/test_proxy_daemon.swift) | 17 |
-| [ci/test_release.py](../../ci/test_release.py) | 8 |
+| [ci/test_release.py](../../ci/test_release.py) | 9 |
 | [ci/test_tunnel_service.swift](../../ci/test_tunnel_service.swift) | 3 |
 | [ci/verify_install.sh](../../ci/verify_install.sh) | 1 |
 | [ci/verify_service.sh](../../ci/verify_service.sh) | 1 |
@@ -600,7 +600,7 @@ flowchart TD
 | [lib/login.dart](../../lib/login.dart) | 17 |
 | [lib/login_dns.dart](../../lib/login_dns.dart) | 14 |
 | [lib/main.dart](../../lib/main.dart) | 23 |
-| [lib/maintenance.dart](../../lib/maintenance.dart) | 37 |
+| [lib/maintenance.dart](../../lib/maintenance.dart) | 38 |
 | [lib/policy.dart](../../lib/policy.dart) | 18 |
 | [lib/settings.dart](../../lib/settings.dart) | 21 |
 | [lib/settings_chrome.dart](../../lib/settings_chrome.dart) | 3 |

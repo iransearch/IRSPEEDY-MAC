@@ -22,6 +22,27 @@ void main() {
     }
   });
 
+  test('only fixed, unexpected startup categories can reach CrashRelay', () async {
+    for (final code in ['approval', 'network', 'health', 'installation', 'apps', 'private-data']) {
+      expect(Fault.startup(PlatformException(code: code)), isNull);
+    }
+    expect(Fault.startup(StateError('private-data')), isNull);
+    final events = <String>[];
+    final relay = CrashRelay.parse(_dsn, post: (uri, headers, body) async {
+      final data = utf8.decode(body);
+      expect(data, isNot(contains('private-data')));
+      final record = jsonDecode(data) as Map<String, dynamic>;
+      expect(record['kind'], 'non_fatal');
+      events.add(record['exception_type'] as String);
+      return (code: 202, retry: null);
+    })!..enabled = true;
+    for (final code in ['handshake', 'coreSignature', 'engine', 'coreLaunch']) {
+      final error = PlatformException(code: code, message: 'private-data', details: 'private-data');
+      await relay.report(Fault.startup(error)!);
+    }
+    expect(events, ['Mac.serviceStart', 'Mac.corePreparation', 'Mac.coreStart']);
+  });
+
   test('reporting is opt-in with bounded retries and a fixed event schema', () async {
     var count = 0;
     late Map<String, String> sentHeaders;
@@ -65,6 +86,39 @@ void main() {
       await relay.report(Fault.core);
       expect(count, 1);
     }
+  });
+
+  testWidgets('a configured Mac exposes an opt-in switch and persists both choices', (tester) async {
+    final choices = <bool>[];
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(_channel, (call) async {
+      if (call.method != 'diagnosticsConsent') return null;
+      choices.add(call.arguments as bool);
+      return choices.last;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(_channel, null));
+    await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) => Scaffold(
+      body: TextButton(onPressed: () => showMaintenance(context, onPassword: null),
+          child: const Text('Open')),
+    ))));
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    final label = find.text('گزارش خطا');
+    expect(Maintenance.consent, isFalse);
+    if (const String.fromEnvironment('IRSPEEDY_CRASHRELAY_DSN').isEmpty) {
+      expect(label, findsNothing);
+      expect(choices, isEmpty);
+      return;
+    }
+    expect(label, findsOneWidget);
+    for (final enabled in [true, false]) {
+      await tester.ensureVisible(label);
+      await tester.pumpAndSettle();
+      await tester.tap(label);
+      await tester.pumpAndSettle();
+      expect(Maintenance.consent, enabled);
+    }
+    expect(choices, [true, false]);
   });
 
   testWidgets('password dialog rejects mismatches and only resolves after success', (tester) async {

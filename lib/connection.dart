@@ -544,6 +544,8 @@ class Connection extends ChangeNotifier {
       };
       final released = await _release();
       if (id != _revision) return true;
+      final fault = Fault.startup(error);
+      if (online && fault != null) unawaited(Maintenance.report(fault));
       _canTryTemporaryProxy = released && mode == Mode.proxy && !_temporaryLaunch && !temporaryOnce &&
           error is PlatformException && const {'handshake', 'oldService', 'registration'}.contains(error.code);
       final transient = error is PlatformException &&
