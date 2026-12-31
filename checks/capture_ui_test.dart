@@ -8,13 +8,14 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:irspeedy_mac/appearance.dart';
 import 'package:irspeedy_mac/connection.dart';
-import 'package:irspeedy_mac/traffic.dart';
+import 'package:irspeedy_mac/maintenance.dart';
+import 'package:irspeedy_mac/settings_chrome.dart';
 import 'package:irspeedy_mac/settings.dart';
-import 'package:irspeedy_mac/views.dart';
+
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('capture production controls and recorded native app totals', (tester) async {
+  testWidgets('exercise and capture the macOS settings routes', (tester) async {
     final link = Connection();
     addTearDown(link.dispose);
     final root = GlobalKey();
@@ -37,9 +38,42 @@ void main() {
     Widget window(Widget child) => wrap(MaterialApp(
       debugShowCheckedModeBanner: false, locale: const Locale('fa'),
       supportedLocales: const [Locale('fa')], localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      builder: (_, child) => SettingsWindow(child: child!),
       theme: desktopTheme(Brightness.dark), home: child));
-    Future<void> record(String name) async {
+    final apps = File('application-paths.txt').readAsLinesSync()
+        .where((p) => p.startsWith('/System/Applications/') || p.startsWith('/Applications/')).toList();
+    expect(apps, isNotEmpty);
+    int target = 700;
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(control, (call) async {
+      if (call.method == 'applications') return apps;
+      if (call.method == 'settingsHeight') {
+        final h = call.arguments as int;
+        target = h == 0 ? 700 : h.clamp(180,700).toInt();
+        return null;
+      }
+      throw StateError('Unexpected operation');
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(control, null));
+    Future<void> settle() async {
       await tester.pumpAndSettle();
+      for (int i = 0; i < 3 && tester.view.physicalSize.height != target*2; ++i) {
+        tester.view.physicalSize = Size(840, target*2.0);
+        await tester.pumpAndSettle();
+      }
+      expect(tester.view.physicalSize.height, target*2);
+      expect(tester.takeException(), isNull);
+    }
+    Future<void> tap(Finder item) async {
+      await tester.tap(item);
+      await settle();
+    }
+    Future<void> click(String key) => tap(find.byKey(ValueKey(key)));
+    Future<void> close() => click('settings-close');
+    Future<void> record(String name) async {
+      await settle();
+      if (!name.endsWith('Routes')) expect(find.textContaining(RegExp(r'\b\d{1,3}(\.\d{1,3}){3}\b')), findsNothing);
+      print('Recording $name at $target');
       expect(tester.takeException(), isNull);
       final boundary = root.currentContext!.findRenderObject()! as RenderRepaintBoundary;
       await tester.runAsync(() async {
@@ -49,44 +83,80 @@ void main() {
         image.dispose();
       });
     }
-    tester.view.physicalSize = const Size(840,112);
-    await tester.pumpWidget(window(Scaffold(body: WindowBackground(child: DashboardHeader(
-        link: link, busy: false, onLogout: () {}, onRefresh: () {}, onSettings: () {})))));
-    await tester.runAsync(() => precacheImage(const AssetImage('branding/AppIcon.png'), tester.element(find.byType(WindowHeader))));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('IRSPEEDY'));
-    await tester.pumpAndSettle();
-    expect(find.text('حساب کاربری'),findsNothing);
-    await record('IRSPEEDY-Header');
     tester.view.physicalSize = const Size(840,1400);
-    await tester.pumpWidget(window(NetworkSettings(link: link)));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('settings-methods')));
-    await tester.pumpAndSettle();
-    expect(find.text('پروکسی‌فایر'), findsNothing);
-    expect(find.text('اتصال مجدد خودکار'), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('mode-proxy')));
-    await record('IRSPEEDY-Methods');
-    const channel = MethodChannel('com.irspeedy.client.mac/usage');
-    final messenger = tester.binding.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(channel, (_) async => null);
-    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-    Future<void> send(String name, [Object? data]) async {
-      await messenger.handlePlatformMessage(channel.name,
-        channel.codec.encodeMethodCall(MethodCall(name, data)), (result) {});
+    await tester.pumpWidget(window(Builder(builder: (context) {
+      void maintenance(bool edit) {
+        showMaintenance(context, passwordOnly: edit, onPassword: (_, __) async {
+          throw StateError('No account operations');
+        });
+      }
+      return NetworkSettings(link: link,
+        onPassword: () => maintenance(true),
+        onMaintenance: () => maintenance(false),
+        onRenew: () => throw StateError('No browser operations'));
+    })));
+    await record('IRSPEEDY-01-Settings');
+    await click('settings-methods');
+    await click('mode-proxy');
+    expect(find.text('غیرفعال'), findsNothing);
+    await record('IRSPEEDY-02-Methods');
+    await click('settings-split');
+    await record('IRSPEEDY-03-Split');
+    await click('split-enable');
+    await record('IRSPEEDY-04-Apps');
+    await click('split-more');
+    expect(find.text('افزودن پوشه'), findsOneWidget);
+    await record('IRSPEEDY-05-Add');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle();
+    await close();
+    await click('settings-routes');
+    await record('IRSPEEDY-06-Routes');
+    await close();
+    await close();
+    await click('settings-shield');
+    await record('IRSPEEDY-07-Shield');
+    await close();
+    await click('settings-share');
+    await record('IRSPEEDY-08-Proxy');
+    await click('share-hotspot');
+    await record('IRSPEEDY-09-Hotspot');
+    await close();
+    await click('settings-ai');
+    await record('IRSPEEDY-10-AI');
+    await click('settings-ai');
+    await click('settings-password');
+    await record('IRSPEEDY-11-Password');
+    await close();
+    await click('settings-more');
+    await record('IRSPEEDY-12-More');
+    await click('settings-maintenance');
+    await record('IRSPEEDY-13-Updates');
+    await tap(find.text('تغییر رمز'));
+    await record('IRSPEEDY-14-Change');
+    await close();
+    await close();
+    await click('settings-more');
+    await tap(find.text('ظاهر برنامه'));
+    expect(find.text('هماهنگ با مک'), findsOneWidget);
+    await record('IRSPEEDY-15-Appearance');
+    await tester.tapAt(const Offset(20,380));
+    await settle();
+    await click('settings-share');
+    for (final hot in [true, false]) {
+      await click(hot ? 'share-hotspot' : 'share-lan');
+      await tester.runAsync(() async {
+        await tester.tap(find.byKey(const ValueKey('share-enable')));
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await settle();
+      if (find.textContaining(RegExp(r'\b\d{1,3}(\.\d{1,3}){3}\b')).evaluate().isEmpty) {
+        await record(hot ? 'IRSPEEDY-16-HotspotOptions' : 'IRSPEEDY-17-ProxyOptions');
+      }
+      await click('share-enable');
     }
-    tester.view.physicalSize = const Size(880,1096);
-    await tester.pumpWidget(wrap(const TrafficWindow()));
-    await tester.pumpAndSettle();
-    // Exact APPS frame from the local macOS transfer test in workflow run 52996202591.
-    const counters = r'{"Python":[87,9627],"curl":[106,895342],"perl":[63,944],"ruby":[150,181680]}';
-    await send('update',{'rows':counters,'theme':'dark','status':link.usageStatus});
-    final showing = send('show');
-    await tester.pumpAndSettle();
-    await showing;
-    expect(find.text('curl'), findsOneWidget);
-    await record('IRSPEEDY-App-Usage');
-    await tester.tap(find.byTooltip('ریست آمار مصرف'));
-    await record('IRSPEEDY-Reset');
+    await close();
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(target, 700);
   });
 }

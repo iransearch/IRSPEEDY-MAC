@@ -12,7 +12,7 @@ jobs:
       github.actor == 'iransearch' &&
       github.actor_id == '123422113' &&
       github.triggering_actor == 'iransearch' &&
-      github.event.before == '603d76129d30acebe889cb4ea5491d62520c5218' &&
+      github.event.before == '7767481daa9f22b4a54a6c54d3f461bcaf408f45' &&
       github.run_attempt == '1'
     runs-on: macos-26
     timeout-minutes: 18
@@ -40,7 +40,14 @@ jobs:
         if: always()
         run: |
           mkdir -p captures
-          flutter test --dart-define=APP_VERSION=1.2.12 --reporter expanded checks/capture_ui_test.dart
+          {
+            echo 'import Foundation'
+            sed -n '/^private func applicationPath(_ url:/,$p' native/MainFlutterWindow.swift
+            echo
+            echo 'for path in applicationPaths() { print(path) }'
+          } > "$RUNNER_TEMP/list.swift"
+          xcrun swift "$RUNNER_TEMP/list.swift" > application-paths.txt
+          flutter test --dart-define=APP_VERSION=1.2.13 --dart-define=BUILD_NUMBER=21 --dart-define="IRSPEEDY_CRASHRELAY_DSN=https://offline.invalid|00000000-0000-0000-0000-000000000000|$(printf '%064d' 0)" --reporter expanded checks/capture_ui_test.dart
           shasum -a 256 captures/*.png
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()

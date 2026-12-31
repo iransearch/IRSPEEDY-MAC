@@ -78,55 +78,27 @@ class _MethodsState extends State<_Methods> {
   Widget build(BuildContext context) => SettingsPage(
     title: 'روش‌های اتصال', subtitle: 'فعال‌سازی و غیرفعال‌سازی روش‌های اتصال',
     onSave: _save, busy: busy, notice: notice,
-    child: _MethodGroup(children: [
-      _Option(grouped: true, large: true, height: 80, key: const ValueKey('mode-tunnel'), icon: Icons.language,
+    child: SettingsGroup(children: [
+      _Option(large: true, key: const ValueKey('mode-tunnel'), icon: Icons.language,
         title: 'وی‌پی‌ان سراسری', hint: split ? 'تقسیم تونل روشن است' : gaming ? 'DNS هوشمند روشن است' : 'اتصال کل ترافیک مک به VPN',
         value: mode == Mode.tunnel, onTap: () => _choose(Mode.tunnel)),
-      _Option(grouped: true, large: true, height: 80, key: const ValueKey('mode-proxy'), icon: Icons.dns_outlined, accent: const Color(0xff7c3aed),
+      _Option(large: true, key: const ValueKey('mode-proxy'), icon: Icons.dns_outlined, accent: const Color(0xff7c3aed),
         title: 'پروکسی سیستمی', hint: 'اعمال روی تنظیمات شبکه مک',
         value: mode == Mode.proxy, onTap: () => _choose(Mode.proxy)),
-      _Option(grouped: true, large: true, height: 80, key: const ValueKey('settings-dns'), icon: Icons.language, accent: const Color(0xff2563eb),
+      _Option(large: true, key: const ValueKey('settings-dns'), icon: Icons.language, accent: const Color(0xff2563eb),
         title: 'DNS هوشمند', hint: 'حالت بازی با اینترنت مستقیم و DNS امن',
         value: gaming, onTap: () => setState(() {
           gaming = !gaming;
           if (gaming) { mode = Mode.tunnel; split = false; }
           notice = null;
         })),
-      _Option(grouped: true, large: true, height: 80, key: const ValueKey('settings-split'), icon: Icons.call_split, accent: const Color(0xff0d9488),
+      _Option(large: true, key: const ValueKey('settings-split'), icon: Icons.call_split, accent: const Color(0xff0d9488),
         title: 'تقسیم تونل', hint: 'انتخاب برنامه‌هایی که از تونل امن عبور کنند',
-        status: split ? 'فعال' : 'غیرفعال', onTap: () => _pickApps()),
-      _Option(grouped: true, large: true, height: 80, key: const ValueKey('settings-routes'), icon: Icons.route_outlined, accent: const Color(0xff64748b),
+        onTap: () => _pickApps()),
+      _Option(large: true, key: const ValueKey('settings-routes'), icon: Icons.route_outlined, accent: const Color(0xff64748b),
         title: 'مسیر سایت‌ها و نشانی‌ها', hint: 'انتخاب مقصدهای امن یا مستقیم', onTap: _routes),
     ]),
   );
-}
-
-class _MethodGroup extends StatelessWidget {
-  const _MethodGroup({required this.children});
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Material(
-        color: colors.surface,
-        shape: RoundedRectangleBorder(
-          side: BorderSide(color: colors.outlineVariant),
-          borderRadius: BorderRadius.circular(18),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          for (var i = 0; i < children.length; i++) ...[
-            if (i > 0) Divider(height: 1, thickness: 1, indent: 15, endIndent: 15,
-                color: colors.outlineVariant.withValues(alpha: .75)),
-            children[i],
-          ],
-        ]),
-      ),
-    );
-  }
 }
 
 typedef _Destinations = ({List<String> vpn, List<String> direct});
@@ -165,21 +137,20 @@ class _RouteEditorState extends State<_RouteEditor> {
   }
 
   Widget _destinations(TextEditingController field, String label, {bool enabled = true}) => TextField(
-      controller: field, enabled: enabled, minLines: 5, maxLines: 7, maxLength: 65536,
+      controller: field, enabled: enabled, minLines: 2, maxLines: 6, maxLength: 65536,
       textDirection: TextDirection.ltr, autocorrect: false, enableSuggestions: false,
-      decoration: InputDecoration(labelText: label, counterText: '', hintText: 'example.com\n192.0.2.0/24'));
+      decoration: InputDecoration(labelText: label, alignLabelWithHint: true, counterText: '', hintText: 'example.com\n192.0.2.0/24'));
 
   @override
   Widget build(BuildContext context) => SettingsPage(
     title: 'مسیر سایت‌ها و نشانی‌ها', subtitle: 'تنظیم مسیر هر مقصد',
     onSave: _save, notice: notice,
-    child: ListView(padding: const EdgeInsets.all(18), children: [
-      const Text('در هر سطر یک دامنه یا نشانی وارد کنید. دامنه شامل زیردامنه‌ها نیز می‌شود.'),
-      const SizedBox(height: 20),
-      _destinations(vpn, 'همیشه در اتصال امن'),
-      const SizedBox(height: 20),
-      _destinations(direct, 'اتصال مستقیم', enabled: !widget.split),
-      if (widget.split) const Text('با انتخاب برنامه‌ها، فهرست مستقیم اعمال نمی‌شود.'),
+    child: SettingsGroup(children: [
+      const SettingsInset(Text('در هر سطر یک دامنه یا نشانی وارد کنید. دامنه شامل زیردامنه‌ها نیز می‌شود.',
+        style: TextStyle(fontSize: 12))),
+      SettingsInset(_destinations(vpn, 'همیشه در اتصال امن')),
+      SettingsInset(_destinations(direct, 'اتصال مستقیم', enabled: !widget.split)),
+      if (widget.split) const SettingsInset(Text('با انتخاب برنامه‌ها، فهرست مستقیم اعمال نمی‌شود.')),
     ]),
   );
 }
@@ -227,7 +198,7 @@ class _ShieldState extends State<_Shield> {
     return SettingsPage(
       title: 'تنظیمات شیلد', subtitle: 'محافظت هوشمند در برابر تهدیدهای آنلاین',
       onSave: _save, busy: busy, notice: notice,
-      child: _CardList(children: [
+      child: SettingsGroup(children: [
         for (final entry in shieldOptions.entries)
           _Option(key: ValueKey('shield-${entry.key}'),
             icon: icons[entry.key]?.$1 ?? Icons.shield_outlined, accent: icons[entry.key]?.$2,
@@ -324,63 +295,66 @@ class _AppPickerState extends State<_AppPicker> {
         }
         Navigator.pop<_AppSelection>(context, (apps: selected, enabled: enabled));
       },
-      child: Padding(padding: const EdgeInsets.fromLTRB(18, 14, 18, 12),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          _Option(key: const ValueKey('split-enable'), soft: true, height: 53,
-            title: 'فعال‌سازی تقسیم تونل',
-            hint: enabled ? 'برنامه‌های انتخابی و ناشناس از تونل عبور می‌کنند' : 'غیرفعال',
-            hintColor: enabled ? const Color(0xff17a366) : null,
-            value: enabled, onTap: () => setState(() { enabled = !enabled; error = null; })),
-          const SizedBox(height: 10),
-          Expanded(child: ExcludeFocus(excluding: !enabled, child:
-            IgnorePointer(ignoring: !enabled, child:
-              AnimatedOpacity(opacity: enabled ? 1 : .4, duration: const Duration(milliseconds: 160),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  TextField(onChanged: (text) => setState(() => search = text.trim().toLowerCase()),
-                    decoration: const InputDecoration(hintText: 'جستجوی برنامه',
-                      prefixIcon: Icon(Icons.search, size: 19), isDense: true,
-                      contentPadding: EdgeInsets.symmetric(vertical: 12, horizontal: 14))),
-                  const SizedBox(height: 10),
-                  SizedBox(height: 44, child: DecoratedBox(
-                    decoration: BoxDecoration(border: Border.all(color: colors.primary.withAlpha(65)),
-                      color: colors.primary.withAlpha(7), borderRadius: BorderRadius.circular(12)),
-                    child: Row(children: [
-                      Expanded(child: TextButton.icon(
-                        style: TextButton.styleFrom(alignment: Alignment.centerRight),
-                        icon: const Icon(Icons.add_circle, size: 22), label: const Text('افزودن برنامه'),
-                        onPressed: loading ? null : () => _load('pickApps'))),
-                      PopupMenuButton<String>(enabled: !loading, tooltip: 'گزینه‌های بیشتر',
-                        onSelected: _load, itemBuilder: (_) => [
-                          for (final (method, label) in const [
-                            ('pickFiles', 'افزودن فایل اجرایی'), ('pickFolder', 'افزودن پوشه'),
-                            ('applications', 'تازه‌سازی فهرست'),
-                          ]) PopupMenuItem(value: method, child: Text(label)),
-                        ]),
-                    ]),
-                  )),
-                  Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                    Text('${faDigits(selected.length)} از ۱۲۸ انتخاب شده', style: TextStyle(color: settingsMuted(context), fontSize: 11.5)),
-                    for (final (select, text) in const [(true, 'انتخاب همه'), (false, 'لغو انتخاب همه')])
-                      TextButton(
-                        style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6),
-                          textStyle: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
-                        onPressed: loading || (select ? checked == visible.length : checked == 0)
-                          ? null : () => setState(() => _select(visible, select)),
-                        child: Text(text)),
-                    Text('${faDigits(visible.length)} مورد', style: TextStyle(fontSize: 11.5, color: settingsMuted(context))),
+      child: SettingsGroup(children: [
+        _Option(key: const ValueKey('split-enable'), large: true, height: 64,
+          icon: Icons.call_split, accent: const Color(0xff0d9488),
+          title: 'فعال‌سازی تقسیم تونل',
+          hint: 'برنامه‌های انتخابی و ناشناس از تونل عبور می‌کنند',
+          value: enabled, onTap: () => setState(() { enabled = !enabled; search = ''; error = null; })),
+        if (enabled) ...[
+          SettingsInset(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            TextField(onChanged: (text) => setState(() => search = text.trim().toLowerCase()),
+              decoration: const InputDecoration(hintText: 'جستجوی برنامه',
+                prefixIcon: Icon(Icons.search, size: 19), isDense: true,
+                contentPadding: EdgeInsets.symmetric(vertical: 12, horizontal: 14))),
+            const SizedBox(height: 10),
+            SizedBox(height: 44, child: DecoratedBox(
+              decoration: BoxDecoration(border: Border.all(color: colors.primary.withAlpha(65)),
+                color: colors.primary.withAlpha(7), borderRadius: BorderRadius.circular(12)),
+              child: Row(children: [
+                Expanded(child: TextButton.icon(
+                  style: TextButton.styleFrom(alignment: Alignment.centerRight),
+                  icon: const Icon(Icons.add_circle, size: 22), label: const Text('افزودن برنامه'),
+                  onPressed: loading ? null : () => _load('pickApps'))),
+                PopupMenuButton<String>(key: const ValueKey('split-more'), enabled: !loading, tooltip: 'گزینه‌های بیشتر',
+                  onSelected: _load, itemBuilder: (_) => [
+                    for (final (method, label) in const [
+                      ('pickFiles', 'افزودن فایل اجرایی'), ('pickFolder', 'افزودن پوشه'),
+                      ('applications', 'تازه‌سازی فهرست'),
+                    ]) PopupMenuItem(value: method, child: Text(label)),
                   ]),
-                  if (loading) const LinearProgressIndicator(),
-                  Expanded(child: visible.isEmpty && !loading ? const Center(child: Text('برنامه‌ای پیدا نشد.')) :
-                    ListView.separated(itemCount: visible.length, separatorBuilder: (_, __) => const SizedBox(height: 8),
-                      itemBuilder: (_, i) {
-                        final path = visible[i];
-                        return _Option(height: 54, icon: path.endsWith('.app') ? Icons.apps : Icons.insert_drive_file_outlined,
-                          ltr: true, title: _name(path), hint: path, value: selected.contains(path),
-                          onTap: () => setState(() => _select([path], !selected.contains(path))));
-                      })),
-                ]))))),
-        ]),
-      ),
+              ]),
+            )),
+          ])),
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child:
+            Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              Text('${faDigits(selected.length)} از ۱۲۸ انتخاب شده', style: TextStyle(color: settingsMuted(context), fontSize: 11.5)),
+              for (final (select, text) in const [(true, 'انتخاب همه'), (false, 'لغو انتخاب همه')])
+                TextButton(
+                  style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6),
+                    textStyle: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
+                  onPressed: loading || (select ? checked == visible.length : checked == 0)
+                    ? null : () => setState(() => _select(visible, select)),
+                  child: Text(text)),
+              Text('${faDigits(visible.length)} مورد', style: TextStyle(fontSize: 11.5, color: settingsMuted(context))),
+            ])),
+          if (loading) const LinearProgressIndicator(),
+          if (visible.isEmpty && !loading)
+            const SettingsInset(Center(child: Text('برنامه‌ای پیدا نشد.')))
+          else if (visible.isNotEmpty)
+            ConstrainedBox(constraints: const BoxConstraints(maxHeight: 274),
+              child: ListView.separated(
+                primary: false, shrinkWrap: true, padding: EdgeInsets.zero,
+                itemCount: visible.length,
+                separatorBuilder: (_, __) => const Divider(height: 1, indent: 14, endIndent: 14),
+                itemBuilder: (_, i) {
+                  final path = visible[i];
+                  return _Option(height: 54, icon: path.endsWith('.app') ? Icons.apps : Icons.insert_drive_file_outlined,
+                    ltr: true, title: _name(path), hint: path, value: selected.contains(path),
+                    onTap: () => setState(() => _select([path], !selected.contains(path))));
+                })),
+        ],
+      ]),
     );
   }
 }

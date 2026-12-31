@@ -172,11 +172,9 @@ typedef ChangePassword = Future<void> Function(String current, String next);
 Future<String?> showMaintenance(BuildContext context, {
   required ChangePassword? onPassword, bool passwordOnly = false,
 }) =>
-    showDialog<String>(
-      context: context,
-      barrierDismissible: false,
+    Navigator.push<String>(context, MaterialPageRoute(
       builder: (context) => _MaintenanceDialog(onPassword, passwordOnly && onPassword != null),
-    );
+    ));
 
 class _MaintenanceDialog extends StatefulWidget {
   const _MaintenanceDialog(this.onPassword, this.passwordOnly);
@@ -305,7 +303,7 @@ class _MaintenanceDialogState extends State<_MaintenanceDialog> {
     final colors = Theme.of(context).colorScheme;
     final border = OutlineInputBorder(borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: colors.outlineVariant));
-    return Padding(padding: const EdgeInsets.only(bottom: 8), child: Column(
+    return SettingsInset(Column(
       crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(label, style: TextStyle(color: colors.onSurfaceVariant, fontSize: 11,
             height: 1.4, fontWeight: FontWeight.bold)),
@@ -340,28 +338,20 @@ class _MaintenanceDialogState extends State<_MaintenanceDialog> {
       ]));
   }
 
-  Widget _passwordForm(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      const SizedBox(height: 10),
-      Text('رمز عبور خود را برای افزایش امنیت حساب به‌روزرسانی کنید',
-        style: TextStyle(fontSize: 11, height: 1.4, color: Theme.of(context).colorScheme.onSurfaceVariant)),
-      const SizedBox(height: 17),
-      _secret(old, 'رمز عبور فعلی', 'رمز عبور فعلی را وارد کنید'),
-      _secret(next, 'رمز عبور جدید', 'رمز عبور جدید را وارد کنید'),
-      _secret(confirmation, 'تکرار رمز عبور جدید', 'رمز عبور جدید را دوباره وارد کنید'),
-      Text('حداقل ۵ رقم انگلیسی. پس از ثبت با رمز جدید وارد می‌شوید.',
-        style: TextStyle(fontSize: 10.5, color: settingsMuted(context))),
-    ],
-  );
+  Widget _passwordForm(BuildContext context) => SettingsGroup(children: [
+    _secret(old, 'رمز عبور فعلی', 'رمز عبور فعلی را وارد کنید'),
+    _secret(next, 'رمز عبور جدید', 'رمز عبور جدید را وارد کنید'),
+    _secret(confirmation, 'تکرار رمز عبور جدید', 'رمز عبور جدید را دوباره وارد کنید'),
+    SettingsInset(Text('حداقل ۵ رقم انگلیسی. پس از ثبت با رمز جدید وارد می‌شوید.',
+      textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: settingsMuted(context)))),
+  ]);
 
   Widget _row(IconData symbol, String label, VoidCallback? tap) {
     final colors = Theme.of(context).colorScheme;
     return ListTile(
       dense: true,
       enabled: tap != null,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14),
       minLeadingWidth: 18, horizontalTitleGap: 10,
       leading: Icon(symbol, color: colors.primary, size: 20),
       title: Text(label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
@@ -372,63 +362,53 @@ class _MaintenanceDialogState extends State<_MaintenanceDialog> {
 
   Widget _overview(ColorScheme colors, bool locked) {
     final canCheck = !locked && !updates.checking;
-    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    return SettingsGroup(children: [
       if (widget.onPassword != null)
         _row(Icons.key_outlined, 'تغییر رمز',
             locked ? null : () => setState(() { editing = true; notice = null; })),
-      const SizedBox(height: 8),
-      DecoratedBox(
-        decoration: BoxDecoration(color: colors.primaryContainer.withValues(alpha: .42),
-            borderRadius: BorderRadius.circular(17)),
-        child: Padding(padding: const EdgeInsets.all(14), child: Column(
-          mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(children: [
-              Icon(Icons.system_update_alt_rounded, color: colors.primary, size: 20),
-              const SizedBox(width: 8),
-              const Expanded(child: Text('به‌روزرسانی', style: TextStyle(fontWeight: FontWeight.bold))),
-              const Text('v' + _version, textDirection: TextDirection.ltr,
-                  style: TextStyle(fontWeight: FontWeight.w600)),
-            ]),
-            const SizedBox(height: 8),
-            if (updates.rolledBack)
-              Text('اجرای نسخهٔ جدید انجام نشد و به نسخهٔ قبلی برگشتید.', style: TextStyle(color: colors.error)),
-            Text(_status, style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant)),
-            const SizedBox(height: 10),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(minimumSize: const Size(72, 39),
-                  textStyle: const TextStyle(fontFamily: 'Vazirmatn', fontWeight: FontWeight.w600, fontSize: 13)),
-              onPressed: canCheck ? () => _perform(_update) : null,
-              icon: Icon(updates.available == null ? Icons.refresh : Icons.download_outlined, size: 18),
-              label: Text(updates.available == null ? 'بررسی نسخهٔ جدید' : 'دریافت و بررسی نسخه'),
-            ),
-            const SizedBox(height: 5),
-            Row(children: [
-              const Expanded(child: Text('بررسی خودکار هر ۳۰ دقیقه', style: TextStyle(fontSize: 13))),
-              Switch.adaptive(
-                value: updates.automatic,
-                onChanged: !canCheck ? null : (value) => _perform(() async {
-                  await updates.setAutomatic(value);
-                  return null;
-                }),
-              ),
-            ]),
-          ],
-        )),
-      ),
-      const SizedBox(height: 6),
+      SettingsInset(Column(
+        mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(children: [
+            Icon(Icons.system_update_alt_rounded, color: colors.primary, size: 20),
+            const SizedBox(width: 8),
+            const Expanded(child: Text('به‌روزرسانی', style: TextStyle(fontWeight: FontWeight.bold))),
+            const Text('v' + _version, textDirection: TextDirection.ltr,
+                style: TextStyle(fontWeight: FontWeight.w600)),
+          ]),
+          const SizedBox(height: 8),
+          if (updates.rolledBack)
+            Text('اجرای نسخهٔ جدید انجام نشد و به نسخهٔ قبلی برگشتید.', style: TextStyle(color: colors.error)),
+          Text(_status, style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant)),
+          const SizedBox(height: 10),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(minimumSize: const Size(72, 39),
+                textStyle: const TextStyle(fontFamily: 'Vazirmatn', fontWeight: FontWeight.w600, fontSize: 13)),
+            onPressed: canCheck ? () => _perform(_update) : null,
+            icon: Icon(updates.available == null ? Icons.refresh : Icons.download_outlined, size: 18),
+            label: Text(updates.available == null ? 'بررسی نسخهٔ جدید' : 'دریافت و بررسی نسخه'),
+          ),
+      ])),
+      Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: Row(children: [
+        const Expanded(child: Text('بررسی خودکار هر ۳۰ دقیقه', style: TextStyle(fontSize: 13))),
+        Switch.adaptive(
+          value: updates.automatic,
+          onChanged: !canCheck ? null : (value) => _perform(() async {
+            await updates.setAutomatic(value);
+            return null;
+          }),
+        ),
+      ])),
       _row(Icons.open_in_browser_outlined, 'دریافت از مرورگر', locked ? null : () => _perform(_releases)),
       _row(Icons.verified_outlined, 'بررسی و باز کردن فایل به‌روزرسانی',
           !canCheck ? null : () => _perform(_verify)),
-      if (Maintenance.configured) ...[
-        Divider(color: colors.outlineVariant),
+      if (Maintenance.configured)
         const ListTile(
-          contentPadding: EdgeInsets.symmetric(horizontal: 8),
+          contentPadding: EdgeInsets.symmetric(horizontal: 14),
           title: Text('گزارش خودکار خطا', style: TextStyle(fontSize: 14)),
           subtitle: Text('هنگام خطا، نوع و زمان آن همراه نسخهٔ برنامه و بدون اطلاعات حساب ارسال می‌شود.',
               style: TextStyle(fontSize: 12)),
         ),
-      ],
     ]);
   }
 
@@ -447,28 +427,18 @@ class _MaintenanceDialogState extends State<_MaintenanceDialog> {
           setState(() { editing = false; notice = null; });
         }
       }
-      return Dialog(
-        backgroundColor: colors.surface, insetPadding: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        clipBehavior: Clip.antiAlias,
-        child: Directionality(textDirection: TextDirection.rtl, child: SizedBox(
-          width: 420, height: editing ? 460 : 570,
-          child: TickerMode(enabled: !updates.confirming, child: SettingsPage(
-            title: editing ? 'تغییر رمز عبور' : 'حساب و برنامه',
-            subtitle: editing ? 'به‌روزرسانی رمز عبور حساب کاربری' : 'بررسی و دریافت نسخهٔ جدید',
-            saveLabel: editing ? 'تغییر رمز عبور' : 'بستن',
-            onSave: editing ? () => _perform(_change) : close, onClose: close, busy: locked,
-            notice: notice,
-            child: SingleChildScrollView(
-              key: ValueKey(editing),
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 10),
-              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (!editing && updates.checking) const LinearProgressIndicator(minHeight: 2),
-                  if (editing) _passwordForm(context) else _overview(colors, locked),
-                ]),
-            ),
-          )),
+      return Directionality(textDirection: TextDirection.rtl, child:
+        TickerMode(enabled: !updates.confirming, child: SettingsPage(
+          title: editing ? 'تغییر رمز عبور' : 'نگهداری و به‌روزرسانی',
+          subtitle: editing ? 'به‌روزرسانی رمز عبور حساب کاربری' : 'بررسی و دریافت نسخهٔ جدید',
+          saveLabel: editing ? 'تغییر رمز عبور' : 'بستن',
+          onSave: editing ? () => _perform(_change) : close, onClose: close, busy: locked,
+          notice: notice,
+          child: Column(key: ValueKey(editing), mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (!editing && updates.checking) const LinearProgressIndicator(minHeight: 2),
+              if (editing) _passwordForm(context) else _overview(colors, locked),
+            ]),
         )),
       );
     },

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:irspeedy_mac/connection.dart';
 import 'package:irspeedy_mac/policy.dart';
 import 'package:irspeedy_mac/settings.dart';
+import 'package:irspeedy_mac/settings_chrome.dart';
 
 class _LocalSession extends Connection {
   int disabled = 0;
@@ -54,9 +55,66 @@ void main() {
       for (var i = 1; i < rows.length; i++) {
         expect(rows[i].top - rows[i - 1].bottom, closeTo(1, .01));
       }
-      expect(rows.last.bottom, lessThan(tester.getTopLeft(find.byKey(const ValueKey('settings-save'))).dy));
+      final save = tester.getTopLeft(find.byKey(const ValueKey('settings-save')));
+      expect(save.dy - rows.last.bottom, closeTo(12, .01));
+      expect(find.text('غیرفعال'), findsNothing);
       expect(tester.takeException(), isNull);
     }
+  });
+
+  testWidgets('content determines window height and closing restores the dashboard', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(420, 700);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final link = Connection();
+    addTearDown(link.dispose);
+    final heights = <int>[];
+    messenger.setMockMethodCallHandler(control, (call) async {
+      if (call.method == 'applications') return ['/Applications/Example.app'];
+      if (call.method == 'settingsHeight') heights.add(call.arguments as int);
+      return null;
+    });
+    await tester.pumpWidget(SettingsWindow(child: window(Builder(builder: (context) => Scaffold(
+      body: TextButton(key: const ValueKey('open'),
+        onPressed: () => Navigator.push<bool>(context,
+          MaterialPageRoute(builder: (_) => NetworkSettings(link: link))),
+        child: const Text('open')),
+    )))));
+    Future<int> fit() async {
+      final height = heights.last;
+      tester.view.physicalSize = Size(420, height.toDouble());
+      await tester.pumpAndSettle();
+      final bottom = tester.getBottomLeft(find.byKey(const ValueKey('settings-save'))).dy;
+      expect(height - bottom, closeTo(14, 1));
+      expect(tester.takeException(), isNull);
+      return height;
+    }
+    await tapKey(tester, 'open');
+    final settings = await fit();
+    expect(settings, lessThan(610));
+    await tapKey(tester, 'settings-methods');
+    final methods = await fit();
+    expect(methods, lessThan(610));
+    await tapKey(tester, 'settings-split');
+    final collapsed = await fit();
+    expect(collapsed, lessThan(methods));
+    await tapKey(tester, 'split-enable');
+    final expanded = await fit();
+    expect(expanded, greaterThan(collapsed));
+    await tapKey(tester, 'settings-save');
+    expect(await fit(), greaterThan(expanded));
+    await tapKey(tester, 'settings-close');
+    expect(await fit(), methods);
+    await tapKey(tester, 'settings-close');
+    expect(await fit(), settings);
+    await tapKey(tester, 'settings-shield');
+    expect(await fit(), greaterThan(settings));
+    await tapKey(tester, 'settings-close');
+    expect(await fit(), settings);
+    await tapKey(tester, 'settings-close');
+    expect(heights.last, 0);
+    expect(heights.where((height) => height == 0), hasLength(1));
   });
 
   testWidgets('split picker bulk operations preserve hidden choices and reject overflow', (tester) async {
@@ -97,6 +155,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('settings-save')));
     await tester.pumpAndSettle();
     expect(find.text('تقسیم تونل روشن است'), findsOneWidget);
+    expect(find.text('فعال'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

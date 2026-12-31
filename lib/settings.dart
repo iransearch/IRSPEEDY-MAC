@@ -126,7 +126,7 @@ class _NetworkSettingsState extends State<NetworkSettings> {
         onMaintenance: locked ? null : widget.onMaintenance, onRenew: widget.onRenew),
       busy: busy, onSave: locked ? null : _save,
       notice: !shareAvailable ? 'اتصال متوقف شده است.' : notice,
-      child: _CardList(gap: 12, children: [
+      child: SettingsGroup(children: [
         _Option(key: const ValueKey('settings-methods'), large: true,
           icon: Icons.tune, accent: const Color(0xff2563eb),
           title: 'روش‌های اتصال', hint: 'VPN، پروکسی، DNS هوشمند و تقسیم تونل',
@@ -156,89 +156,56 @@ class _NetworkSettingsState extends State<NetworkSettings> {
 
 const _saveError = 'تنظیمات ذخیره نشد. دوباره تلاش کنید.';
 
-class _CardList extends StatelessWidget {
-  const _CardList({required this.children, this.gap = 8});
-
-  final List<Widget> children;
-  final double gap;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (context, bounds) =>
-    SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: (bounds.maxHeight - 32).clamp(0.0, double.infinity).toDouble()),
-        child: Column(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          for (var i = 0; i < children.length; i++)
-            Padding(padding: EdgeInsets.only(top: i == 0 ? 0 : gap), child: children[i]),
-        ]),
-      ),
-    ));
-}
-
 class _Option extends StatelessWidget {
   const _Option({super.key, required this.title, required this.hint, required this.onTap,
     this.icon, this.accent, this.value, this.large = false, this.hintColor,
-    this.status, this.ltr = false, this.soft = false, this.height, this.grouped = false});
+    this.ltr = false, this.height});
 
   final String title, hint;
-  final String? status;
   final VoidCallback? onTap;
   final Color? accent, hintColor;
   final IconData? icon;
   final double? height;
   final bool? value;
-  final bool large, ltr, soft, grouped;
+  final bool large, ltr;
 
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final tint = accent ?? Theme.of(context).colorScheme.primary;
-    final radius = grouped ? BorderRadius.zero : BorderRadius.circular(large ? 18 : 15);
     final softFill = dark ? const Color(0xff222d40) : const Color(0xfff5f7fb);
     return Semantics(toggled: value, enabled: onTap != null, button: value == null,
-      child: Opacity(opacity: onTap == null ? .45 : 1, child: Container(
-        decoration: BoxDecoration(
-          borderRadius: radius,
-          boxShadow: soft || grouped ? null : const [BoxShadow(color: Color(0x08141b33), blurRadius: 4, offset: Offset(0, 2))],
-        ),
-        child: Material(
-          color: soft ? softFill : Theme.of(context).colorScheme.surface,
-          shape: RoundedRectangleBorder(borderRadius: radius,
-            side: soft || grouped ? BorderSide.none : BorderSide(color: dark ? const Color(0xff354156) : const Color(0xffeceef3))),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(onTap: onTap, child: Container(
-            constraints: BoxConstraints(minHeight: height ?? (large ? 72 : 60)),
-            padding: EdgeInsets.symmetric(horizontal: large ? 15 : 14, vertical: 7),
-            child: Row(children: [
-              if (icon != null) ...[
-                Container(
-                  width: large ? 42 : 36, height: large ? 42 : 36,
-                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(large ? 13 : 11),
-                    color: tint.withAlpha(dark ? 46 : 26)),
-                  child: Icon(icon, size: large ? 21 : 17,
-                    color: dark ? Color.lerp(tint, Colors.white, .35) : tint)),
-                const SizedBox(width: 11),
-              ],
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min, children: [
-                  Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    textDirection: ltr ? TextDirection.ltr : TextDirection.rtl,
-                    style: TextStyle(fontSize: large ? 14.5 : 13.5, fontWeight: FontWeight.w700, height: 1.4)),
-                  Text(hint, maxLines: ltr ? 1 : 2, overflow: TextOverflow.ellipsis,
-                    textDirection: ltr ? TextDirection.ltr : TextDirection.rtl,
-                    style: TextStyle(fontSize: 11, color: hintColor ?? settingsMuted(context), height: 1.35)),
-                ])),
-              const SizedBox(width: 8),
-              if (status != null) Text(status!, style: TextStyle(fontSize: 12, color: settingsMuted(context))),
-              if (value != null) _Pill(value!, large: large || soft) else
-                Container(width: large ? 26 : 18, height: 26,
-                  decoration: large ? BoxDecoration(shape: BoxShape.circle, color: softFill) : null,
-                  child: Icon(Icons.chevron_left, size: 16, textDirection: TextDirection.ltr, color: settingsMuted(context))),
-            ]),
-          )),
-        ),
-      )));
+      child: Opacity(opacity: onTap == null ? .45 : 1,
+        child: InkWell(onTap: onTap, child: Container(
+          constraints: BoxConstraints(minHeight: height ?? (large ? 72 : 60)),
+          padding: EdgeInsets.symmetric(horizontal: large ? 15 : 14, vertical: 7),
+          child: Row(children: [
+            if (icon != null) ...[
+              Container(
+                width: large ? 42 : 36, height: large ? 42 : 36,
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(large ? 13 : 11),
+                  color: tint.withAlpha(dark ? 46 : 26)),
+                child: Icon(icon, size: large ? 21 : 17,
+                  color: dark ? Color.lerp(tint, Colors.white, .35) : tint)),
+              const SizedBox(width: 11),
+            ],
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min, children: [
+                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  textDirection: ltr ? TextDirection.ltr : TextDirection.rtl,
+                  style: TextStyle(fontSize: large ? 14.5 : 13.5, fontWeight: FontWeight.w700, height: 1.4)),
+                Text(hint, maxLines: ltr ? 1 : 2, overflow: TextOverflow.ellipsis,
+                  textDirection: ltr ? TextDirection.ltr : TextDirection.rtl,
+                  style: TextStyle(fontSize: 11, color: hintColor ?? settingsMuted(context), height: 1.35)),
+              ])),
+            const SizedBox(width: 8),
+            if (value != null) _Pill(value!, large: large) else
+              Container(width: large ? 26 : 18, height: 26,
+                decoration: large ? BoxDecoration(shape: BoxShape.circle, color: softFill) : null,
+                child: Icon(Icons.chevron_left, size: 16, textDirection: TextDirection.ltr, color: settingsMuted(context))),
+          ]),
+        )),
+      ));
   }
 }
 
