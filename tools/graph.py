@@ -150,6 +150,12 @@ def wiring(name, text, files, channels, go_functions):
         if name == "core/proxy.m" and "IRSProxyOwner" in line:
             yield number, "call", "native/ProxyOwner.m"
         if name.endswith(".swift"):
+            for kind in ("TrafficHistory", "TrafficDrawer"):
+                target = f"native/{kind}.swift"
+                if target in files and name != target and re.search(r"\b" + kind + r"\(", line):
+                    yield number, "call", target
+            if 'run(withEntrypoint: "trafficMain")' in line and "lib/main.dart" in files:
+                yield number, "entrypoint", "lib/main.dart"
             for symbol, target in (("TunnelService", "native/TunnelService.swift"),
                                    ("MacInstallation", "native/UpdateKit.swift")):
                 if target in files and re.search(r"\b" + symbol + r"\.", line):

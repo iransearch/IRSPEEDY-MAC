@@ -158,12 +158,13 @@ const _saveError = 'تنظیمات ذخیره نشد. دوباره تلاش کن
 class _Option extends StatelessWidget {
   const _Option({super.key, required this.title, required this.hint, required this.onTap,
     this.icon, this.accent, this.value, this.large = false, this.hintColor,
-    this.ltr = false, this.height});
+    this.ltr = false, this.height, this.appPath});
 
   final String title, hint;
   final VoidCallback? onTap;
   final Color? accent, hintColor;
   final IconData? icon;
+  final String? appPath;
   final double? height;
   final bool? value;
   final bool large, ltr;
@@ -173,6 +174,12 @@ class _Option extends StatelessWidget {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final tint = accent ?? Theme.of(context).colorScheme.primary;
     final softFill = dark ? const Color(0xff222d40) : const Color(0xfff5f7fb);
+    Widget badge() => Container(
+      width: large ? 42 : 36, height: large ? 42 : 36,
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(large ? 13 : 11),
+        color: tint.withAlpha(dark ? 46 : 26)),
+      child: Icon(icon, size: large ? 21 : 17,
+        color: dark ? Color.lerp(tint, Colors.white, .35) : tint));
     return Semantics(toggled: value, enabled: onTap != null, button: value == null,
       child: Opacity(opacity: onTap == null ? .45 : 1,
         child: InkWell(onTap: onTap, child: Container(
@@ -180,12 +187,10 @@ class _Option extends StatelessWidget {
           padding: EdgeInsets.symmetric(horizontal: large ? 15 : 14, vertical: 7),
           child: Row(children: [
             if (icon != null) ...[
-              Container(
-                width: large ? 42 : 36, height: large ? 42 : 36,
-                decoration: BoxDecoration(borderRadius: BorderRadius.circular(large ? 13 : 11),
-                  color: tint.withAlpha(dark ? 46 : 26)),
-                child: Icon(icon, size: large ? 21 : 17,
-                  color: dark ? Color.lerp(tint, Colors.white, .35) : tint)),
+              if (appPath case final path?)
+                _ApplicationIcon(path: path, fallback: badge())
+              else
+                badge(),
               const SizedBox(width: 11),
             ],
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,

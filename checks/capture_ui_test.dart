@@ -7,7 +7,6 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:irspeedy_mac/appearance.dart';
 import 'package:irspeedy_mac/connection.dart';
-import 'package:irspeedy_mac/maintenance.dart';
 import 'package:irspeedy_mac/settings_chrome.dart';
 import 'package:irspeedy_mac/settings.dart';
 
@@ -41,11 +40,22 @@ void main() {
       theme: desktopTheme(Brightness.dark), home: child));
     final apps = File('application-paths.txt').readAsLinesSync()
         .where((p) => p.startsWith('/System/Applications/') || p.startsWith('/Applications/')).toList();
-    expect(apps, isNotEmpty);
+    expect(apps.length, greaterThan(6));
+    var requested = 0;
+    final loaded = <String>{};
     int target = 700;
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(control, (call) async {
       if (call.method == 'applications') return apps;
+      if (call.method == 'applicationIcon') {
+        final args = call.arguments as Map;
+        final name = args['path'] as String;
+        expect(args['pixels'], 72);
+        requested++;
+        loaded.add(name);
+        final id = apps.indexOf(name);
+        return File('icons/$id.png').readAsBytesSync();
+      }
       if (call.method == 'settingsHeight') {
         final h = call.arguments as int;
         target = h == 0 ? 700 : h.clamp(180,700).toInt();
@@ -83,40 +93,39 @@ void main() {
       });
     }
     tester.view.physicalSize = const Size(840,1400);
-    await tester.pumpWidget(window(Builder(builder: (context) {
-      return NetworkSettings(link: link,
-        onPassword: () => showPasswordChange(context, (_, __) async {
-          throw StateError('No account operations');
-        }));
-    })));
-    await record('IRSPEEDY-1.2.14-01-Settings');
-    await click('settings-more');
-    expect(find.text('تمدید اشتراک'), findsNothing);
-    expect(find.text('نگهداری و به‌روزرسانی'), findsNothing);
-    expect(find.text('به‌روزرسانی'), findsNothing);
-    expect(find.text('گزارش خودکار خطا'), findsNothing);
-    expect(find.text('هماهنگ با مک'), findsOneWidget);
-    await record('IRSPEEDY-1.2.14-02-Appearance');
-    await tester.tapAt(const Offset(210,30));
-    await settle();
-    await click('settings-password');
-    await record('IRSPEEDY-1.2.14-03-Password');
-    await close();
+    await tester.pumpWidget(window(NetworkSettings(link: link)));
+    Future<void> checkLoaded() async {
+      for (var i = 0; i < 80; ++i) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
+        await settle();
+        final rendered = tester.widgetList<RawImage>(find.byType(RawImage))
+            .where((w) => w.image?.width == 72 && w.image?.height == 72).toList();
+        if (rendered.length >= 5 && find.byIcon(Icons.apps).evaluate().isEmpty) {
+          expect(rendered.every((w) => w.width == 36 && w.height == 36), isTrue);
+          return;
+        }
+      }
+      fail('No complete set of 36pt icons backed by native 72px images');
+    }
     await click('settings-methods');
     await click('settings-split');
     expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
-    await record('IRSPEEDY-1.2.14-04-Split-Off');
+    await checkLoaded();
+    await record('IRSPEEDY-1.2.15-Split-Off');
     final offHeight = target;
     await click('split-enable');
     expect(tester.widget<TextField>(find.byType(TextField)).enabled, isTrue);
     expect(target, offHeight);
-    await record('IRSPEEDY-1.2.14-05-Split-On');
-    await click('split-more');
-    expect(find.text('افزودن پوشه'), findsOneWidget);
-    expect(find.text('تازه‌سازی فهرست'), findsNothing);
-    await record('IRSPEEDY-1.2.14-06-Add');
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await settle();
+    await checkLoaded();
+    await record('IRSPEEDY-1.2.15-Split-On');
+    final before = requested;
+    expect(before, lessThan(apps.length));
+    expect(before, loaded.length);
+    await close();
+    await click('settings-split');
+    await checkLoaded();
+    expect(requested, before);
+    print('Verified Retina icons and cache: $requested requests for ${apps.length} installed apps after reopening');
     await close();
     await close();
     await tester.pumpWidget(const SizedBox.shrink());

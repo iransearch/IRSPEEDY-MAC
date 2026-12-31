@@ -26,6 +26,34 @@ private func selectedFolder(_ root: URL) -> [String]? {
     return paths.sorted()
 }
 
+// The picker requests only rows that Flutter is displaying or about to display.
+// Render into a private bitmap on a serial queue, never into the window context.
+private enum ApplicationIcon {
+    static let queue = DispatchQueue(label: "com.irspeedy.client.mac.icons", qos: .userInitiated)
+
+    static func png(path: String, pixels: Int) -> Data? {
+        guard (36...144).contains(pixels), path.hasPrefix("/"), path.utf8.count <= 1024,
+              !path.utf8.contains(0), selectedPath(URL(fileURLWithPath: path)) == path,
+              let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: pixels, pixelsHigh: pixels,
+                  bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                  colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
+        else { return nil }
+
+        // Set the point size before creating the context so AppKit selects the
+        // appropriate icon representation for this display's backing scale.
+        bitmap.size = NSSize(width: 36, height: 36)
+        guard let context = NSGraphicsContext(bitmapImageRep: bitmap) else { return nil }
+        let bounds = NSRect(origin: .zero, size: bitmap.size)
+        let image = NSWorkspace.shared.icon(forFile: path)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = context
+        context.imageInterpolation = .high
+        image.draw(in: bounds, from: .zero, operation: .copy, fraction: 1)
+        NSGraphicsContext.restoreGraphicsState()
+        return bitmap.representation(using: .png, properties: [:])
+    }
+}
+
 @MainActor
 private func qrImage(_ value: String) -> Data? {
     guard value.hasPrefix("socks5://"), value.utf8.count < 256,
@@ -166,6 +194,16 @@ private final class Desktop: NSObject {
             result(nil)
         case "appCounters", "saveCounters", "resetCounters":
             history.handle(call.method, value: call.arguments as? String, completion: result)
+        case "applicationIcon":
+            guard let args = call.arguments as? [String: Any],
+                  let path = args["path"] as? String, let pixels = args["pixels"] as? Int
+            else { result(nil); return true }
+            ApplicationIcon.queue.async {
+                let data = autoreleasepool { ApplicationIcon.png(path: path, pixels: pixels) }
+                DispatchQueue.main.async {
+                    result(data.map { FlutterStandardTypedData(bytes: $0) })
+                }
+            }
         case "qr":
             if let value = call.arguments as? String, let data = qrImage(value) {
                 result(FlutterStandardTypedData(bytes: data))

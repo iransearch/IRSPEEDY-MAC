@@ -1,4 +1,4 @@
-name: Verify settings on Intel Mac and capture Flutter screens
+name: Check split app icons and Retina rendering without an app build
 on:
   push:
     branches: ['checks/mac-usage-ui']
@@ -12,7 +12,7 @@ jobs:
       github.actor == 'iransearch' &&
       github.actor_id == '123422113' &&
       github.triggering_actor == 'iransearch' &&
-      github.event.before == '074854fe0f4ae31df0ef679a985a5a6b0dc39825' &&
+      github.event.before == '88d0fa0a8a8a8e16b41de711df95e70e100258d8' &&
       github.run_attempt == '1'
     runs-on: macos-15-intel
     timeout-minutes: 18
@@ -22,25 +22,80 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Check public version metadata without downloading an app
+      - name: Verify the production sources and regenerate the graph
         run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/production"
+          git archive HEAD -- . ':(exclude).github/workflows/test-usage.yml' ':(exclude)checks' ':(exclude)core/usage_live_test.go' | tar -xf - -C "$RUNNER_TEMP/production"
+          cd "$RUNNER_TEMP/production"
+          for file in lib/settings.dart lib/settings_methods.dart native/Desktop.swift test/settings_extra_test.dart pubspec.yaml; do
+            echo "Impact of $file"
+            python3 tools/graph.py --impact "$file"
+          done
+          python3 tools/graph.py
+          python3 tools/graph.py --check
+          python3 -m unittest discover -s tools
+          python3 -m unittest discover -s ci
+          python3 - <<'PY'
+          import json, difflib, subprocess, os
+          from pathlib import Path
+          for name in ['manifest.json','overview.md']:
+              path = Path('docs/codegraph')/name
+              old = (Path(os.environ['GITHUB_WORKSPACE'])/path).read_text().splitlines(True)
+              new = path.read_text().splitlines(True)
+              print('VerifiedGraph', name, subprocess.check_output(['git', 'hash-object', '--no-filters', str(path)]).decode().strip())
+              for op, i, j, m, n in difflib.SequenceMatcher(None, old, new).get_opcodes():
+                  if op != 'equal':
+                      print('GraphChange', name, json.dumps([i, j, ''.join(new[m:n])], ensure_ascii=True))
+          PY
+      - name: Inspect installed application icons at native 1x and Retina 2x
+        if: always()
+        timeout-minutes: 3
+        run: |
+          mkdir -p icons captures
           {
-            echo 'import CryptoKit'
-            cat native/Peer.swift
+            echo 'import Cocoa'
+            sed -n '/^private func applicationPath(_ url:/,$p' native/MainFlutterWindow.swift
             echo
-            cat native/UpdateKit.swift
+            awk '/^private func selectedPath\(/ {out=1} /^@MainActor/ {exit} out' native/Desktop.swift
             echo
-            sed -n '/^private enum ReleaseDownload {/,$p' native/Maintenance.swift
-            echo
-            echo 'extension ReleaseDownload {'
-            echo '  static func metadataCheck() {'
-            echo '    guard let data = fetch(), let release = MacRelease.parse(data) else { exit(1) }'
-            echo '    print("Release metadata OK", release.version)'
-            echo '  }'
-            echo '}'
-            echo 'ReleaseDownload.metadataCheck()'
-          } > "$RUNNER_TEMP/ReleaseMetadata.swift"
-          xcrun swift "$RUNNER_TEMP/ReleaseMetadata.swift"
+            cat <<'SWIFT'
+          let _ = NSApplication.shared
+          let paths = applicationPaths().filter {
+              $0.hasPrefix("/System/Applications/") || $0.hasPrefix("/Applications/")
+          }
+          precondition(paths.count > 6)
+          precondition(ApplicationIcon.png(path: "/missing.app", pixels: 72) == nil)
+          precondition(ApplicationIcon.png(path: paths[0], pixels: 15000) == nil)
+          precondition(ApplicationIcon.png(path: paths[0], pixels: -1) == nil)
+          try paths.joined(separator: "\n").write(toFile: "application-paths.txt", atomically: true, encoding: .utf8)
+          ApplicationIcon.queue.async {
+              var unique = Set<Data>()
+              for (id, path) in paths.enumerated() {
+                  autoreleasepool {
+                      guard let png = ApplicationIcon.png(path: path, pixels: 72),
+                            let bitmap = NSBitmapImageRep(data: png),
+                            bitmap.pixelsWide == 72, bitmap.pixelsHigh == 72, bitmap.hasAlpha
+                      else { fatalError("Missing or invalid app icon at index \(id)") }
+                      if id < 8 {
+                          guard let small = ApplicationIcon.png(path: path, pixels: 36),
+                                let image = NSBitmapImageRep(data: small),
+                                image.pixelsWide == 36, image.pixelsHigh == 36
+                          else { fatalError("Invalid 1x icon") }
+                      }
+                      unique.insert(png)
+                      try! png.write(to: URL(fileURLWithPath: "icons/\(id).png"))
+                  }
+              }
+              precondition(unique.count >= 6)
+              print("Validated 1x and 2x at 36pt. Distinct icons:", unique.count, "Installed:", paths.count)
+              exit(0)
+          }
+          RunLoop.main.run(until: Date(timeIntervalSinceNow: 90))
+          exit(2)
+          SWIFT
+          } > "$RUNNER_TEMP/icons.swift"
+          xcrun swift "$RUNNER_TEMP/icons.swift"
       - name: Fetch pinned test runtime
         if: always()
         run: |
@@ -54,23 +109,22 @@ jobs:
       - name: Capture the Flutter widget surfaces on macOS
         if: always()
         run: |
-          mkdir -p captures
-          {
-            echo 'import Foundation'
-            sed -n '/^private func applicationPath(_ url:/,$p' native/MainFlutterWindow.swift
-            echo
-            echo 'for path in applicationPaths() { print(path) }'
-          } > "$RUNNER_TEMP/list.swift"
-          xcrun swift "$RUNNER_TEMP/list.swift" > application-paths.txt
-          flutter test --dart-define=APP_VERSION=1.2.14 --dart-define=BUILD_NUMBER=22 --dart-define="IRSPEEDY_CRASHRELAY_DSN=https://offline.invalid|00000000-0000-0000-0000-000000000000|$(printf '%064d' 0)" --reporter expanded checks/capture_ui_test.dart
+          flutter test --dart-define=APP_VERSION=1.2.15 --dart-define=BUILD_NUMBER=23 --reporter expanded checks/capture_ui_test.dart
           shasum -a 256 captures/*.png
+          for f in captures/IRSPEEDY-1.2.15-Split-{On,Off}.png; do
+            echo "::group::Verified screenshot $(basename "$f")"
+            echo "ScreenBlob $(basename "$f") $(git hash-object "$f")"
+            /usr/bin/base64 -i "$f" | fold -w 2048 | sed "s/^/ScreenData $(basename "$f") /"
+            echo
+            echo "::endgroup::"
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: macos-flutter-controls
+          name: IRSPEEDY-1.2.15-Retina
           path: captures/*.png
-          retention-days: 1
-          if-no-files-found: warn
+          retention-days: 14
+          if-no-files-found: error
       - name: Type check macOS sources without linking an app
         if: always()
         run: |
@@ -90,4 +144,3 @@ jobs:
         run: |
           flutter analyze --no-fatal-infos --no-fatal-warnings
           flutter test --reporter expanded
-          flutter test --dart-define="IRSPEEDY_CRASHRELAY_DSN=https://offline.invalid|00000000-0000-0000-0000-000000000000|$(printf '%064d' 0)" --reporter expanded test/maintenance_test.dart

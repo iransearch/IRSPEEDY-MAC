@@ -146,6 +146,7 @@ void main() {
     addTearDown(link.dispose);
     final calls = <String>[];
     messenger.setMockMethodCallHandler(control, (call) async {
+      if (call.method == 'applicationIcon') return null;
       calls.add(call.method);
       if (call.method == 'applications') return ['/Applications/Example.app'];
       return null;
@@ -190,6 +191,71 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('split loads icons lazily and reuses them by path and display scale', (tester) async {
+    tester.view.devicePixelRatio = 2;
+    tester.view.physicalSize = const Size(840, 1400);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final link = Connection();
+    addTearDown(link.dispose);
+    final paths = List.generate(120, (i) => '/Applications/Browser${i.toString().padLeft(3, '0')}.app');
+    final requests = <(String, int)>[];
+    messenger.setMockMethodCallHandler(control, (call) async {
+      if (call.method == 'applications') return paths;
+      if (call.method == 'applicationIcon') {
+        final args = call.arguments as Map;
+        requests.add((args['path'] as String, args['pixels'] as int));
+      }
+      return null;
+    });
+    await tester.pumpWidget(window(NetworkSettings(link: link)));
+    await tapKey(tester, 'settings-methods');
+    expect(requests, isEmpty);
+    await tapKey(tester, 'settings-split');
+    expect(requests.first, (paths.first, 72));
+    expect(requests.length, lessThan(paths.length));
+    expect(requests.toSet(), hasLength(requests.length));
+    expect(find.byIcon(Icons.apps), findsWidgets);
+    await tapKey(tester, 'split-enable');
+    await tester.enterText(find.byType(TextField), 'browser119');
+    await tester.pumpAndSettle();
+    expect(requests.last, (paths.last, 72));
+    final count = requests.length;
+    await tester.enterText(find.byType(TextField), 'browser000');
+    await tester.pumpAndSettle();
+    expect(requests, hasLength(count));
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(420, 700);
+    await tester.pumpAndSettle();
+    expect(requests.last, (paths.first, 36));
+    tester.view.devicePixelRatio = 2;
+    tester.view.physicalSize = const Size(840, 1400);
+    await tester.pumpAndSettle();
+    expect(requests, hasLength(count + 1));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('missing icons leave app and executable rows usable', (tester) async {
+    final link = Connection();
+    addTearDown(link.dispose);
+    messenger.setMockMethodCallHandler(control, (call) async {
+      if (call.method == 'applications') return ['/Applications/Removed.app', '/usr/bin/tool'];
+      if (call.method == 'applicationIcon') throw StateError('unavailable icon');
+      return null;
+    });
+    await tester.pumpWidget(window(NetworkSettings(link: link)));
+    await tapKey(tester, 'settings-methods');
+    await tapKey(tester, 'settings-split');
+    await tapKey(tester, 'split-enable');
+    expect(find.byIcon(Icons.apps), findsOneWidget);
+    expect(find.byIcon(Icons.insert_drive_file_outlined), findsOneWidget);
+    await tester.ensureVisible(find.text('tool'));
+    await tester.tap(find.text('tool'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('۱ از ۱۲۸'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('split picker bulk operations preserve hidden choices and reject overflow', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(420, 610);
@@ -200,6 +266,7 @@ void main() {
     final paths = List.generate(129, (i) => '/Applications/Item$i.app');
     messenger.setMockMethodCallHandler(control, (call) async {
       if (call.method == 'applications') return paths;
+      if (call.method == 'applicationIcon') return null;
       throw StateError(call.method);
     });
     await tester.pumpWidget(window(NetworkSettings(link: link)));
