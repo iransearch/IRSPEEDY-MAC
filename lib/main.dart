@@ -10,6 +10,7 @@ import 'account.dart';
 import 'appearance.dart';
 import 'connection.dart';
 import 'maintenance.dart';
+import 'settings_chrome.dart';
 import 'views.dart';
 import 'traffic.dart';
 
@@ -40,7 +41,14 @@ class SpeedyApp extends StatelessWidget {
       locale: const Locale('fa'), supportedLocales: const [Locale('fa')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       themeMode: mode, theme: desktopTheme(Brightness.light), darkTheme: desktopTheme(Brightness.dark),
-      home: home,
+      builder: (_, child) => SettingsWindow(child: child!),
+      // Navigator still lays out the covered dashboard on very short settings
+      // pages. Preserve its normal minimum until the window is restored.
+      home: LayoutBuilder(builder: (_, bounds) {
+        final height = bounds.maxHeight < 610 ? 610.0 : bounds.maxHeight;
+        return OverflowBox(alignment: Alignment.topCenter,
+          minHeight: height, maxHeight: height, child: home);
+      }),
     ),
     child: const Home(),
   );

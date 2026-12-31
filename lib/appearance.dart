@@ -23,23 +23,34 @@ class SettingsMenu extends StatelessWidget {
   final VoidCallback? onMaintenance, onRenew;
 
   @override
-  Widget build(BuildContext context) => MenuAnchor(
-    builder: (_, menu, child) => IconButton(
-      key: const ValueKey('settings-more'), tooltip: 'گزینه‌های بیشتر',
-      onPressed: () => menu.isOpen ? menu.close() : menu.open(),
-      icon: const Icon(Icons.more_horiz)),
-    menuChildren: [
-      if (onMaintenance != null)
-        MenuItemButton(key: const ValueKey('settings-maintenance'), onPressed: onMaintenance,
-          child: const Text('نگهداری و به‌روزرسانی')),
-      if (onRenew != null) MenuItemButton(onPressed: onRenew, child: const Text('تمدید اشتراک')),
-      SubmenuButton(menuChildren: [
-        for (final (mode, title) in _themes)
-          MenuItemButton(onPressed: () => _setAppearance(mode),
-            leadingIcon: Icon(appearance.value == mode ? Icons.check : null, size: 16),
-            child: Text(title)),
-      ], child: const Text('ظاهر برنامه')),
-    ]);
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final menuStyle = MenuStyle(
+      backgroundColor: WidgetStatePropertyAll(colors.surface),
+      elevation: const WidgetStatePropertyAll(0),
+      padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(vertical: 4, horizontal: 3)),
+      side: WidgetStatePropertyAll(BorderSide(color: colors.outlineVariant)),
+      shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+    );
+    return MenuAnchor(
+      style: menuStyle,
+      builder: (_, menu, child) => IconButton(
+        key: const ValueKey('settings-more'), tooltip: 'گزینه‌های بیشتر',
+        onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+        icon: const Icon(Icons.more_horiz)),
+      menuChildren: [
+        if (onMaintenance != null)
+          MenuItemButton(key: const ValueKey('settings-maintenance'), onPressed: onMaintenance,
+            child: const Text('نگهداری و به‌روزرسانی')),
+        if (onRenew != null) MenuItemButton(onPressed: onRenew, child: const Text('تمدید اشتراک')),
+        SubmenuButton(menuStyle: menuStyle, menuChildren: [
+          for (final (mode, title) in _themes)
+            MenuItemButton(onPressed: () => _setAppearance(mode),
+              leadingIcon: Icon(appearance.value == mode ? Icons.check : null, size: 16),
+              child: Text(title)),
+        ], child: const Text('ظاهر برنامه')),
+      ]);
+  }
 }
 
 class _AppearanceToggle extends StatelessWidget {

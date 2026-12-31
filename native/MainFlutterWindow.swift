@@ -34,6 +34,7 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
     private var preparing: Task<Void, Never>?
     private var installing = false
     private var dragOrigin: NSEvent?
+    private var originalWindowSize: (height: CGFloat, minimum: NSSize)?
     private lazy var service = SMAppService.daemon(plistName: tunnelLabel + ".plist")
     private lazy var serviceRevision = TunnelService.revision(Bundle.main.bundleURL.appendingPathComponent("Contents/Library"))
 
@@ -182,10 +183,45 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
         }
     }
 
+    // With fullSizeContentView the Flutter viewport fills the entire frame.
+    // Keep the title bar in place, including after a drag onto another screen.
+    private func fitSettings(_ points: Int) {
+        let height: CGFloat
+        let minimum: NSSize
+        if points == 0 {
+            guard let saved = originalWindowSize else { return }
+            originalWindowSize = nil
+            height = saved.height
+            minimum = saved.minimum
+        } else {
+            if originalWindowSize == nil {
+                originalWindowSize = (frame.height, contentMinSize)
+            }
+            height = min(700, max(180, CGFloat(points)))
+            minimum = NSSize(width: contentMinSize.width, height: 180)
+        }
+        let visible = screen?.visibleFrame
+        var next = frame
+        next.size.height = min(height, visible?.height ?? height)
+        next.origin.y = frame.maxY - next.height
+        if let visible {
+            next.origin.y = max(visible.minY, min(next.origin.y, visible.maxY - next.height))
+        }
+        if points != 0 { contentMinSize = minimum }
+        if frame != next { setFrame(next, display: true, animate: false) }
+        if points == 0 { contentMinSize = minimum }
+    }
+
     private func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
         if let bridge, desktop.handle(call, result, bridge) { return }
         if Maintenance.handle(call, result) { return }
         switch call.method {
+        case "settingsHeight":
+            guard let points = call.arguments as? Int, points >= 0 else {
+                return result(FlutterMethodNotImplemented)
+            }
+            fitSettings(points)
+            result(nil)
         case "dragWindow":
             if let press = dragOrigin, NSEvent.pressedMouseButtons & 1 != 0 {
                 dragOrigin = nil

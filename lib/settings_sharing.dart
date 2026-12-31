@@ -135,13 +135,6 @@ class _SharingPageState extends State<_SharingPage> {
       ])),
     ]);
 
-  Widget _panel(Widget child) => Container(
-    padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface,
-      border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
-      borderRadius: BorderRadius.circular(15)),
-    child: child);
-
   Widget _tabs() {
     final colors = Theme.of(context).colorScheme;
     return Container(
@@ -150,8 +143,9 @@ class _SharingPageState extends State<_SharingPage> {
       child: Row(children: [
         for (final (direct, label) in const [(false, 'اشتراک با پراکسی'), (true, 'اشتراک مستقیم')])
           Expanded(child: Material(
-            borderRadius: BorderRadius.circular(9), color: direct == hotspot ? colors.surface : Colors.transparent,
-            elevation: direct == hotspot ? 1 : 0,
+            color: direct == hotspot ? colors.surface : Colors.transparent,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9),
+              side: direct == hotspot ? BorderSide(color: colors.outlineVariant) : BorderSide.none),
             child: InkWell(key: ValueKey(direct ? 'share-hotspot' : 'share-lan'),
               borderRadius: BorderRadius.circular(9), onTap: () => setState(() { hotspot = direct; notice = null; }),
               child: Center(child: Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700,
@@ -170,40 +164,38 @@ class _SharingPageState extends State<_SharingPage> {
       notice: changed && !busy ? 'وضعیت اتصال تغییر کرد. صفحه را دوباره باز کنید.' : notice,
       onSave: canSave ? _save : null, busy: busy,
       saveLabel: live ? (active ? 'توقف اشتراک' : 'شروع اشتراک') : 'تأیید و ذخیره',
-      child: ListView(padding: const EdgeInsets.fromLTRB(18, 14, 18, 14), children: [
-        _tabs(),
-        const SizedBox(height: 16),
-        _panel(hotspot
-          ? _step('۱', 'اتصال دستگاه‌های دیگر',
-              'اشتراک اینترنت را در تنظیمات مک روشن کنید. پس از قطع اتصال ممکن است همچنان روشن بماند.')
-          : Column(children: [
-              _step('۱', 'فعال‌سازی اشتراک', 'اشتراک را فقط در شبکهٔ مورد اعتماد فعال کنید.'),
-              const SizedBox(height: 12),
-              Opacity(opacity: selected ? 1 : .45, child: _step('۲', 'تنظیم پراکسی روی دستگاه دوم',
-                'پس از اتصال، کد را اسکن کنید یا اطلاعات پراکسی را وارد کنید.')),
-            ])),
-        const SizedBox(height: 12),
-        _Option(key: const ValueKey('share-enable'), soft: true, height: 53,
+      child: SettingsGroup(children: [
+        SettingsInset(_tabs()),
+        if (hotspot)
+          SettingsInset(_step('۱', 'اتصال دستگاه‌های دیگر',
+              'اشتراک اینترنت را در تنظیمات مک روشن کنید. پس از قطع اتصال ممکن است همچنان روشن بماند.'))
+        else ...[
+          SettingsInset(_step('۱', 'فعال‌سازی اشتراک', 'اشتراک را فقط در شبکهٔ مورد اعتماد فعال کنید.')),
+          SettingsInset(Opacity(opacity: selected ? 1 : .45,
+            child: _step('۲', 'تنظیم پراکسی روی دستگاه دوم',
+              'پس از اتصال، کد را اسکن کنید یا اطلاعات پراکسی را وارد کنید.'))),
+        ],
+        _Option(key: const ValueKey('share-enable'), large: true, height: 64,
+          icon: hotspot ? Icons.wifi_tethering : Icons.wifi, accent: const Color(0xff0891b2),
           title: hotspot ? 'هات‌اسپات مستقیم' : 'اشتراک‌گذاری پراکسی',
           hint: live && selected == active ? (selected ? 'فعال' : 'غیرفعال')
               : selected ? (live ? 'آمادهٔ شروع' : 'برای اتصال بعدی') : active ? 'آمادهٔ توقف' : 'غیرفعال',
           value: selected, onTap: locked || otherSelected ? null : _toggle),
-        const SizedBox(height: 14),
         if (active && !changed && original!.hotspot == hotspot)
           TextButton.icon(onPressed: () => showSharing(context, widget.link),
             icon: const Icon(Icons.info_outline), label: const Text('جزئیات اشتراک')),
         if (live && (hotspot || original?.hotspot == true))
-          const Text('برای تغییر هات‌اسپات ابتدا اتصال را قطع کنید.')
+          const SettingsInset(Text('برای تغییر هات‌اسپات ابتدا اتصال را قطع کنید.'))
         else if (otherSelected)
-          const Text('ابتدا روش دیگر اشتراک‌گذاری را خاموش کنید.')
+          const SettingsInset(Text('ابتدا روش دیگر اشتراک‌گذاری را خاموش کنید.'))
         else if (!selected && !active)
-          Padding(padding: const EdgeInsets.only(top: 86),
-            child: _panel(Text('برای مشاهدهٔ تنظیمات، اشتراک‌گذاری را فعال کنید.',
-              textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: settingsMuted(context)))))
+          SettingsInset(Text('برای مشاهدهٔ تنظیمات، اشتراک‌گذاری را فعال کنید.',
+            textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: settingsMuted(context))))
         else if (selected && !active) ...[
           if (hotspot) ...[
-            if (widget.mode == Mode.proxy) const Text('با ذخیره، روش اتصال به وی‌پی‌ان سراسری تغییر می‌کند.'),
-            const Text('شبکهٔ اشتراک به‌صورت خودکار شناسایی می‌شود. نشانی اینترنتی دستگاه دوم را بررسی کنید.'),
+            if (widget.mode == Mode.proxy)
+              const SettingsInset(Text('با ذخیره، روش اتصال به وی‌پی‌ان سراسری تغییر می‌کند.')),
+            const SettingsInset(Text('شبکهٔ اشتراک به‌صورت خودکار شناسایی می‌شود. نشانی اینترنتی دستگاه دوم را بررسی کنید.')),
             TextButton.icon(icon: const Icon(Icons.open_in_new), label: const Text('تنظیمات اشتراک مک'),
               onPressed: () async {
                 try {
@@ -212,16 +204,16 @@ class _SharingPageState extends State<_SharingPage> {
                 if (mounted) setState(() => notice = 'در تنظیمات مک، بخش عمومی و سپس اشتراک‌گذاری را باز کنید.');
               }),
           ] else
-            TextField(controller: port, textDirection: TextDirection.ltr, keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'درگاه')),
-          Row(children: [
+            SettingsInset(TextField(controller: port, textDirection: TextDirection.ltr, keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'درگاه', isDense: true))),
+          Padding(padding: const EdgeInsetsDirectional.only(start: 14, end: 4), child: Row(children: [
             const Expanded(child: Text('شبکهٔ اشتراک')),
             IconButton(onPressed: loading ? null : _refresh, icon: const Icon(Icons.refresh), tooltip: 'به‌روزرسانی شبکه‌ها'),
-          ]),
+          ])),
           if (loading) const LinearProgressIndicator()
-          else if (choices.isEmpty) Text(hotspot ? 'در انتظار شبکهٔ اشتراک اینترنت مک…' : 'شبکهٔ مناسب پیدا نشد.')
+          else if (choices.isEmpty) SettingsInset(Text(hotspot ? 'در انتظار شبکهٔ اشتراک اینترنت مک…' : 'شبکهٔ مناسب پیدا نشد.'))
           else for (final n in choices)
-            ListTile(contentPadding: EdgeInsets.zero,
+            ListTile(contentPadding: const EdgeInsets.symmetric(horizontal: 14),
               leading: Icon(network == n ? Icons.radio_button_checked : Icons.radio_button_unchecked),
               title: Text(n.address, textDirection: TextDirection.ltr), subtitle: Text(n.name, textDirection: TextDirection.ltr),
               onTap: () => setState(() => network = n)),
@@ -278,54 +270,48 @@ Future<void> showSharing(BuildContext context, Connection link) async {
   final share = link.sharing;
   if (share == null || link.phase != Phase.connected) return;
   bool active() => link.sharing == share && link.phase == Phase.connected;
-  await showDialog<void>(context: context, builder: (dialog) => Dialog(
-    insetPadding: EdgeInsets.zero,
-    clipBehavior: Clip.antiAlias,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-    child: SizedBox(width: 420, height: share.hotspot ? 320 : 640,
-      child: AnimatedBuilder(animation: link, builder: (_, child) {
-        final canStop = active() && !share.hotspot;
-        Future<void> confirm() async {
-          if (!canStop) {
-            Navigator.pop(dialog);
-            return;
-          }
-          final stopped = await link.liveShare(null);
-          if (!dialog.mounted) return;
-          if (stopped) {
-            Navigator.pop(dialog);
-          } else if (active()) {
-            ScaffoldMessenger.of(dialog).showSnackBar(const SnackBar(content: Text('توقف اشتراک تأیید نشد.')));
-          }
+  await Navigator.push<void>(context, MaterialPageRoute(
+    builder: (dialog) => AnimatedBuilder(animation: link, builder: (_, child) {
+      final canStop = active() && !share.hotspot;
+      Future<void> confirm() async {
+        if (!canStop) {
+          Navigator.pop(dialog);
+          return;
         }
-        return SettingsPage(
-          title: share.hotspot ? 'هات‌اسپات مک' : 'اشتراک با پراکسی',
-          subtitle: 'اتصال دستگاه‌های دیگر', busy: link.shareBusy,
-          saveLabel: canStop ? 'توقف اشتراک' : 'بستن', onSave: confirm,
-          child: SingleChildScrollView(padding: const EdgeInsets.all(18), child: !active()
-            ? const Text('اشتراک متوقف شد.')
-            : share.hotspot
-              ? Text(link.traffic.hotspotFlows == 0
-                  ? 'هنوز ترافیکی از شبکهٔ اشتراک در اتصال امن دیده نشده است. نشانی اینترنتی دستگاه دوم را بررسی کنید.'
-                  : 'تعداد ارتباط‌های مشاهده‌شده در اتصال امن  ' + faDigits(link.traffic.hotspotFlows) +
-                      '\nمسیر و نشانی اینترنتی دستگاه دوم را هم بررسی کنید.')
-              : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  const Text('کد را اسکن کنید یا مشخصات را وارد کنید. رمز فقط برای همین اتصال معتبر است.',
-                    textAlign: TextAlign.center, style: TextStyle(fontSize: 12)),
-                  const SizedBox(height: 10),
-                  _ShareCode(share),
-                  const SizedBox(height: 10),
-                  for (final row in [('نشانی', share.network.address), ('درگاه', share.port.toString()),
-                      ('نام کاربری', Sharing.user), ('رمز', share.password)]) ...[
-                    Row(children: [
-                      Text(row.$1, style: TextStyle(color: settingsMuted(dialog), fontSize: 12)),
-                      const SizedBox(width: 12),
-                      Expanded(child: SelectableText(row.$2, textDirection: TextDirection.ltr)),
-                    ]),
-                    const Divider(height: 14),
-                  ],
-                ])),
-        );
-      })),
+        final stopped = await link.liveShare(null);
+        if (!dialog.mounted) return;
+        if (stopped) {
+          Navigator.pop(dialog);
+        } else if (active()) {
+          ScaffoldMessenger.of(dialog).showSnackBar(const SnackBar(content: Text('توقف اشتراک تأیید نشد.')));
+        }
+      }
+      return SettingsPage(
+        title: share.hotspot ? 'هات‌اسپات مک' : 'اشتراک با پراکسی',
+        subtitle: 'اتصال دستگاه‌های دیگر', busy: link.shareBusy,
+        saveLabel: canStop ? 'توقف اشتراک' : 'بستن', onSave: confirm,
+        child: SettingsGroup(children: [
+          if (!active())
+            const SettingsInset(Text('اشتراک متوقف شد.'))
+          else if (share.hotspot)
+            SettingsInset(Text(link.traffic.hotspotFlows == 0
+                ? 'هنوز ترافیکی از شبکهٔ اشتراک در اتصال امن دیده نشده است. نشانی اینترنتی دستگاه دوم را بررسی کنید.'
+                : 'تعداد ارتباط‌های مشاهده‌شده در اتصال امن  ' + faDigits(link.traffic.hotspotFlows) +
+                    '\nمسیر و نشانی اینترنتی دستگاه دوم را هم بررسی کنید.'))
+          else ...[
+            const SettingsInset(Text('کد را اسکن کنید یا مشخصات را وارد کنید. رمز فقط برای همین اتصال معتبر است.',
+                textAlign: TextAlign.center, style: TextStyle(fontSize: 12))),
+            _ShareCode(share),
+            for (final row in [('نشانی', share.network.address), ('درگاه', share.port.toString()),
+                ('نام کاربری', Sharing.user), ('رمز', share.password)])
+              SettingsInset(Row(children: [
+                Text(row.$1, style: TextStyle(color: settingsMuted(dialog), fontSize: 12)),
+                const SizedBox(width: 12),
+                Expanded(child: SelectableText(row.$2, textDirection: TextDirection.ltr)),
+              ])),
+          ],
+        ]),
+      );
+    }),
   ));
 }
