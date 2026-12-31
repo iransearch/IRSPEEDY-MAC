@@ -164,27 +164,34 @@ void main() {
       final link = Connection();
       addTearDown(link.dispose);
       const server = ServerPool(id: 'a', title: 'DE', country: 'DE', links: ['de1']);
-      var step = 0, writes = 0;
+      var step = 0;
+      final resets = <Object?>[];
+      final actions = <String>[];
       messenger.setMockMethodCallHandler(control, (call) async {
+        actions.add(call.method);
         if (call.method == 'traffic') {
           step++;
           final row = step == 2 ? '[]' : '{"Mail":[$step,${step * 10}]}';
           return 'STATS 30 30 0 0\nAPPS $row';
         }
         if (call.method == 'resetCounters') {
-          expect(call.arguments, '{}');
-          writes++;
+          resets.add(call.arguments);
           return result.future;
         }
         return true;
       });
       await link.start([server], server, Mode.tunnel);
       await tester.pump(const Duration(seconds: 1));
+      expect(link.phase, Phase.connected, reason: actions.toString());
+      expect(link.apps.totals['Mail']?.down, 10, reason: actions.toString());
       final reset = link.resetUsage();
       await tester.pump(const Duration(seconds: 1));
-      expect(writes, 0);
+      expect(step, 2);
+      expect(resets, isEmpty);
+      expect(link.apps.totals['Mail']?.down, 10);
       await tester.pump(const Duration(seconds: 1));
-      expect(writes, 1);
+      expect(step, 3);
+      expect(resets, ['{}'], reason: '$actions ${link.usageStatus} ${link.apps.save()}');
       await tester.pump(const Duration(seconds: 1));
       result.complete(success);
       await tester.pump();
