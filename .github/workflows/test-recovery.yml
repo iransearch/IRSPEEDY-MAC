@@ -1,4 +1,4 @@
-name: Pool recovery runtime and race tests
+name: Verify isolated utun and TCP/UDP continuity
 on:
   push:
     branches: ['checks/mac-pool-1211']
@@ -12,7 +12,7 @@ jobs:
       github.actor == 'iransearch' &&
       github.actor_id == '123422113' &&
       github.triggering_actor == 'iransearch' &&
-      github.event.before == '4625c3cc84b943559dfe7872b660bb43556179b9' &&
+      github.event.before == 'dffa45b3cb8ba14bc5dbd290a8b330579e1432b5' &&
       github.run_attempt == '1'
     strategy:
       fail-fast: false
@@ -28,15 +28,14 @@ jobs:
         with:
           go-version: '1.27.5'
           cache: false
-      - name: Pinned selector and ThroneCore native race tests
+      - name: Isolated utun with no system route or DNS changes
         run: |
           uname -m
           go version
           sed '/^go test /,$d' core/build.sh > core/check.sh
           cat >> core/check.sh <<'SCRIPT'
-          selector_status=0
-          go test -count=1 -race -v -modfile="$work/pool.mod" -mod=readonly -tags "$tags" -ldflags "$flags" -run 'TestIRS' github.com/sagernet/sing-box/protocol/group || selector_status=$?
-          go test -count=1 -race -v -modfile="$work/pool.mod" -mod=readonly -tags "$tags" -ldflags "$flags" ./cmd/irspeedy
-          exit "$selector_status"
+
+          go test -c -o "$work/tunnel.test" -modfile="$work/pool.mod" -mod=readonly -tags "$tags" -ldflags "$flags" ./cmd/irspeedy
+          sudo -n "$work/tunnel.test" -test.v -test.run '^TestIsolatedTunnelOwnership$' -test.timeout=45s
           SCRIPT
           bash core/check.sh "$RUNNER_TEMP/fixture"
