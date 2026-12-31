@@ -87,6 +87,8 @@ class Connection extends ChangeNotifier {
   final apps = AppUsage();
   final exit = ExitInfo();
   bool online = true, zoneChanged = false, zoneBusy = false;
+  String? _environment, _username;
+  bool _sleeping = false, _environmentPending = false;
   bool get automatic => _manual == null;
   bool get shareBusy => _shareReply != null;
   Completer<bool>? _shareReply;
@@ -98,6 +100,7 @@ class Connection extends ChangeNotifier {
   bool _resetting = false;
 
   bool stillAllowed(AccountSession account) {
+    if (_username != null && account.username != _username) return false;
     if (phase == Phase.idle || phase == Phase.stopping || _choices.isEmpty) return true;
     final rows = account.pools.where((p) => p.residential == _choices.first.residential &&
         (_manual == null || p.id == _manual));
@@ -106,18 +109,47 @@ class Connection extends ChangeNotifier {
     return available.containsAll(_activeLinks) && account.aiLinks.toSet().containsAll(_activeAI);
   }
 
+  // Keep the latest path across startup and reconnect. A network handover can
+  // leave the online flag unchanged. Display sleep does not imply system sleep.
+  void setEnvironment(Object? command) {
+    if (_disposed || command is! String || command == _environment) return;
+    final mode = environmentMode(command);
+    if (mode == null) return;
+    final waking = _sleeping;
+    _environment = command;
+    _sleeping = mode == 'SLEEP';
+    unawaited(_forwardEnvironment());
+    if (_sleeping) return;
+    if (waking && online && mode != 'OFFLINE') _resumeReconnect();
+    setOnline(mode != 'OFFLINE');
+  }
+
+  Future<void> _forwardEnvironment() async {
+    final command = _environment;
+    if (phase != Phase.connected || command == null) return;
+    final id = _revision;
+    _environmentPending = false;
+    if (!await _command(command) && id == _revision && command == _environment) {
+      _environmentPending = true;
+    }
+  }
+
+  void _resumeReconnect() {
+    final wake = _wake;
+    if (wake != null && !wake.isCompleted) {
+      _timer?.cancel();
+      wake.complete();
+    }
+  }
+
   void setOnline(bool value) {
     if (_disposed || value == online) return;
     online = value;
     if (!online) {
       if (phase == Phase.connected) _lost();
       unawaited(catalog.clear());
-    } else {
-      final wake = _wake;
-      if (wake != null && !wake.isCompleted) {
-        _timer?.cancel();
-        wake.complete();
-      }
+    } else if (!_sleeping) {
+      _resumeReconnect();
     }
     _notify();
   }
@@ -325,8 +357,8 @@ class Connection extends ChangeNotifier {
   }
 
   void updateAccount(AccountSession? account) {
-    aiLinks = account?.aiLinks ?? const [];
-    if (account == null) {
+    if (account == null || !stillAllowed(account)) {
+      if (phase != Phase.idle) unawaited(stop());
       _clearTemporaryProxy();
       _configuration++;
       _choices = const [];
@@ -335,12 +367,15 @@ class Connection extends ChangeNotifier {
       final residential = _choices.first.residential;
       _choices = account.pools.where((p) => p.residential == residential).toList();
     }
+    _username = account?.username;
+    aiLinks = account?.aiLinks ?? const [];
   }
 
   Future<void> _health(int id) async {
-    if (_checking || phase != Phase.connected || id != _revision) return;
+    if (_checking || _sleeping || phase != Phase.connected || id != _revision) return;
     _checking = true;
     try {
+      if (_environmentPending) unawaited(_forwardEnvironment());
       final net = sharing?.network;
       if (net != null && sharing!.hotspot && !await net.present()) {
         if (id == _revision) {
@@ -368,7 +403,7 @@ class Connection extends ChangeNotifier {
         _lastSave = uptime.elapsed.inSeconds;
         unawaited(saveUsage());
       }
-      if (!exit.requested) unawaited(locate());
+      if (!_sleeping && !exit.requested) unawaited(locate());
       if (uptime.elapsed.inMinutes >= 2 && sample.failures == 0) _retry = 0;
       _notify();
     } catch (_) {
@@ -402,7 +437,7 @@ class Connection extends ChangeNotifier {
       return;
     }
     while (_retry < delays.length && id == _revision) {
-      while (!online && id == _revision) {
+      while ((!online || _sleeping) && id == _revision) {
         final waiting = _wake = Completer<void>();
         await waiting.future;
         _wake = null;
@@ -413,7 +448,7 @@ class Connection extends ChangeNotifier {
       await wake.future;
       _wake = null;
       if (id != _revision) return;
-      if (!online) { _retry--; continue; }
+      if (!online || _sleeping) { _retry--; continue; }
       if (_manual == null) await catalog.clear(keepHistory: true);
       if (id != _revision || await _attempt(id)) return;
     }
@@ -424,7 +459,7 @@ class Connection extends ChangeNotifier {
   }
 
   Future<void> start(List<ServerPool> choices, ServerPool? manual, Mode selected) {
-    if (phase != Phase.idle || _disposed) return Future.value();
+    if (phase != Phase.idle || _disposed || _sleeping) return Future.value();
     final temporaryOnce = selected == Mode.proxy && _useTemporaryProxyOnce;
     _clearTemporaryProxy();
     if (choices.isEmpty) return Future.value();
@@ -498,6 +533,7 @@ class Connection extends ChangeNotifier {
       _lastSave = 0;
       uptime..reset()..start();
       phase = Phase.connected;
+      unawaited(_forwardEnvironment());
       _monitor = Timer.periodic(interval, (_) => _health(id));
       if (!online) { _lost(); return true; }
       _notify();
@@ -609,6 +645,11 @@ class Connection extends ChangeNotifier {
   Future<void> stop() {
     if (phase == Phase.stopping) return _operation ?? Future.value();
     if (phase == Phase.idle) return catalog.cancel();
+    // Cancel recovery before waiting for time-zone and proxy restoration.
+    // Closing the session pipe during teardown remains the final stop signal.
+    if (phase == Phase.connected && _environment != null && !_sleeping) {
+      unawaited(_command('ENV SLEEP 0'));
+    }
     _revision++;
     _cancelTimers();
     phase = Phase.stopping;

@@ -84,6 +84,7 @@ private func testNetworkLease() {
     sendCommand(other, "PROXY?").expect(true)
     sendCommand(other, start).expect(false)
     opening.expect(true)
+    sendCommand(first, "ENV ON 1").expect(false) // proxy lease never owns a tunnel pipe
     sendCommand(other, "PROXY STATUS").expect(false)
     disconnect(other).expect(true)
     sendCommand(first, "PROXY STATUS").expect(true)
@@ -204,7 +205,9 @@ private func privateCore() throws -> URL {
     printf 'REA'
     /bin/sleep 0.1
     printf 'DY 0 42\\nSTATS 7 11 0 0\\nAPPS []\\n'
-    while read -r command; do :; done
+    while read -r command; do
+        if [ "$command" = "ENV OFF 12" ]; then printf 'STATS 9 13 0 0\\n'; fi
+    done
     """
     try Data(script.utf8).write(to: path)
     try fs.setAttributes([.posixPermissions: 0o700], ofItemAtPath: path.path)
@@ -239,7 +242,16 @@ private func testTunnelLifecycle() {
                 usleep(10000)
             }
             precondition(received)
+            sendCommand(client, "ENV OFF 12\nUNSHARE").expect(false)
+            sendCommand(client, "ENV OFF 12").expect(true)
+            received = false
+            for _ in 0..<100 {
+                if snapshot() == "STATS 9 13 0 0" { received = true; break }
+                usleep(10000)
+            }
+            precondition(received)
             disconnect(client).expect(true)
+            sendCommand(client, "ENV ON 13").expect(false)
             precondition(snapshot().isEmpty)
         } else {
             let failure: TunnelStartFailure = mode == .missing ? .coreLaunch : .health

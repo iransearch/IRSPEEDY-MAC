@@ -68,6 +68,30 @@ func peerRequirement(_ identifier: String) -> String? {
 }
 
 
+// Send only power state and an opaque path generation, never SSIDs, addresses
+// or interface names. A sleeping Mac may still receive path/display events.
+struct PoolEnvironment {
+    private var generation: UInt32 = 0
+    private var online = true
+    private var sleeping = false
+    var screenOff = false
+
+    mutating func pathChanged(online: Bool? = nil) {
+        if let online { self.online = online }
+        generation &+= 1
+    }
+
+    mutating func setSleeping(_ value: Bool) {
+        sleeping = value
+        if !value { generation &+= 1 }
+    }
+
+    var command: String {
+        let mode = sleeping ? "SLEEP" : !online ? "OFFLINE" : screenOff ? "OFF" : "ON"
+        return "ENV \(mode) \(generation)"
+    }
+}
+
 // Decode, limit and re-encode at both sides of XPC. No file paths are executed,
 // no caller-supplied core configuration or command-line options are accepted.
 struct SessionRequest: Codable {
@@ -87,6 +111,13 @@ struct SessionRequest: Codable {
 
     static func command(_ value: String) -> Data? {
         if ["CHECK", "LOCATION", "UNSHARE"].contains(value) { return Data((value + "\n").utf8) }
+        if value.hasPrefix("ENV ") {
+            guard value.utf8.count <= 22 else { return nil }
+            let parts = value.split(separator: " ", omittingEmptySubsequences: false)
+            guard parts.count == 3, ["ON", "OFF", "SLEEP", "OFFLINE"].contains(String(parts[1])),
+                  let generation = UInt32(parts[2]), String(generation) == parts[2] else { return nil }
+            return Data((value + "\n").utf8)
+        }
         guard value.utf8.count <= 512, value.hasPrefix("SHARE "),
               let share = try? JSONDecoder().decode(Share.self, from: Data(value.dropFirst(6).utf8)),
               share.user == "irspeedy", (1024...65535).contains(share.port),

@@ -119,7 +119,7 @@ class _HomeState extends State<Home> {
     connection.addListener(_syncDesktop);
     control.setMethodCallHandler((call) async {
       if (!live) return;
-      if (call.method == 'online' && call.arguments is bool) connection.setOnline(call.arguments as bool);
+      if (call.method == 'environment') connection.setEnvironment(call.arguments);
       if (call.method == 'disconnect') await connection.stop();
     });
     life = AppLifecycleListener(onExitRequested: () async {

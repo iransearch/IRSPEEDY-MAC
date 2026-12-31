@@ -16,6 +16,7 @@ class _Helper implements Process {
     input.stream.transform(utf8.decoder).transform(const LineSplitter()).listen((line) {
       if (name == 'ThroneCore') {
         if (line.startsWith('{')) _output.add(utf8.encode('READY 18080 52\n'));
+        if (line.startsWith('ENV ')) events.add('core:$line');
       } else {
         events.add('lease:$line');
         _output.add(utf8.encode(line == 'STOP' ? 'IDLE\n' : 'READY\n'));
@@ -110,6 +111,28 @@ void main() {
       expect(events, ['spawn:ThroneCore', 'startProxy', 'proxyActive', 'stop', 'closed:ThroneCore']);
       events.clear();
     }
+  });
+
+  test('proxy forwards path and power updates only to its own child, in order', () async {
+    link.setEnvironment('ENV ON 1');
+    await connect();
+    link.setEnvironment('ENV OFF 1');
+    link.setEnvironment('ENV SLEEP 1');
+    link.setEnvironment('ENV ON 2');
+    for (final value in ['ENV ON 2\nUNSHARE', 'ENV ON 01', 'ENV ON 4294967296', 'ENV ON +1',
+                         'ENV ON 1 ', 'ENV SLEEP', 'ENV XXX 2', 'ENV OFF -1']) {
+      link.setEnvironment(value);
+      expect(await link.core.command(value), isFalse);
+    }
+    expect(await link.core.command('ENV OFF 4294967295'), isTrue);
+    await link.stop();
+    expect(events.where((e) => e.startsWith('core:')), [
+      'core:ENV ON 1', 'core:ENV OFF 1', 'core:ENV SLEEP 1', 'core:ENV ON 2',
+      'core:ENV OFF 4294967295', 'core:ENV SLEEP 0',
+    ]);
+    expect(events, isNot(contains('command')));
+    expect(starts, hasLength(1));
+    expect(events.last, 'closed:ThroneCore');
   });
 
   test('stop during service approval closes the listener and rejects a late success', () async {
