@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:irspeedy_mac/maintenance.dart';
+import 'package:irspeedy_mac/connection.dart';
+import 'package:irspeedy_mac/settings.dart';
 
 const _key = '00000000-0000-4000-8000-000000000001';
 final _dsn = 'https://ingest.example|$_key|' + 'a' * 64;
@@ -104,20 +106,17 @@ void main() {
       throw const SocketException('offline test');
     });
     expect(attempts, configured ? 1 : 0);
-    await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) => Scaffold(
-      body: TextButton(onPressed: () => showMaintenance(context, onPassword: null),
-          child: const Text('Open')),
-    ))));
-    await tester.tap(find.text('Open'));
+    final link = Connection();
+    addTearDown(link.dispose);
+    await tester.pumpWidget(MaterialApp(home: NetworkSettings(link: link)));
+    await tester.tap(find.byKey(const ValueKey('settings-more')));
     await tester.pumpAndSettle();
-    final label = find.text('گزارش خودکار خطا');
-    expect(label, configured ? findsOneWidget : findsNothing);
-    if (configured) {
-      final tile = tester.widget<ListTile>(find.ancestor(of: label, matching: find.byType(ListTile)));
-      expect(tile.onTap, isNull);
-      expect(tile.trailing, isNull);
-      expect(find.ancestor(of: label, matching: find.byType(SwitchListTile)), findsNothing);
-    }
+    expect(find.text('گزارش خودکار خطا'), findsNothing);
+    expect(find.textContaining('هنگام خطا، نوع و زمان آن'), findsNothing);
+    expect(find.text('بررسی و باز کردن فایل به‌روزرسانی'), findsNothing);
+    expect(find.text('بررسی نسخهٔ جدید'), findsNothing);
+    expect(find.text('دریافت از مرورگر'), findsNothing);
+    expect(find.text('تغییر رمز عبور'), findsOneWidget);
     expect(calls, isNot(contains('diagnosticsConsent')));
   });
 
@@ -126,15 +125,13 @@ void main() {
     var posts = 0;
     await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) => Scaffold(
       body: TextButton(onPressed: () async {
-        final next = await showMaintenance(context, onPassword: (old, next) async {
+        final next = await showPasswordChange(context, (old, next) async {
           posts++;
         });
         results.add(next);
       }, child: const Text('Open')),
     ))));
     await tester.tap(find.text('Open'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('تغییر رمز'));
     await tester.pumpAndSettle();
     final fields = find.byType(TextField);
     expect(fields, findsNWidgets(3));
@@ -160,8 +157,8 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     var changed = false;
     await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) => Scaffold(
-      body: TextButton(onPressed: () => showMaintenance(context, passwordOnly: true,
-        onPassword: (old, next) async { changed = true; }), child: const Text('Open')),
+      body: TextButton(onPressed: () => showPasswordChange(context,
+        (old, next) async { changed = true; }), child: const Text('Open')),
     ))));
     Future<void> tap(Finder target) async {
       await tester.tap(target);
@@ -181,28 +178,5 @@ void main() {
     expect(fields, findsNothing);
     expect(changed, isFalse);
     expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('unverified updates never offer installation', (tester) async {
-    final calls = <String>[];
-    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(_channel, (call) async {
-      calls.add(call.method);
-      return 'rejected';
-    });
-    addTearDown(() => messenger.setMockMethodCallHandler(_channel, null));
-    await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) => Scaffold(
-      body: TextButton(onPressed: () => showMaintenance(context, onPassword: null),
-          child: const Text('Open')),
-    ))));
-    await tester.tap(find.text('Open'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('بررسی و باز کردن فایل به‌روزرسانی'));
-    await tester.pumpAndSettle();
-    expect(calls, ['verifyUpdate']);
-    expect(find.textContaining('اصالت فایل تأیید نشد'), findsOneWidget);
-    expect(find.textContaining('Applications'), findsNothing);
-    await tester.tap(find.text('بستن'));
-    await tester.pumpAndSettle();
   });
 }

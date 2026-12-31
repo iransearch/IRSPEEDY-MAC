@@ -47,11 +47,15 @@ the macOS Keychain is opt-in. The account is rechecked every 30 minutes.
 
 - The Flutter window opens at 420 × 700. Use the theme icon on the sign-in
   screen to switch between light and dark. Secondary-click it to follow macOS.
-  After sign-in the settings menu offers renewal and appearance controls.
+  After sign-in use the three-dot menu in Settings to change appearance.
+  Change your password from its own settings row. The renewal link remains
+  available on the sign-in screen after expiry.
   Closing the window hides it. Reopen it from the Dock or menu bar. Quit or
   disconnect explicitly to end the connection.
 - The server list has separate VPN and RESIDENTIAL tabs. Choose a method
-  using the gear, then روش‌های اتصال. Confirm changes on the method page.
+  using the gear, then روش‌های اتصال. The split-tunnel page scans for apps
+  each time it opens. Turn on split tunnelling to edit the list.
+  Confirm changes on the method page.
   During a connection, click the rocket for sharing, access checks and
   traffic totals. The side tab also opens the traffic counters.
 - Automatic selection interleaves normal countries, skips failed rows and
@@ -97,7 +101,7 @@ the macOS Keychain is opt-in. The account is rechecked every 30 minutes.
   release keep their totals, which excluded tracked direct traffic.
 - Login can retry resolution using HTTPS DNS on a pre-send failure. Redirects
   and ambiguous writes never trigger a second credential submission. Renewal
-  uses a validated shop link from the settings menu.
+  uses a validated shop link on the sign-in screen after expiry.
 
 ## Connection settings
 
@@ -122,12 +126,13 @@ the macOS Keychain is opt-in. The account is rechecked every 30 minutes.
   other flows, NAT, DNS or IPv6 follow the same path. Verify with a second
   device and turn off Internet Sharing in macOS after use.
 - Account maintenance queues a password change and requests a fresh login.
-  Automatic update checks use an existing authenticated GitHub CLI in
-  /opt/homebrew/bin or /usr/local/bin with private repository read access.
-  Download and installation require explicit confirmation. The updater
-  verifies digest, publisher, bundle, all slices, version and Gatekeeper,
-  then swaps writable Applications installs after quit. If the CLI or write
-  permission is unavailable, the signed-in browser and Finder remain available.
+  Automatic checks use the public GitHub release API at startup and every
+  30 minutes. If a public request fails, an existing authenticated GitHub CLI
+  can retry it. Each new version is offered once per session when the server
+  list is idle. Both download and installation require approval.
+  The updater verifies digest, publisher, bundle, all slices, version and
+  Gatekeeper, then swaps writable Applications installs after quit.
+  For manual installation, download from GitHub Releases and use Finder.
   No GitHub access token is distributed with the app.
 
 Before wider distribution, verify login, a real subscription, both network
@@ -165,8 +170,7 @@ extract it from the distributed binary. Never use a read, administrative or
 server signing key. A local build without this setting sends no reports.
 
 Official builds report errors automatically from startup, including after an
-upgrade. The reporting notice in Settings is informational. Earlier local
-reporting preferences no longer apply. The app reports fixed categories for
+upgrade. Earlier local reporting preferences no longer apply. The app reports fixed categories for
 unexpected Flutter, async, login, service startup and connection failures.
 Each event includes the time, app version and build, and a random event ID.
 Reports omit account details, server addresses, exception text and device

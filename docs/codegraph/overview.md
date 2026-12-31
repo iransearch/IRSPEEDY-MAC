@@ -111,7 +111,6 @@ flowchart TD
   node29 -->|import| node16
   node29 -->|import| node32
   node29 -->|import| node36
-  node29 -->|channel| node40
   node31 -->|import| node18
   node31 -->|import| node19
   node31 -->|import| node21
@@ -477,7 +476,6 @@ flowchart TD
 | [lib/maintenance.dart#12](../../lib/maintenance.dart#L12) | import | [lib/account.dart](../../lib/account.dart) |
 | [lib/maintenance.dart#13](../../lib/maintenance.dart#L13) | import | [lib/settings_chrome.dart](../../lib/settings_chrome.dart) |
 | [lib/maintenance.dart#14](../../lib/maintenance.dart#L14) | import | [lib/updater.dart](../../lib/updater.dart) |
-| [lib/maintenance.dart#18](../../lib/maintenance.dart#L18) | channel | [native/MainFlutterWindow.swift](../../native/MainFlutterWindow.swift) |
 | [lib/settings.dart#7](../../lib/settings.dart#L7) | import | [lib/appearance.dart](../../lib/appearance.dart) |
 | [lib/settings.dart#8](../../lib/settings.dart#L8) | import | [lib/catalog.dart](../../lib/catalog.dart) |
 | [lib/settings.dart#9](../../lib/settings.dart#L9) | import | [lib/connection.dart](../../lib/connection.dart) |
@@ -622,7 +620,9 @@ flowchart TD
 | [test/login_test.dart#7](../../test/login_test.dart#L7) | import | [lib/connection.dart](../../lib/connection.dart) |
 | [test/login_test.dart#8](../../test/login_test.dart#L8) | import | [lib/login.dart](../../lib/login.dart) |
 | [test/maintenance_test.dart#7](../../test/maintenance_test.dart#L7) | import | [lib/maintenance.dart](../../lib/maintenance.dart) |
-| [test/maintenance_test.dart#11](../../test/maintenance_test.dart#L11) | channel | [native/MainFlutterWindow.swift](../../native/MainFlutterWindow.swift) |
+| [test/maintenance_test.dart#8](../../test/maintenance_test.dart#L8) | import | [lib/connection.dart](../../lib/connection.dart) |
+| [test/maintenance_test.dart#9](../../test/maintenance_test.dart#L9) | import | [lib/settings.dart](../../lib/settings.dart) |
+| [test/maintenance_test.dart#13](../../test/maintenance_test.dart#L13) | channel | [native/MainFlutterWindow.swift](../../native/MainFlutterWindow.swift) |
 | [test/policy_test.dart#8](../../test/policy_test.dart#L8) | import | [lib/account.dart](../../lib/account.dart) |
 | [test/policy_test.dart#9](../../test/policy_test.dart#L9) | import | [lib/connection.dart](../../lib/connection.dart) |
 | [test/policy_test.dart#10](../../test/policy_test.dart#L10) | import | [lib/core.dart](../../lib/core.dart) |
@@ -719,14 +719,14 @@ flowchart TD
 | [lib/login.dart](../../lib/login.dart) | 17 |
 | [lib/login_dns.dart](../../lib/login_dns.dart) | 14 |
 | [lib/main.dart](../../lib/main.dart) | 25 |
-| [lib/maintenance.dart](../../lib/maintenance.dart) | 33 |
+| [lib/maintenance.dart](../../lib/maintenance.dart) | 32 |
 | [lib/policy.dart](../../lib/policy.dart) | 18 |
 | [lib/settings.dart](../../lib/settings.dart) | 19 |
 | [lib/settings_chrome.dart](../../lib/settings_chrome.dart) | 19 |
 | [lib/settings_methods.dart](../../lib/settings_methods.dart) | 30 |
 | [lib/settings_sharing.dart](../../lib/settings_sharing.dart) | 25 |
 | [lib/traffic.dart](../../lib/traffic.dart) | 27 |
-| [lib/updater.dart](../../lib/updater.dart) | 9 |
+| [lib/updater.dart](../../lib/updater.dart) | 8 |
 | [lib/views.dart](../../lib/views.dart) | 37 |
 | [native/AppDelegate.swift](../../native/AppDelegate.swift) | 4 |
 | [native/Daemon.swift](../../native/Daemon.swift) | 40 |
@@ -758,7 +758,7 @@ flowchart TD
 | [test/proxy_session_test.dart](../../test/proxy_session_test.dart) | 1 |
 | [test/settings_extra_test.dart](../../test/settings_extra_test.dart) | 5 |
 | [test/traffic_test.dart](../../test/traffic_test.dart) | 2 |
-| [test/updater_test.dart](../../test/updater_test.dart) | 2 |
+| [test/updater_test.dart](../../test/updater_test.dart) | 3 |
 | [test/views_test.dart](../../test/views_test.dart) | 13 |
 | [tools/graph.py](../../tools/graph.py) | 12 |
 | [tools/release.py](../../tools/release.py) | 3 |

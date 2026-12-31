@@ -2,20 +2,15 @@ import Cocoa
 import CryptoKit
 import FlutterMacOS
 import Security
-import UniformTypeIdentifiers
 
 @MainActor
 enum Maintenance {
-    private static let automatic = "com.irspeedy.client.mac.automaticUpdates"
     private static var verifying = false
     private static var release: MacRelease?
     private static var staged: (UpdateStage, MacVersion)?
 
     static func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) -> Bool {
         switch call.method {
-        case "openReleases":
-            let address = "https://github.com/iransearch/IRSPEEDY-MAC/releases/latest"
-            result(URL(string: address).map { NSWorkspace.shared.open($0) } ?? false)
         case "updateStarted":
             let args = CommandLine.arguments
             if let index = args.firstIndex(of: "--irspeedy-update"), index + 1 < args.count {
@@ -26,10 +21,6 @@ enum Maintenance {
                 }
             }
             result("ok")
-        case "automaticUpdates":
-            let prefs = UserDefaults.standard
-            if let value = call.arguments as? Bool { prefs.set(value, forKey: automatic) }
-            result(prefs.object(forKey: automatic) as? Bool ?? true)
         case "checkUpdate":
             guard !verifying, staged == nil else { result("busy"); return true }
             verifying = true
@@ -72,25 +63,6 @@ enum Maintenance {
                     if started { NSApp.terminate(nil) }
                 }
             }
-        case "verifyUpdate":
-            guard !verifying, staged == nil else { result("cancelled"); return true }
-            verifying = true
-            let picker = NSOpenPanel()
-            picker.canChooseDirectories = false
-            picker.allowsMultipleSelection = false
-            picker.resolvesAliases = false
-            picker.allowedContentTypes = [UTType(filenameExtension: "dmg") ?? .data]
-            picker.prompt = "بررسی نسخه"
-            picker.begin { response in
-                guard response == .OK, let url = picker.url else {
-                    verifying = false
-                    return result("cancelled")
-                }
-                DispatchQueue.global(qos: .userInitiated).async {
-                    let outcome = ReleaseDownload.inspect(url)
-                    DispatchQueue.main.async { finish(outcome, result) }
-                }
-            }
         default: return false
         }
         return true
@@ -119,10 +91,9 @@ enum Maintenance {
 private enum ReleaseDownload {
     enum Outcome { case ready(URL), staged(UpdateStage, MacVersion), older, rejected, failed }
 
-    // Only the user's pre-existing GitHub CLI session is used. No calls to
-    // "gh auth token", login flows, ambient GH_TOKEN or private-repo PATs.
+    // Keep an existing authenticated CLI available when GitHub limits public
+    // requests. Never ask for a login or expose tokens to the app.
     private static let api = "repos/iransearch/IRSPEEDY-MAC/releases"
-    private static let request = ["api", "--hostname", "github.com", "--method", "GET"]
 
     private static func cli() -> String? {
         for prefix in ["/opt/homebrew", "/usr/local"] {
@@ -138,9 +109,32 @@ private enum ReleaseDownload {
         return nil
     }
 
+    // Metadata and assets share the same bounded transport. Only the numeric
+    // asset ID comes from the response, never a caller-provided download URL.
+    private static func fetch(_ asset: MacRelease? = nil, to file: FileHandle? = nil) -> Data? {
+        let path = api + (asset.map { "/assets/\($0.asset)" } ?? "/latest")
+        let accept = asset == nil ? "Accept: application/vnd.github+json" : "Accept: application/octet-stream"
+        let timeout: TimeInterval = asset == nil ? 20 : 180
+        let bound = asset?.size ?? 1024 * 1024
+        let args = ["--disable", "--silent", "--fail", "--location", "--max-redirs", "4",
+                    "--proto", "=https", "--proto-redir", "=https", "--connect-timeout", "8",
+                    "--max-time", String(Int(timeout)), "--header", accept, "https://api.github.com/" + path]
+        if let data = MacUpdate.invoke("/usr/bin/curl", args, timeout: timeout, bound: bound, saveTo: file) {
+            return data
+        }
+        guard let tool = cli() else { return nil }
+        if let file {
+            do {
+                try file.truncate(atOffset: 0)
+                try file.seek(toOffset: 0)
+            } catch { return nil }
+        }
+        let request = ["api", "--hostname", "github.com", "--method", "GET", "--header", accept, path]
+        return MacUpdate.invoke(tool, request, timeout: timeout, bound: bound, saveTo: file)
+    }
+
     static func check() -> (String, MacRelease?) {
-        guard let tool = cli() else { return ("manual", nil) }
-        guard let data = MacUpdate.invoke(tool, request + [api + "/latest"], timeout: 20),
+        guard let data = fetch(),
               let latest = MacRelease.parse(data),
               let current = MacVersion.read(Bundle.main.bundleURL) else { return ("unavailable", nil) }
         guard MacVersion.newer(latest.version, than: current.name) else { return ("current", nil) }
@@ -148,15 +142,12 @@ private enum ReleaseDownload {
     }
 
     static func prepare(_ release: MacRelease) -> Outcome {
-        guard let tool = cli() else { return .failed }
         return withImage { image in
             guard FileManager.default.createFile(atPath: image.path, contents: nil,
                                                  attributes: [.posixPermissions: 0o600]) else { return .failed }
             let handle = try FileHandle(forWritingTo: image)
             defer { try? handle.close() }
-            let args = request + ["--header", "Accept: application/octet-stream", api + "/assets/\(release.asset)"]
-            guard MacUpdate.invoke(tool, args, timeout: 180, bound: release.size, saveTo: handle) != nil
-            else { return .failed }
+            guard fetch(release, to: handle) != nil else { return .failed }
             try handle.synchronize()
             try handle.close()
             let data = try Data(contentsOf: image, options: .mappedIfSafe)
@@ -177,18 +168,6 @@ private enum ReleaseDownload {
         } catch { return .failed }
     }
 
-    static func inspect(_ original: URL) -> Outcome {
-        withImage { image in
-            guard original.isFileURL, original.pathExtension.lowercased() == "dmg",
-                  let size = try original.resourceValues(forKeys: [.fileSizeKey]).fileSize,
-                  (1...MacUpdate.limit).contains(size),
-                  try original.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true
-            else { return .rejected }
-            try FileManager.default.copyItem(at: original, to: image)
-            return verify(image, expected: nil)
-        }
-    }
-
     static func detach(_ volume: URL) {
         _ = MacUpdate.invoke("/usr/bin/hdiutil", ["detach", volume.path])
     }
@@ -204,19 +183,19 @@ private enum ReleaseDownload {
         return URL(fileURLWithPath: path, isDirectory: true)
     }
 
-    private static func verify(_ image: URL, expected: String?) -> Outcome {
+    private static func verify(_ image: URL, expected: String) -> Outcome {
         guard MacUpdate.validImage(image), let volume = mount(image) else { return .rejected }
         var keepMounted = false
         defer { if !keepMounted { detach(volume) } }
         let app = volume.appendingPathComponent("IRSPEEDY.app", isDirectory: true)
         let installed = Bundle.main.bundleURL
         guard let next = MacUpdate.validApp(app), let current = MacVersion.read(installed),
-              expected == nil || expected == next.name else { return .rejected }
+              expected == next.name else { return .rejected }
         guard next.upgrades(current) else { return .older }
-        guard expected != nil, let stage = UpdateStage(installed, uuid: UUID()),
+        guard let stage = UpdateStage(installed, uuid: UUID()),
               mkdir(stage.folder.path, 0o700) == 0 else {
-            // Preserve a manual Finder path for an existing browser download,
-            // a read-only installation or a non-standard bundle location.
+            // Preserve the Finder fallback for a verified update when the
+            // installed app is read-only or outside the standard location.
             keepMounted = true
             return .ready(volume)
         }

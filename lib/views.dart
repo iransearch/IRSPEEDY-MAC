@@ -139,8 +139,7 @@ class DashboardHeader extends StatelessWidget {
       settings: idle || connected ? IconButton(
         key: const ValueKey('open-settings'), tooltip: 'تنظیمات اتصال',
         onPressed: busy ? null : onSettings,
-        icon: Badge(isLabelVisible: Maintenance.updates.available != null,
-            child: const Icon(Icons.settings_outlined, size: 19))) : null,
+        icon: const Icon(Icons.settings_outlined, size: 19)) : null,
     );
   }
 }
@@ -154,9 +153,7 @@ class Dashboard extends StatefulWidget {
     required this.notice,
     required this.onLogout,
     required this.onRefresh,
-    this.onMaintenance,
     this.onPassword,
-    this.onRenew,
     this.onUsage,
   });
   final AccountSession account;
@@ -164,7 +161,7 @@ class Dashboard extends StatefulWidget {
   final bool busy;
   final String? notice;
   final VoidCallback onLogout;
-  final VoidCallback? onMaintenance, onPassword, onRenew;
+  final VoidCallback? onPassword;
   final Future<void> Function()? onUsage;
   final Future<void> Function() onRefresh;
 
@@ -185,7 +182,7 @@ class _DashboardState extends State<Dashboard> {
   Connection get link => widget.link;
   ServerCatalog get catalog => link.catalog;
   bool get _working => widget.busy || _refreshing || _reserving || Maintenance.updates.installing;
-  bool get _loading => _working || _promptingInstall;
+  bool get _loading => _working || _promptingInstall || Maintenance.updates.downloading;
   bool get _hasHome => widget.account.pools.any((p) => p.residential);
   bool get _hasRegular => widget.account.pools.any((p) => !p.residential);
   List<ServerPool> get _choices =>
@@ -271,7 +268,7 @@ class _DashboardState extends State<Dashboard> {
       builder: (context) => NetworkSettings(
         link: link, live: live, mode: _mode,
         onMode: (mode) { if (mounted) setState(() => _mode = mode); },
-        onMaintenance: widget.onMaintenance, onPassword: widget.onPassword, onRenew: widget.onRenew,
+        onPassword: widget.onPassword,
       )));
     if (saved == true && mounted && live && link.sharing != null) await showSharing(context, link);
   }
@@ -521,7 +518,8 @@ class _DashboardState extends State<Dashboard> {
             style: TextStyle(color: usage.exhausted ? colors.error : colors.onSurfaceVariant, fontSize: 12)),
           if (usage.fraction != null) LinearProgressIndicator(value: usage.fraction, minHeight: 4),
         ],
-        SizedBox(height: 12, child: Center(child: catalog.busy || _working
+        SizedBox(height: 12, child: Center(child: catalog.busy || _working ||
+            (Maintenance.updates.downloading && !Maintenance.updates.confirming)
             ? const LinearProgressIndicator(minHeight: 2) : null)),
         if (!_residential && query.isEmpty) ...[_smart(), const SizedBox(height: 12)],
         Expanded(child: visible.isEmpty
@@ -544,24 +542,28 @@ class _DashboardState extends State<Dashboard> {
   Widget build(BuildContext context) => Scaffold(body: WindowBackground(
     child: AnimatedBuilder(
       animation: Listenable.merge([link, catalog, Maintenance.updates]),
-      builder: (_, child) => Center(child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420),
-        child: Column(children: [
-          DashboardHeader(link: link, busy: _loading, onLogout: _logout, onRefresh: _refresh,
-              onSettings: () => _settings(live: link.phase == Phase.connected)),
-          Expanded(child: link.phase == Phase.idle ? _locations() : ConnectedView(
-            link: link, account: widget.account, notice: widget.notice, busy: _loading,
-            onTimeZone: _timeZone, onServices: _services, onUsage: _usage,
-            onSharing: () {
-              if (link.sharing == null) {
-                _settings(live: true);
-              } else {
-                showSharing(context, link);
-              }
-            },
-          )),
-        ]),
-      )),
+      builder: (_, child) => AutomaticUpdateNotice(
+        enabled: !_working && !_promptingInstall && link.online && link.phase == Phase.idle,
+        updates: Maintenance.updates,
+        child: Center(child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Column(children: [
+            DashboardHeader(link: link, busy: _loading, onLogout: _logout, onRefresh: _refresh,
+                onSettings: () => _settings(live: link.phase == Phase.connected)),
+            Expanded(child: link.phase == Phase.idle ? _locations() : ConnectedView(
+              link: link, account: widget.account, notice: widget.notice, busy: _loading,
+              onTimeZone: _timeZone, onServices: _services, onUsage: _usage,
+              onSharing: () {
+                if (link.sharing == null) {
+                  _settings(live: true);
+                } else {
+                  showSharing(context, link);
+                }
+              },
+            )),
+          ]),
+        )),
+      ),
     ),
   ));
 }

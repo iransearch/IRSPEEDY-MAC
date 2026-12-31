@@ -19,8 +19,7 @@ List<PopupMenuEntry<ThemeMode>> _appearanceOptions() => [
 ];
 
 class SettingsMenu extends StatelessWidget {
-  const SettingsMenu({super.key, this.onMaintenance, this.onRenew});
-  final VoidCallback? onMaintenance, onRenew;
+  const SettingsMenu({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -35,20 +34,18 @@ class SettingsMenu extends StatelessWidget {
     return MenuAnchor(
       style: menuStyle,
       builder: (_, menu, child) => IconButton(
-        key: const ValueKey('settings-more'), tooltip: 'گزینه‌های بیشتر',
+        key: const ValueKey('settings-more'), tooltip: 'ظاهر برنامه',
         onPressed: () => menu.isOpen ? menu.close() : menu.open(),
         icon: const Icon(Icons.more_horiz)),
       menuChildren: [
-        if (onMaintenance != null)
-          MenuItemButton(key: const ValueKey('settings-maintenance'), onPressed: onMaintenance,
-            child: const Text('نگهداری و به‌روزرسانی')),
-        if (onRenew != null) MenuItemButton(onPressed: onRenew, child: const Text('تمدید اشتراک')),
-        SubmenuButton(menuStyle: menuStyle, menuChildren: [
-          for (final (mode, title) in _themes)
-            MenuItemButton(onPressed: () => _setAppearance(mode),
-              leadingIcon: Icon(appearance.value == mode ? Icons.check : null, size: 16),
-              child: Text(title)),
-        ], child: const Text('ظاهر برنامه')),
+        Padding(padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
+          child: Text('ظاهر برنامه', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700,
+            color: colors.onSurfaceVariant))),
+        Divider(height: 1, color: colors.outlineVariant),
+        for (final (mode, title) in _themes)
+          MenuItemButton(onPressed: () => _setAppearance(mode),
+            leadingIcon: Icon(appearance.value == mode ? Icons.check : null, size: 16),
+            child: Text(title)),
       ]);
   }
 }

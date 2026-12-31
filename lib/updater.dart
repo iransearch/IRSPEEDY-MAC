@@ -13,9 +13,10 @@ class MacUpdates extends ChangeNotifier {
   static const interval = Duration(minutes: 30);
   Timer? _timer;
   bool _alive = true, _started = false;
-  bool automatic = true, checking = false, downloading = false, confirming = false, installing = false;
+  bool checking = false, downloading = false, confirming = false, installing = false;
   bool rolledBack = false;
   String? available;
+  String? _offered;
   String status = 'idle';
 
   bool get busy => checking || downloading || installing;
@@ -26,33 +27,21 @@ class MacUpdates extends ChangeNotifier {
     _started = true;
     try {
       rolledBack = await _channel.invokeMethod<String>('updateStarted') == 'rollback';
-      final enabled = await _channel.invokeMethod<bool>('automaticUpdates');
-      if (!_alive) return;
-      automatic = enabled ?? true;
-      _schedule();
-      if (automatic) await check();
     } catch (_) {
-      status = 'unavailable';
-    }
-    _changed();
-  }
-
-  void _schedule() {
-    _timer?.cancel();
-    if (automatic && _alive) {
-      _timer = Timer.periodic(interval, (_) { if (!busy) unawaited(check()); });
-    }
-  }
-
-  Future<void> setAutomatic(bool value) async {
-    if (await _channel.invokeMethod<bool>('automaticUpdates', value) != value) {
-      throw StateError('preference');
+      // A missing launch receipt should not stop future background checks.
     }
     if (!_alive) return;
-    automatic = value;
-    _schedule();
-    _changed();
-    if (value) await check();
+    _timer = Timer.periodic(interval, (_) { if (!busy) unawaited(check()); });
+    await check();
+  }
+
+  /// Announce a release at most once in this app session, including after
+  /// logout or a later check returning the same version.
+  String? takeOffer() {
+    final version = available;
+    if (!_alive || busy || version == null || version == _offered) return null;
+    _offered = version;
+    return version;
   }
 
   Future<void> check() async {
