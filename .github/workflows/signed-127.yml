@@ -1,0 +1,26 @@
+name: Signed 1.2.7 VPN startup diagnosis
+on:
+  push:
+    branches: ['checks/signed-127']
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    if: >-
+      github.repository_id == '1517933987' &&
+      github.repository_owner_id == '123422113' &&
+      github.actor == 'iransearch' &&
+      github.actor_id == '123422113' &&
+      github.triggering_actor == 'iransearch' &&
+      github.event.before == 'e2dce67a822c9df0e07602ca7c792bd6b1eb6289' &&
+      github.run_attempt == '1'
+    runs-on: macos-15-intel
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify published DMG, signed service and private core
+        run: bash signed127-check/prepare.sh
+      - name: Compare signed full-route startup before and after temporary file removal
+        run: python3 signed127-check/trial.py
