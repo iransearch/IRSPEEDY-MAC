@@ -1,0 +1,50 @@
+name: Test disconnected-only widget selector controls
+on:
+  push:
+    branches: ['checks/idle-switch-1218']
+permissions:
+  contents: read
+jobs:
+  controls:
+    if: >-
+      github.repository_id == '1517933987' &&
+      github.repository_owner_id == '123422113' &&
+      github.actor == 'iransearch' &&
+      github.actor_id == '123422113' &&
+      github.triggering_actor == 'iransearch' &&
+      github.event.before == '0b03f035809c79c1a3278a8297d8e8b957738482' &&
+      github.run_attempt == '1'
+    runs-on: macos-26
+    timeout-minutes: 18
+    env:
+      FLUTTER_SUPPRESS_ANALYTICS: 'true'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify source graph, version and offline tests
+        env:
+          BEFORE: 0b03f035809c79c1a3278a8297d8e8b957738482
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/source"
+          git archive HEAD -- . ':(exclude).github/workflows/test-widget-lock.yml' | tar -xf - -C "$RUNNER_TEMP/source"
+          python3 ci/version.py --check
+          cd "$RUNNER_TEMP/source"
+          python3 tools/graph.py --check
+          python3 -m unittest discover -s tools
+          python3 -m unittest discover -s ci
+      - name: Fetch pinned test runtime
+        run: |
+          git clone --quiet --depth 1 --branch 3.50.4 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = fd84ba6db81a704a5cc59ea539c3ecc244c930b3
+          export PATH="$RUNNER_TEMP/flutter/bin:$PATH"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          flutter pub get
+      - name: Analyze Flutter sources
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - name: Exercise widget controls across idle, starting, connected and stopping
+        run: flutter test --no-pub test/floating_test.dart --reporter expanded
+      - name: Run full Flutter suite
+        run: flutter test --no-pub --reporter expanded

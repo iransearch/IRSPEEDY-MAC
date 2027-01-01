@@ -36,6 +36,7 @@ class _FloatingWindowState extends State<FloatingWindow> {
   bool get bubble => page == _Page.bubble;
   String get phase => data['phase'] as String? ?? 'idle';
   bool get connected => phase == 'connected';
+  bool get canSwitch => data['phase'] == 'idle' && data['change'] == true;
   bool get busy => phase == 'starting' || phase == 'stopping';
   Color get status => connected ? mint : busy ? const Color(0xffeaae41) : muted;
   String get state => switch (phase) {
@@ -232,7 +233,7 @@ class _FloatingWindowState extends State<FloatingWindow> {
       Expanded(child: Row(children: [
         Expanded(child: InkWell(key: const ValueKey('widget-server'),
           borderRadius: BorderRadius.circular(12),
-          onTap: () => _show(_Page.servers),
+          onTap: canSwitch ? () => _show(_Page.servers) : null,
           child: Row(children: [
             _flag(row, 37), const SizedBox(width: 10),
             Expanded(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -243,7 +244,10 @@ class _FloatingWindowState extends State<FloatingWindow> {
                 textDirection: hint == null ? TextDirection.ltr : TextDirection.rtl,
                 overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: muted)),
             ])),
-            Icon(Icons.chevron_left_rounded, textDirection: TextDirection.ltr, size: 17, color: muted),
+            if (canSwitch)
+              Icon(Icons.chevron_left_rounded, textDirection: TextDirection.ltr, size: 17, color: muted)
+            else
+              Icon(Icons.lock_outline_rounded, size: 15, color: muted),
           ]))),
         const SizedBox(width: 12), _power(),
       ])),
@@ -286,7 +290,6 @@ class _FloatingWindowState extends State<FloatingWindow> {
     final query = faDigits(search.text.trim().toLowerCase());
     final rows = (data['rows'] as List? ?? const []).cast<Map>().where((row) =>
         faDigits('${row['title']} ${row['code']}'.toLowerCase()).contains(query)).toList();
-    final change = data['change'] == true;
     return Column(children: [
       _heading('انتخاب سرور'),
       SizedBox(height: 36, child: TextField(controller: search, onChanged: (_) => setState(() {}),
@@ -295,13 +298,14 @@ class _FloatingWindowState extends State<FloatingWindow> {
           fillColor: line, prefixIcon: const Icon(Icons.search_rounded, size: 18),
           contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9)))),
       const SizedBox(height: 6),
-      if (!change || warning != null)
-        Text(warning ?? 'تغییر سرور اکنون در دسترس نیست', style: TextStyle(fontSize: 11, color: muted)),
+      if (!canSwitch || warning != null)
+        Text(phase != 'idle' ? 'برای تغییر سرور، ابتدا اتصال را قطع کنید.' :
+            warning ?? 'تغییر سرور اکنون در دسترس نیست', style: TextStyle(fontSize: 11, color: muted)),
       Expanded(child: rows.isEmpty ? Center(child: Text(data.containsKey('rows') ? 'سروری پیدا نشد' : '…')) :
         ListView.builder(padding: EdgeInsets.zero, itemCount: rows.length, itemBuilder: (_, i) {
           final row = rows[i], ms = row['ms'];
           final selected = data['selected'] == row['index'];
-          final enabled = change && row['enabled'] == true;
+          final enabled = canSwitch && row['enabled'] == true;
           return Opacity(opacity: enabled ? 1 : .55, child: Material(
             color: selected ? const Color(0x304f8cf5) : Colors.transparent,
             borderRadius: BorderRadius.circular(11), child: InkWell(
@@ -347,7 +351,7 @@ class _FloatingWindowState extends State<FloatingWindow> {
 
   Widget _mode(String mode, String label, IconData icon) {
     final selected = data['mode'] == mode;
-    final enabled = data['change'] == true && (mode != 'proxy' || data['proxy'] == true);
+    final enabled = canSwitch && (mode != 'proxy' || data['proxy'] == true);
     return Expanded(child: Material(
       color: selected ? const Color(0xff426ad0) : Colors.transparent,
       borderRadius: BorderRadius.circular(9),

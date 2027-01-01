@@ -8,13 +8,13 @@ class _FloatingHost {
   static const _host = MethodChannel('com.irspeedy.client.mac/widgetHost');
   final rates = FloatingRates();
   Connection get link => home.link;
-  bool open = false, _queued = false, _switching = false, _picker = false;
+  bool open = false, _queued = false, _picker = false;
   int _epoch = 0, _list = 0;
   AccountSession? _account;
   bool? _residential;
   bool get _ready => open && home.mounted && !home.widget.busy && !home.widget.account.expired;
-  bool get _canSwitch => !_switching && !home._loading && !link.shareBusy && link.sharing == null &&
-      !link.zoneBusy && link.online && (link.phase == Phase.idle || link.phase == Phase.connected);
+  bool get _canSwitch => link.phase == Phase.idle && !home._loading && !link.shareBusy &&
+      link.sharing == null && !link.zoneBusy && link.online;
 
   Future<void> toggle() async {
     if (open) { dispose(); home._floatingChanged(); return; }
@@ -42,7 +42,6 @@ class _FloatingHost {
     open = false;
     _epoch++;
     _picker = false;
-    _switching = false;
     _account = null;
     rates.reset();
     link.removeListener(schedule);
@@ -85,7 +84,7 @@ class _FloatingHost {
       'mode': (link.phase == Phase.idle ? home._mode : link.mode).name,
       'smart': automatic, 'proxy': proxy, 'version': _list, 'selected': index,
       'change': _canSwitch, 'online': link.online,
-      'power': !_switching && !home._loading && link.phase != Phase.stopping &&
+      'power': !home._loading && link.phase != Phase.stopping &&
           (link.phase != Phase.idle || (link.online && choices.isNotEmpty &&
           (!home._residential || (current != null && !current.quotaExhausted &&
               link.catalog.latency(current) != null)))),
@@ -101,6 +100,7 @@ class _FloatingHost {
   Future<dynamic> _request(MethodCall call) async {
     if (!_ready) return false;
     if (call.method == 'picker') {
+      if (call.arguments == true && !_canSwitch) return false;
       _picker = call.arguments == true;
       schedule();
       return true;
@@ -110,7 +110,7 @@ class _FloatingHost {
       home._floatingChanged();
       return true;
     }
-    if (home._loading || _switching || ModalRoute.of(home.context)?.isCurrent != true) return false;
+    if (home._loading || ModalRoute.of(home.context)?.isCurrent != true) return false;
     if (call.method == 'power') {
       // Do not turn a delayed cancel click into a fresh connection.
       if (call.arguments != link.phase.name || link.phase == Phase.stopping) return false;
@@ -122,6 +122,8 @@ class _FloatingHost {
       unawaited(_connect(_epoch));
       return true;
     }
+    // The panel may still be showing a snapshot from before a connection started.
+    // Only a power request can stop or start a session.
     if (!_canSwitch) return false;
     var selected = home._selected;
     var mode = home._mode;
@@ -144,21 +146,8 @@ class _FloatingHost {
       selected = pool?.id;
     } else { return false; }
     if (selected == home._selected && mode == home._mode) return true;
-    final epoch = _epoch;
-    final account = home.widget.account;
-    final family = home._residential;
-    final reconnect = link.phase == Phase.connected;
-    if (reconnect) {
-      _switching = true;
-      try { await link.stop(); }
-      finally { if (epoch == _epoch) { _switching = false; schedule(); } }
-      if (!_ready || _epoch != epoch || link.phase != Phase.idle || !_canSwitch ||
-          link.message != null || !identical(home.widget.account, account) ||
-          family != home._residential || ModalRoute.of(home.context)?.isCurrent != true) return false;
-    }
     home._applySelection(selected, mode);
     schedule();
-    if (reconnect) unawaited(_connect(epoch));
     return true;
   }
 

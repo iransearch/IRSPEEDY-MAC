@@ -636,17 +636,17 @@ flowchart TD
 | [test/desktop_test.dart#7](../../test/desktop_test.dart#L7) | import | [lib/connection.dart](../../lib/connection.dart) |
 | [test/desktop_test.dart#8](../../test/desktop_test.dart#L8) | import | [lib/insights.dart](../../lib/insights.dart) |
 | [test/desktop_test.dart#9](../../test/desktop_test.dart#L9) | import | [lib/policy.dart](../../lib/policy.dart) |
-| [test/floating_test.dart#5](../../test/floating_test.dart#L5) | import | [lib/account.dart](../../lib/account.dart) |
-| [test/floating_test.dart#6](../../test/floating_test.dart#L6) | import | [lib/appearance.dart](../../lib/appearance.dart) |
-| [test/floating_test.dart#7](../../test/floating_test.dart#L7) | import | [lib/catalog.dart](../../lib/catalog.dart) |
-| [test/floating_test.dart#8](../../test/floating_test.dart#L8) | import | [lib/connection.dart](../../lib/connection.dart) |
-| [test/floating_test.dart#9](../../test/floating_test.dart#L9) | import | [lib/core.dart](../../lib/core.dart) |
-| [test/floating_test.dart#10](../../test/floating_test.dart#L10) | import | [lib/floating.dart](../../lib/floating.dart) |
-| [test/floating_test.dart#11](../../test/floating_test.dart#L11) | import | [lib/floating_data.dart](../../lib/floating_data.dart) |
-| [test/floating_test.dart#12](../../test/floating_test.dart#L12) | import | [lib/policy.dart](../../lib/policy.dart) |
-| [test/floating_test.dart#13](../../test/floating_test.dart#L13) | import | [lib/views.dart](../../lib/views.dart) |
-| [test/floating_test.dart#15](../../test/floating_test.dart#L15) | channel | [native/FloatingPanel.swift](../../native/FloatingPanel.swift) |
-| [test/floating_test.dart#16](../../test/floating_test.dart#L16) | channel | [native/FloatingPanel.swift](../../native/FloatingPanel.swift) |
+| [test/floating_test.dart#7](../../test/floating_test.dart#L7) | import | [lib/account.dart](../../lib/account.dart) |
+| [test/floating_test.dart#8](../../test/floating_test.dart#L8) | import | [lib/appearance.dart](../../lib/appearance.dart) |
+| [test/floating_test.dart#9](../../test/floating_test.dart#L9) | import | [lib/catalog.dart](../../lib/catalog.dart) |
+| [test/floating_test.dart#10](../../test/floating_test.dart#L10) | import | [lib/connection.dart](../../lib/connection.dart) |
+| [test/floating_test.dart#11](../../test/floating_test.dart#L11) | import | [lib/core.dart](../../lib/core.dart) |
+| [test/floating_test.dart#12](../../test/floating_test.dart#L12) | import | [lib/floating.dart](../../lib/floating.dart) |
+| [test/floating_test.dart#13](../../test/floating_test.dart#L13) | import | [lib/floating_data.dart](../../lib/floating_data.dart) |
+| [test/floating_test.dart#14](../../test/floating_test.dart#L14) | import | [lib/policy.dart](../../lib/policy.dart) |
+| [test/floating_test.dart#15](../../test/floating_test.dart#L15) | import | [lib/views.dart](../../lib/views.dart) |
+| [test/floating_test.dart#17](../../test/floating_test.dart#L17) | channel | [native/FloatingPanel.swift](../../native/FloatingPanel.swift) |
+| [test/floating_test.dart#18](../../test/floating_test.dart#L18) | channel | [native/FloatingPanel.swift](../../native/FloatingPanel.swift) |
 | [test/installed_proxy_test.dart#7](../../test/installed_proxy_test.dart#L7) | import | [lib/account.dart](../../lib/account.dart) |
 | [test/installed_proxy_test.dart#8](../../test/installed_proxy_test.dart#L8) | import | [lib/connection.dart](../../lib/connection.dart) |
 | [test/installed_proxy_test.dart#17](../../test/installed_proxy_test.dart#L17) | executable | [core/main.go](../../core/main.go) |
@@ -760,7 +760,7 @@ flowchart TD
 | [lib/core.dart](../../lib/core.dart) | 37 |
 | [lib/country_info.dart](../../lib/country_info.dart) | 3 |
 | [lib/flags.dart](../../lib/flags.dart) | 5 |
-| [lib/floating.dart](../../lib/floating.dart) | 41 |
+| [lib/floating.dart](../../lib/floating.dart) | 42 |
 | [lib/floating_data.dart](../../lib/floating_data.dart) | 6 |
 | [lib/floating_host.dart](../../lib/floating_host.dart) | 10 |
 | [lib/insights.dart](../../lib/insights.dart) | 10 |
