@@ -8,11 +8,15 @@ import 'connection.dart';
 import 'connected.dart';
 import 'country_info.dart';
 import 'flags.dart';
+import 'floating_data.dart';
+import 'package:flutter/services.dart' show MethodCall, MethodChannel;
 import 'insights.dart';
 import 'maintenance.dart';
 import 'settings.dart';
 
 export 'login.dart';
+
+part 'floating_host.dart';
 
 const _bold = FontWeight.w700;
 
@@ -118,7 +122,9 @@ class _Notice extends StatelessWidget {
 
 class DashboardHeader extends StatelessWidget {
   const DashboardHeader({super.key, required this.link, required this.busy,
-    required this.onLogout, required this.onRefresh, required this.onSettings});
+    required this.onLogout, required this.onRefresh, required this.onSettings, this.onWidget, this.widgetOpen = false});
+  final VoidCallback? onWidget;
+  final bool widgetOpen;
   final Connection link;
   final bool busy;
   final VoidCallback onLogout, onRefresh, onSettings;
@@ -135,6 +141,11 @@ class DashboardHeader extends StatelessWidget {
           IconButton(tooltip: 'بررسی مجدد', onPressed: busy || !link.online ? null : onRefresh,
               icon: const Icon(Icons.refresh_rounded, size: 20)),
         ],
+        if (onWidget != null)
+          IconButton(key: const ValueKey('toggle-floating'),
+            tooltip: widgetOpen ? 'بستن ویجت شناور' : 'ویجت شناور',
+            onPressed: busy && !widgetOpen ? null : onWidget,
+            icon: Icon(widgetOpen ? Icons.picture_in_picture_alt : Icons.picture_in_picture_alt_outlined, size: 18)),
       ],
       settings: idle || connected ? IconButton(
         key: const ValueKey('open-settings'), tooltip: 'تنظیمات اتصال',
@@ -178,6 +189,13 @@ class _DashboardState extends State<Dashboard> {
   int _revision = 0;
   late Mode _mode;
   late Timer _ticker;
+  late final _floating = _FloatingHost(this);
+
+  void _floatingChanged() { if (mounted) setState(() {}); }
+
+  void _applySelection(String? id, Mode mode) {
+    setState(() { _selected = id; _mode = mode; });
+  }
 
   Connection get link => widget.link;
   ServerCatalog get catalog => link.catalog;
@@ -254,6 +272,7 @@ class _DashboardState extends State<Dashboard> {
 
   @override
   void dispose() {
+    _floating.dispose();
     link.removeListener(_networkChanged);
     _ticker.cancel();
     _query.dispose();
@@ -539,7 +558,9 @@ class _DashboardState extends State<Dashboard> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(body: WindowBackground(
+  Widget build(BuildContext context) {
+    _floating.schedule();
+    return Scaffold(body: WindowBackground(
     child: AnimatedBuilder(
       animation: Listenable.merge([link, catalog, Maintenance.updates]),
       builder: (_, child) => AutomaticUpdateNotice(
@@ -549,7 +570,8 @@ class _DashboardState extends State<Dashboard> {
           constraints: const BoxConstraints(maxWidth: 420),
           child: Column(children: [
             DashboardHeader(link: link, busy: _loading, onLogout: _logout, onRefresh: _refresh,
-                onSettings: () => _settings(live: link.phase == Phase.connected)),
+                onWidget: _floating.toggle, widgetOpen: _floating.open,
+              onSettings: () => _settings(live: link.phase == Phase.connected)),
             Expanded(child: link.phase == Phase.idle ? _locations() : ConnectedView(
               link: link, account: widget.account, notice: widget.notice, busy: _loading,
               onTimeZone: _timeZone, onServices: _services, onUsage: _usage,
@@ -566,4 +588,5 @@ class _DashboardState extends State<Dashboard> {
       ),
     ),
   ));
+  }
 }

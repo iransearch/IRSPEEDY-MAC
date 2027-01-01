@@ -13,11 +13,15 @@ import 'maintenance.dart';
 import 'settings_chrome.dart';
 import 'views.dart';
 import 'traffic.dart';
+import 'floating.dart';
 
 void main() => runApp(initializeApp());
 
 @pragma('vm:entry-point')
 void trafficMain() => runApp(const TrafficWindow());
+
+@pragma('vm:entry-point')
+void floatingMain() => runApp(const FloatingWindow());
 
 Widget initializeApp() {
   WidgetsFlutterBinding.ensureInitialized();
