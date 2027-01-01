@@ -29,6 +29,7 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
     private var clock: NSXPCConnection?
     private var clockInterrupted = false
     private lazy var desktop = Desktop(self)
+    private var floatingHost: FloatingHost?
     private var stopping = false
     private let keychainQueue = DispatchQueue(label: "com.irspeedy.client.mac.keychain", qos: .userInitiated)
     private var preparing: Task<Void, Never>?
@@ -45,6 +46,7 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
         let controller = FlutterViewController()
         contentViewController = controller
         RegisterGeneratedPlugins(registry: controller)
+        floatingHost = FloatingHost(controller.engine.binaryMessenger, owner: self)
         let channel = FlutterMethodChannel(name: "com.irspeedy.client.mac/control",
                                           binaryMessenger: controller.engine.binaryMessenger)
         bridge = channel

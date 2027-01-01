@@ -128,7 +128,8 @@ class WindowHeader extends StatelessWidget {
             SizedBox(width: 125, child: Row(children: [
               Image.asset('branding/AppIcon.png', width: 24, height: 32, excludeFromSemantics: true),
               if (login) const Padding(padding: EdgeInsets.only(left: 10), child: _AppearanceToggle()),
-              for (final action in actions) Padding(padding: const EdgeInsets.only(left: 10), child: action),
+              for (final action in actions) Padding(
+                padding: EdgeInsets.only(left: actions.length > 2 ? 3 : 10), child: action),
             ])),
             Expanded(child: Center(child: FittedBox(fit: BoxFit.scaleDown,
               child: brand))),

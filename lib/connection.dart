@@ -72,6 +72,8 @@ class Connection extends ChangeNotifier {
   RoutePreferences preferences = const RoutePreferences();
   Sharing? sharing;
   Traffic traffic = Traffic.zero;
+  // Only heartbeat samples advance this clock. Other notifications carry no bytes.
+  Duration trafficAt = Duration.zero;
   List<String> aiLinks = const [];
   List<ServerPool> _choices = const [];
   String? _manual;
@@ -411,6 +413,7 @@ class Connection extends ChangeNotifier {
       if (sample == null) { _lost(); return; }
       for (final line in lines) { _update(line); }
       traffic = sample;
+      trafficAt = uptime.elapsed;
       if (uptime.elapsed.inSeconds - _lastSave >= 10) {
         _lastSave = uptime.elapsed.inSeconds;
         unawaited(saveUsage());
@@ -463,6 +466,7 @@ class Connection extends ChangeNotifier {
     _manual = manual?.id;
     _choices = choices;
     traffic = Traffic.zero;
+    trafficAt = Duration.zero;
     mode = selected;
     phase = Phase.starting;
     message = null;
