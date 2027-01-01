@@ -1,0 +1,56 @@
+name: Check floating widget on macOS without an app build
+on:
+  push:
+    branches: ['checks/floating-1217']
+permissions:
+  contents: read
+jobs:
+  controls:
+    if: >-
+      github.repository_id == '1517933987' &&
+      github.repository_owner_id == '123422113' &&
+      github.actor == 'iransearch' &&
+      github.actor_id == '123422113' &&
+      github.triggering_actor == 'iransearch' &&
+      github.event.before == '390e8eca514095c02b5888acf92ac618607ceefe' &&
+      github.run_attempt == '1'
+    runs-on: macos-26
+    timeout-minutes: 18
+    env:
+      FLUTTER_SUPPRESS_ANALYTICS: 'true'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Trace the existing entry points and tests
+        run: |
+          for f in lib/main.dart lib/views.dart lib/appearance.dart lib/connection.dart native/MainFlutterWindow.swift ci/bootstrap.sh tools/graph.py; do
+            echo "Impact of $f"; python3 tools/graph.py --impact "$f"
+          done
+      - name: Fetch pinned test runtime
+        run: |
+          git clone --quiet --depth 1 --branch 3.50.4 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = fd84ba6db81a704a5cc59ea539c3ecc244c930b3
+          export PATH="$RUNNER_TEMP/flutter/bin:$PATH"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          flutter pub get
+          flutter precache --macos
+          echo "ICON_FONT=$RUNNER_TEMP/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf" >> "$GITHUB_ENV"
+      - name: Type-check AppKit integration for Ventura on Intel and Apple Silicon
+        run: |
+          set -euo pipefail
+          framework=$(find "$RUNNER_TEMP/flutter/bin/cache/artifacts/engine/darwin-x64" -type d -name FlutterMacOS.framework -print -quit)
+          test -d "$framework"
+          {
+            cat native/MainFlutterWindow.swift
+            for file in native/Peer.swift native/Maintenance.swift $(sed -n 's/^for source in \(.*\); do$/\1/p' ci/bootstrap.sh); do
+              echo
+              cat "$file"
+            done
+            echo
+            echo 'func RegisterGeneratedPlugins(registry: FlutterPluginRegistry) {}'
+          } > "$RUNNER_TEMP/main.swift"
+          for arch in arm64 x86_64; do
+            xcrun swiftc -typecheck -swift-version 5 -target "$arch-apple-macosx13.0" -F "$(dirname "$framework")" "$RUNNER_TEMP/main.swift"
+            echo "Typechecked $arch"
+          done
