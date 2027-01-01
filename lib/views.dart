@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show MethodCall, MethodChannel;
 
 import 'account.dart';
 import 'appearance.dart';
@@ -9,7 +10,6 @@ import 'connected.dart';
 import 'country_info.dart';
 import 'flags.dart';
 import 'floating_data.dart';
-import 'package:flutter/services.dart' show MethodCall, MethodChannel;
 import 'insights.dart';
 import 'maintenance.dart';
 import 'settings.dart';
@@ -561,32 +561,32 @@ class _DashboardState extends State<Dashboard> {
   Widget build(BuildContext context) {
     _floating.schedule();
     return Scaffold(body: WindowBackground(
-    child: AnimatedBuilder(
-      animation: Listenable.merge([link, catalog, Maintenance.updates]),
-      builder: (_, child) => AutomaticUpdateNotice(
-        enabled: !_working && !_promptingInstall && link.online && link.phase == Phase.idle,
-        updates: Maintenance.updates,
-        child: Center(child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: Column(children: [
-            DashboardHeader(link: link, busy: _loading, onLogout: _logout, onRefresh: _refresh,
+      child: AnimatedBuilder(
+        animation: Listenable.merge([link, catalog, Maintenance.updates]),
+        builder: (_, child) => AutomaticUpdateNotice(
+          enabled: !_working && !_promptingInstall && link.online && link.phase == Phase.idle,
+          updates: Maintenance.updates,
+          child: Center(child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Column(children: [
+              DashboardHeader(link: link, busy: _loading, onLogout: _logout, onRefresh: _refresh,
                 onWidget: _floating.toggle, widgetOpen: _floating.open,
-              onSettings: () => _settings(live: link.phase == Phase.connected)),
-            Expanded(child: link.phase == Phase.idle ? _locations() : ConnectedView(
-              link: link, account: widget.account, notice: widget.notice, busy: _loading,
-              onTimeZone: _timeZone, onServices: _services, onUsage: _usage,
-              onSharing: () {
-                if (link.sharing == null) {
-                  _settings(live: true);
-                } else {
-                  showSharing(context, link);
-                }
-              },
-            )),
-          ]),
-        )),
+                onSettings: () => _settings(live: link.phase == Phase.connected)),
+              Expanded(child: link.phase == Phase.idle ? _locations() : ConnectedView(
+                link: link, account: widget.account, notice: widget.notice, busy: _loading,
+                onTimeZone: _timeZone, onServices: _services, onUsage: _usage,
+                onSharing: () {
+                  if (link.sharing == null) {
+                    _settings(live: true);
+                  } else {
+                    showSharing(context, link);
+                  }
+                },
+              )),
+            ]),
+          )),
+        ),
       ),
-    ),
-  ));
+    ));
   }
 }

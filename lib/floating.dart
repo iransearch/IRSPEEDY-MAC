@@ -334,7 +334,7 @@ class _FloatingWindowState extends State<FloatingWindow> {
     ])));
 
   Widget _range(String label, int value, int min, int max, ValueChanged<int> update) =>
-    SizedBox(height: 48, child: Column(children: [
+    SizedBox(height: 44, child: Column(children: [
       Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
         Text(label, style: TextStyle(fontSize: 12, color: muted)),
         Text('${faDigits(value)}٪', style: TextStyle(fontSize: 12, color: ink)),
@@ -353,11 +353,11 @@ class _FloatingWindowState extends State<FloatingWindow> {
       borderRadius: BorderRadius.circular(9),
       child: InkWell(onTap: enabled && !selected ? () => _action('mode', mode) : null,
         child: Center(child: Opacity(opacity: enabled || selected ? 1 : .5,
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
+          child: FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(icon, size: 15, color: selected ? Colors.white : muted),
             const SizedBox(width: 5),
             Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: selected ? Colors.white : muted)),
-          ]))))));
+          ])))))));
   }
 
   Widget _options() => Column(children: [
