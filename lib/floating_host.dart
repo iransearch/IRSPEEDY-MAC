@@ -76,6 +76,7 @@ class _FloatingHost {
     }
     final choices = home._choices;
     final current = link.active ?? home._picked;
+    final indices = {if (_picker) for (final (i, p) in choices.indexed) p: i};
     final index = choices.indexWhere((p) => p.id == home._selected);
     final automatic = !home._residential && index == -1;
     final proxy = !link.preferences.requiresTunnel && link.sharing?.hotspot != true;
@@ -92,7 +93,7 @@ class _FloatingHost {
       if (current != null && !automatic) 'current': floatingRow(current, link.catalog, index),
       if (_picker) 'rows': [
         if (!home._residential) {'index': -1, 'title': 'انتخاب هوشمند', 'code': '', 'enabled': true},
-        for (final p in link.catalog.ordered(choices)) floatingRow(p, link.catalog, choices.indexOf(p)),
+        for (final p in link.catalog.ordered(choices)) floatingRow(p, link.catalog, indices[p]!),
       ],
     };
   }

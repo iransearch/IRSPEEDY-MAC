@@ -75,10 +75,19 @@ void main() {
     }
     Future<void> save(String name) async {
       await settle();
+      final count = name == 'Options' ? 0 : name == 'Servers' ? 5 : 1;
+      for (var i = 0; i < 100; ++i) {
+        final images = tester.widgetList<RawImage>(find.byType(RawImage)).toList();
+        if (images.length >= count && images.every((x) => x.image != null)) break;
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 35)));
+        await tester.pump(const Duration(milliseconds: 35));
+      }
+      await tester.pump(const Duration(milliseconds: 360));
+      print('Decoded images for $name');
       expect(tester.takeException(),isNull);
       final icons = tester.widgetList<RawImage>(find.byType(RawImage));
       if (!name.contains('Options')) {
-        expect(icons,isNotEmpty);
+        expect(icons.length, greaterThanOrEqualTo(count));
         expect(icons.every((x)=>x.image!=null),isTrue);
       }
       final box = root.currentContext!.findRenderObject()! as RenderRepaintBoundary;
