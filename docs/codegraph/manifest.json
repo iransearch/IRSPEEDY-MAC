@@ -3153,7 +3153,7 @@
     },
     {
       "path": "lib/floating.dart",
-      "sha256": "4f26f0a01aad52414143115093f5d907c65d9160e1825bdfe24b95ed452d04b5",
+      "sha256": "7f02f3162f4457ec2194c493ba51b52ebecbbd72e5431431ed7048076a0d3f9a",
       "symbols": [
         {
           "line": 14,
@@ -3218,145 +3218,150 @@
         {
           "line": 39,
           "kind": "get",
-          "name": "busy"
+          "name": "canSwitch"
         },
         {
           "line": 40,
           "kind": "get",
-          "name": "status"
+          "name": "busy"
         },
         {
           "line": 41,
           "kind": "get",
+          "name": "status"
+        },
+        {
+          "line": 42,
+          "kind": "get",
           "name": "state"
         },
         {
-          "line": 47,
+          "line": 48,
           "kind": "function",
           "name": "initState"
         },
         {
-          "line": 62,
+          "line": 63,
           "kind": "function",
           "name": "_prepare"
         },
         {
-          "line": 78,
+          "line": 79,
           "kind": "function",
           "name": "dispose"
         },
         {
-          "line": 84,
+          "line": 85,
           "kind": "function",
           "name": "_layout"
         },
         {
-          "line": 90,
+          "line": 91,
           "kind": "function",
           "name": "_change"
         },
         {
-          "line": 95,
+          "line": 96,
           "kind": "function",
           "name": "_show"
         },
         {
-          "line": 104,
+          "line": 105,
           "kind": "function",
           "name": "_action"
         },
         {
-          "line": 115,
+          "line": 116,
           "kind": "function",
           "name": "_drag"
         },
         {
-          "line": 118,
+          "line": 119,
           "kind": "function",
           "name": "build"
         },
         {
-          "line": 149,
+          "line": 150,
           "kind": "function",
           "name": "_icon"
         },
         {
-          "line": 155,
+          "line": 156,
           "kind": "function",
           "name": "_dot"
         },
         {
-          "line": 160,
+          "line": 161,
           "kind": "function",
           "name": "_header"
         },
         {
-          "line": 184,
+          "line": 185,
           "kind": "function",
           "name": "_bubble"
         },
         {
-          "line": 197,
+          "line": 198,
           "kind": "function",
           "name": "_power"
         },
         {
-          "line": 215,
+          "line": 216,
           "kind": "function",
           "name": "_flag"
         },
         {
-          "line": 225,
+          "line": 226,
           "kind": "function",
           "name": "_compact"
         },
         {
-          "line": 260,
+          "line": 264,
           "kind": "function",
           "name": "_speed"
         },
         {
-          "line": 279,
+          "line": 283,
           "kind": "function",
           "name": "_heading"
         },
         {
-          "line": 285,
+          "line": 289,
           "kind": "function",
           "name": "_servers"
         },
         {
-          "line": 326,
+          "line": 330,
           "kind": "function",
           "name": "_toggle"
         },
         {
-          "line": 336,
+          "line": 340,
           "kind": "function",
           "name": "_range"
         },
         {
-          "line": 348,
+          "line": 352,
           "kind": "function",
           "name": "_mode"
         },
         {
-          "line": 363,
+          "line": 367,
           "kind": "function",
           "name": "_options"
         },
         {
-          "line": 386,
+          "line": 390,
           "kind": "class",
           "name": "_RatePlot"
         },
         {
-          "line": 391,
+          "line": 395,
           "kind": "function",
           "name": "paint"
         },
         {
-          "line": 410,
+          "line": 414,
           "kind": "function",
           "name": "shouldRepaint"
         }
@@ -3400,7 +3405,7 @@
     },
     {
       "path": "lib/floating_host.dart",
-      "sha256": "d2c6367ef08d9270e71383851325bde6593d723f58d849364b4fa1afc2764402",
+      "sha256": "fd457230c02fcef45fc051c60f3395c199a639fb0ba30ba00c4eeaec9e3ff4cf",
       "symbols": [
         {
           "line": 5,
@@ -3433,22 +3438,22 @@
           "name": "dispose"
         },
         {
-          "line": 56,
+          "line": 55,
           "kind": "function",
           "name": "schedule"
         },
         {
-          "line": 71,
+          "line": 70,
           "kind": "function",
           "name": "_snapshot"
         },
         {
-          "line": 101,
+          "line": 100,
           "kind": "function",
           "name": "_request"
         },
         {
-          "line": 165,
+          "line": 154,
           "kind": "function",
           "name": "_connect"
         }
@@ -5982,7 +5987,7 @@
     },
     {
       "path": "pubspec.yaml",
-      "sha256": "744d4294547a4afc9e1729199122125e1ddb8e1fd3ae5735622d3646028461c7",
+      "sha256": "3e7384ce73a37e147736a2a1d9023514d013e672c053fd7207d6cdc7da1bf55e",
       "symbols": []
     },
     {
@@ -6114,25 +6119,25 @@
     },
     {
       "path": "test/floating_test.dart",
-      "sha256": "d6df3880f6961a5dd1866bb1c83828fe26db703f99f611ef82fea7703d8fbce5",
+      "sha256": "d9b4ad316b19f1eae44f051cbf6c6a4299eaa7496f6bdac6b836aac26313a609",
       "symbols": [
         {
-          "line": 22,
+          "line": 24,
           "kind": "class",
           "name": "_Core"
         },
         {
-          "line": 25,
+          "line": 27,
           "kind": "function",
           "name": "test"
         },
         {
-          "line": 28,
+          "line": 30,
           "kind": "function",
           "name": "sendWidgetCall"
         },
         {
-          "line": 37,
+          "line": 39,
           "kind": "function",
           "name": "main"
         }
@@ -9284,67 +9289,67 @@
     },
     {
       "from": "test/floating_test.dart",
-      "line": 5,
+      "line": 7,
       "kind": "import",
       "to": "lib/account.dart"
     },
     {
       "from": "test/floating_test.dart",
-      "line": 6,
+      "line": 8,
       "kind": "import",
       "to": "lib/appearance.dart"
     },
     {
       "from": "test/floating_test.dart",
-      "line": 7,
+      "line": 9,
       "kind": "import",
       "to": "lib/catalog.dart"
     },
     {
       "from": "test/floating_test.dart",
-      "line": 8,
+      "line": 10,
       "kind": "import",
       "to": "lib/connection.dart"
     },
     {
       "from": "test/floating_test.dart",
-      "line": 9,
+      "line": 11,
       "kind": "import",
       "to": "lib/core.dart"
     },
     {
       "from": "test/floating_test.dart",
-      "line": 10,
+      "line": 12,
       "kind": "import",
       "to": "lib/floating.dart"
     },
     {
       "from": "test/floating_test.dart",
-      "line": 11,
+      "line": 13,
       "kind": "import",
       "to": "lib/floating_data.dart"
     },
     {
       "from": "test/floating_test.dart",
-      "line": 12,
+      "line": 14,
       "kind": "import",
       "to": "lib/policy.dart"
     },
     {
       "from": "test/floating_test.dart",
-      "line": 13,
+      "line": 15,
       "kind": "import",
       "to": "lib/views.dart"
     },
     {
       "from": "test/floating_test.dart",
-      "line": 15,
+      "line": 17,
       "kind": "channel",
       "to": "native/FloatingPanel.swift"
     },
     {
       "from": "test/floating_test.dart",
-      "line": 16,
+      "line": 18,
       "kind": "channel",
       "to": "native/FloatingPanel.swift"
     },
@@ -12582,23 +12587,29 @@
       "from": "test/floating_test.dart",
       "line": 1,
       "kind": "import",
-      "to": "package:flutter/material.dart"
-    },
-    {
-      "from": "test/floating_test.dart",
-      "line": 2,
-      "kind": "import",
-      "to": "package:flutter/services.dart"
+      "to": "dart:async"
     },
     {
       "from": "test/floating_test.dart",
       "line": 3,
       "kind": "import",
-      "to": "package:flutter_localizations/flutter_localizations.dart"
+      "to": "package:flutter/material.dart"
     },
     {
       "from": "test/floating_test.dart",
       "line": 4,
+      "kind": "import",
+      "to": "package:flutter/services.dart"
+    },
+    {
+      "from": "test/floating_test.dart",
+      "line": 5,
+      "kind": "import",
+      "to": "package:flutter_localizations/flutter_localizations.dart"
+    },
+    {
+      "from": "test/floating_test.dart",
+      "line": 6,
       "kind": "import",
       "to": "package:flutter_test/flutter_test.dart"
     },
